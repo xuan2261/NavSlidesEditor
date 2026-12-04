@@ -100,7 +100,7 @@
     "@axe-core/playwright": "^4.11.3",
     "@eslint/js": "^9.39.4",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@napi-rs/canvas": "1.0.7",
+    "@napi-rs/canvas": "1.2.1",
     "@playwright/test": "1.63.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "@testing-library/dom": "^10.4.2",
