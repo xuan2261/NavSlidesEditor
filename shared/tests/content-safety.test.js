@@ -37,12 +37,21 @@ describe('shared rich text content safety', () => {
   })
 
   test('preserves bounded browser-serialized text stroke and rejects unsupported width/color syntax', () => {
-    expect(sanitizeRichTextHtml('<span style="-webkit-text-stroke: 2px rgb(255, 0, 0)">M</span>'))
-      .toContain('-webkit-text-stroke:')
-    for (const value of ['-1px rgb(1,2,3)', '2113px rgb(1,2,3)', '2px rgba(999,0,0,1)',
-      '2px rgba(1,2,3,4)', '2px rgba(1,2,3)', '2px rgb(1,2,3,0.5)', '2px url(x)'])
-      expect(sanitizeRichTextHtml(`<span style="-webkit-text-stroke:${value}">M</span>`))
-        .not.toContain('-webkit-text-stroke:')
+    expect(
+      sanitizeRichTextHtml('<span style="-webkit-text-stroke: 2px rgb(255, 0, 0)">M</span>')
+    ).toContain('-webkit-text-stroke:')
+    for (const value of [
+      '-1px rgb(1,2,3)',
+      '2113px rgb(1,2,3)',
+      '2px rgba(999,0,0,1)',
+      '2px rgba(1,2,3,4)',
+      '2px rgba(1,2,3)',
+      '2px rgb(1,2,3,0.5)',
+      '2px url(x)',
+    ])
+      expect(
+        sanitizeRichTextHtml(`<span style="-webkit-text-stroke:${value}">M</span>`)
+      ).not.toContain('-webkit-text-stroke:')
   })
 
   test('preserves editor-supported line-height and highlight styles', () => {
@@ -162,5 +171,57 @@ describe('shared rich text content safety', () => {
     expect(safe).not.toContain('javascript:')
     expect(safe).not.toContain('http://evil.example')
     expect(safe).toContain('href="#safe"')
+  })
+
+  test('svg sanitizer fails closed without an svg root and drops non-svg breakout siblings', () => {
+    expect(sanitizeSvgHtml('')).toBe('')
+    expect(sanitizeSvgHtml('</svg><img/onerror=alert(1)>')).toBe('')
+    expect(sanitizeSvgHtml('<div><p>not svg</p></div>')).toBe('')
+
+    const breakout = sanitizeSvgHtml(
+      '<svg/onload=alert(1)><rect width="10" height="10"/></svg><img/onerror=alert(2)><script>alert(3)</script>'
+    )
+    expect(breakout).toContain('<rect')
+    expect(breakout).not.toContain('onload')
+    expect(breakout).not.toContain('<img')
+    expect(breakout).not.toContain('onerror')
+    expect(breakout).not.toContain('<script')
+  })
+
+  test('svg sanitizer strips disallowed tags, svg data uris, and dangerous styles while keeping safe paint', () => {
+    const safe = sanitizeSvgHtml(
+      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">' +
+        '<defs><linearGradient id="g"><stop stop-color="#f00"/></linearGradient></defs>' +
+        '<animate attributeName="x" from="0" to="10"/>' +
+        '<animateTransform attributeName="transform" type="rotate"/>' +
+        '<animateMotion path="M0,0 L10,10"/>' +
+        '<set attributeName="fill" to="red"/>' +
+        '<style>@import url(https://evil.example/a.css);</style>' +
+        '<FOREIGNOBJECT><iframe src="https://evil.example"></iframe></FOREIGNOBJECT>' +
+        '<handler/><listener/><object/>' +
+        '<title><img src="x" onerror="alert(1)"/>Safe Title</title>' +
+        '<image xlink:href="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="/>' +
+        '<image href="data:image/png;base64,iVBORw0KGgo="/>' +
+        '<rect fill="url(https://evil.example/p.svg#x)" style="fill: url(#g) !important; background: u/**/rl(https://evil.example/leak.png); width: expression(alert(1))"/>' +
+        '</svg>'
+    )
+
+    expect(safe).not.toMatch(
+      /<(?:animate|set|style|foreignobject|iframe|object|embed|handler|listener|img)\b/i
+    )
+    expect(safe).not.toContain('data:image/svg+xml')
+    expect(safe).not.toContain('https://evil.example')
+    expect(safe).not.toContain('expression(')
+    expect(safe).not.toContain('@import')
+    expect(safe).toContain('data:image/png;base64,iVBORw0KGgo=')
+    expect(safe).toContain('url(#g) !important')
+    expect(safe).toContain('Safe Title')
+
+    // HTML5 foreign-content breakout tags like <embed> close <svg> early; verify embed & trailing HTML are stripped.
+    const embedBreakout = sanitizeSvgHtml(
+      '<svg><rect width="10" height="10"/><embed src="https://evil.example/x.swf"/><img onerror="alert(1)"/></svg>'
+    )
+    expect(embedBreakout).toContain('<rect')
+    expect(embedBreakout).not.toMatch(/<(?:embed|img)\b/i)
   })
 })

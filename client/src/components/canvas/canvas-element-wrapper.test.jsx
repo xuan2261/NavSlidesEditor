@@ -288,37 +288,40 @@ describe('CanvasElement video playback', () => {
     expect(video.playbackRate).toBe(1.25)
   })
 
-  it.each(['video', 'audio'])('uses the edited %s playback interval after rerender and removes it on unmount', (type) => {
-    const { rerender, unmount } = renderCanvasElement({
-      ...baseElement,
-      type,
-      startTime: 0.2,
-      endTime: 0.8,
-    })
-    const video = screen.getByTestId('slide-element-video-1').querySelector(type)
-    const pause = vi.spyOn(video, 'pause').mockImplementation(() => {})
-    try {
-      fireEvent.loadedMetadata(video)
-      expect(video.currentTime).toBe(0.2)
-      video.currentTime = 0.9
-      fireEvent.timeUpdate(video)
-      expect(video.currentTime).toBe(0.8)
-      expect(pause).toHaveBeenCalledOnce()
-      rerender(<CanvasElement element={{ ...baseElement, type, startTime: 0.4, endTime: 1.5 }} />)
-      video.currentTime = 0.9
-      fireEvent.timeUpdate(video)
-      expect(video.currentTime).toBe(0.9)
-      video.currentTime = 1.6
-      fireEvent.timeUpdate(video)
-      expect(video.currentTime).toBe(1.5)
-      unmount()
-      video.currentTime = 1.6
-      fireEvent.timeUpdate(video)
-      expect(video.currentTime).toBe(1.6)
-    } finally {
-      pause.mockRestore()
+  it.each(['video', 'audio'])(
+    'uses the edited %s playback interval after rerender and removes it on unmount',
+    (type) => {
+      const { rerender, unmount } = renderCanvasElement({
+        ...baseElement,
+        type,
+        startTime: 0.2,
+        endTime: 0.8,
+      })
+      const video = screen.getByTestId('slide-element-video-1').querySelector(type)
+      const pause = vi.spyOn(video, 'pause').mockImplementation(() => {})
+      try {
+        fireEvent.loadedMetadata(video)
+        expect(video.currentTime).toBe(0.2)
+        video.currentTime = 0.9
+        fireEvent.timeUpdate(video)
+        expect(video.currentTime).toBe(0.8)
+        expect(pause).toHaveBeenCalledOnce()
+        rerender(<CanvasElement element={{ ...baseElement, type, startTime: 0.4, endTime: 1.5 }} />)
+        video.currentTime = 0.9
+        fireEvent.timeUpdate(video)
+        expect(video.currentTime).toBe(0.9)
+        video.currentTime = 1.6
+        fireEvent.timeUpdate(video)
+        expect(video.currentTime).toBe(1.5)
+        unmount()
+        video.currentTime = 1.6
+        fireEvent.timeUpdate(video)
+        expect(video.currentTime).toBe(1.6)
+      } finally {
+        pause.mockRestore()
+      }
     }
-  })
+  )
 
   it('applies video autoplay in the canvas preview', () => {
     renderCanvasElement({ ...baseElement, autoplay: true })
@@ -636,5 +639,23 @@ describe('CanvasElement presentation actions', () => {
     fireEvent.click(wrapper)
     fireEvent.keyDown(wrapper, { key: 'Enter' })
     expect(handlers.onClick).toHaveBeenCalledTimes(2)
+  })
+
+  it('prevents default navigation when clicking a link inside a preview text element', () => {
+    const { handlers } = renderCanvasElement({
+      id: 'text-link',
+      type: 'text',
+      x: 0,
+      y: 0,
+      width: 240,
+      height: 80,
+      content: '<p><a href="https://example.test/docs">Open Docs</a></p>',
+    })
+    const link = screen.getByRole('link', { name: 'Open Docs' })
+    const clickEvent = new MouseEvent('click', { bubbles: true, cancelable: true })
+    link.dispatchEvent(clickEvent)
+
+    expect(clickEvent.defaultPrevented).toBe(true)
+    expect(handlers.onClick).toHaveBeenCalledTimes(1)
   })
 })

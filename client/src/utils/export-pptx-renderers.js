@@ -37,8 +37,8 @@ const NATIVE_RENDERERS = {
       })
     addImageElement(slide, element, bounds, resolution, layout)
   },
-  shape: (slide, element, bounds, { designTokens }) =>
-    addShapeElement(slide, element, bounds, designTokens),
+  shape: (slide, element, bounds, { resolution, layout, designTokens }) =>
+    addShapeElement(slide, element, bounds, designTokens, resolution, layout),
   line: (slide, element, bounds, { resolution, layout, designTokens }) =>
     addLineElement(slide, element, bounds, resolution, layout, designTokens),
   callout: (slide, element, bounds, { designTokens }) =>

@@ -39,6 +39,7 @@ const { effectiveSlideIdentity } = require('./education/effective-slide-identity
 const { generatedRuntimeMetadata } = require('./education/generated-runtime-metadata.js')
 const { INTERACTION_ACTION_KINDS } = require('./education/interaction-actions.js')
 const { safeStyleText } = require('./rich-text-style-sanitizer.js')
+const { sanitizeMediaSrc } = require('./content-safety.js')
 const { attachNativeTabLayout } = require('./native-tab-layout.js')
 const {
   semanticOutputBootstrap,
@@ -233,8 +234,12 @@ function generateRevealHTML(presentation, options = {}) {
   const semanticOutputMounts = []
   const fieldContext = { date: new Date(), ...options.pptxFieldContext }
   const fieldSlideNumbers = new Map(
-    presentationSlideEntries(presentation).map(({ horizontalIndex, verticalIndex, slideNumber }) =>
-      [`${horizontalIndex}:${verticalIndex}`, slideNumber])
+    presentationSlideEntries(presentation).map(
+      ({ horizontalIndex, verticalIndex, slideNumber }) => [
+        `${horizontalIndex}:${verticalIndex}`,
+        slideNumber,
+      ]
+    )
   )
   const includeSpeakerNotes = options.includeSpeakerNotes !== false
   const educationView = options.educationView || 'local'
@@ -295,7 +300,8 @@ function generateRevealHTML(presentation, options = {}) {
   const transitionMetadataCss = presentationUsesTransitionMetadata(presentation)
     ? TRANSITION_METADATA_CSS
     : ''
-  const hasActions = presentationUsesActions(resolvedPresentation) || presentationHasRunHyperlinks(presentation)
+  const hasActions =
+    presentationUsesActions(resolvedPresentation) || presentationHasRunHyperlinks(presentation)
   const runtimeMetadata = generatedRuntimeMetadata(resolvedPresentation)
   const hasEducationRuntime =
     hasGameElements ||
@@ -307,8 +313,13 @@ function generateRevealHTML(presentation, options = {}) {
       section.elements?.some((element) => element.type === 'video' || element.type === 'audio')
     )
   )
-  const hasSourceTiming = Boolean(presentation.pptxSemantic) && presentation.slides.some(slide =>
-    [slide, ...(slide.children || [])].some(section => section.hasSourceTiming || section.sourceTiming))
+  const hasSourceTiming =
+    Boolean(presentation.pptxSemantic) &&
+    presentation.slides.some((slide) =>
+      [slide, ...(slide.children || [])].some(
+        (section) => section.hasSourceTiming || section.sourceTiming
+      )
+    )
 
   const slidesHtml = presentation.slides
     .map((sourceSlide, slideIndex) => {
@@ -329,7 +340,11 @@ function generateRevealHTML(presentation, options = {}) {
         semanticOutputMounts,
         pptxSemantic: presentation.pptxSemantic,
         hyperlinkPresentation: presentation,
-        pptxFieldContext: slideFieldContext(slide, fieldSlideNumbers.get(`${slideIndex}:0`), fieldContext),
+        pptxFieldContext: slideFieldContext(
+          slide,
+          fieldSlideNumbers.get(`${slideIndex}:0`),
+          fieldContext
+        ),
         baseUrl: options.baseUrl,
         educationView,
         gameConfigs: gameConfigsBySlide.get(effectiveSlideId),
@@ -400,7 +415,11 @@ function generateRevealHTML(presentation, options = {}) {
               semanticOutputMounts,
               pptxSemantic: presentation.pptxSemantic,
               hyperlinkPresentation: presentation,
-              pptxFieldContext: slideFieldContext(child, fieldSlideNumbers.get(`${slideIndex}:${childIndex + 1}`), fieldContext),
+              pptxFieldContext: slideFieldContext(
+                child,
+                fieldSlideNumbers.get(`${slideIndex}:${childIndex + 1}`),
+                fieldContext
+              ),
               baseUrl: options.baseUrl,
               educationView,
               gameConfigs: gameConfigsBySlide.get(childSlideId),
@@ -497,9 +516,13 @@ ${
 `
     : ''
 }
-${hasSourceTiming ? `    var disposeSourceTiming = (${attachSourceTimingPlayback.toString()})(document.querySelector('.reveal .slides'), Reveal);
+${
+  hasSourceTiming
+    ? `    var disposeSourceTiming = (${attachSourceTimingPlayback.toString()})(document.querySelector('.reveal .slides'), Reveal);
     window.addEventListener('pagehide', disposeSourceTiming, { once: true });
-` : ''}
+`
+    : ''
+}
     var params = new URLSearchParams(window.location.search);
     var revealConfig = {
       hash: window.location.protocol !== 'about:',
@@ -547,13 +570,16 @@ ${options.portable ? '' : buildLivePresenterRuntime({ presentationId: presentati
   )
 }
 
+const CSS_URL_UNSAFE = /['"()\\\s]/
+
 function getBackgroundAttrs(bg) {
   if (!bg) return ''
   // 'fx' backgrounds render via a per-slide <canvas> (injected separately), so
   // emit no reveal bg attr — the section stays transparent over the canvas.
   if (bg.type === 'fx') return ''
   if (bg.type === 'color' && bg.color) return ` data-background-color="${escapeHtml(bg.color)}"`
-  const imageSrc = bg.type === 'image' ? bg.image || bg.src : ''
+  const rawImageSrc = bg.type === 'image' ? bg.image || bg.src : ''
+  const imageSrc = rawImageSrc ? sanitizeMediaSrc(rawImageSrc) : ''
   if (imageSrc)
     return ` data-background-image="${escapeHtml(absoluteSrc(imageSrc))}" data-background-size="${escapeHtml(bg.size || 'cover')}" data-background-position="${escapeHtml(bg.position || 'center')}"`
   const gradient = formatGradientCss(bg)
@@ -611,10 +637,13 @@ function getBgPrintStyle(bg, deckTokens) {
       '#1e1e2e'
     return `background-color:${fallback};`
   }
-  const imageSrc = bg.type === 'image' ? bg.image || bg.src : ''
-  if (imageSrc) {
-    const src = absoluteSrc(imageSrc)
-    return `background-image:url('${src}');background-size:${bg.size || 'cover'};background-position:${bg.position || 'center'};`
+  const rawImageSrc = bg.type === 'image' ? bg.image || bg.src : ''
+  const safeImageSrc = rawImageSrc ? sanitizeMediaSrc(rawImageSrc) : ''
+  if (safeImageSrc && !CSS_URL_UNSAFE.test(safeImageSrc)) {
+    const src = absoluteSrc(safeImageSrc)
+    if (src && !CSS_URL_UNSAFE.test(src)) {
+      return `background-image:url('${src}');background-size:${bg.size || 'cover'};background-position:${bg.position || 'center'};`
+    }
   }
   return 'background-color:#1e1e2e;'
 }
@@ -640,7 +669,9 @@ function generatePrintHTML(presentation, options = {}) {
   const resH = Number(presentation.resolution?.height) || 540
   const printDeckTokens = mergeTokens(DEFAULT_TOKENS, presentation.designTokens)
   const printSlides = presentationSlideEntries(presentation)
-  const totalNumberedPrintSlides = printSlides.filter(({ slide }) => slide.showPageNumber !== false).length
+  const totalNumberedPrintSlides = printSlides.filter(
+    ({ slide }) => slide.showPageNumber !== false
+  ).length
   const pages = []
   let printPageCounter = 0
   printSlides.forEach(({ slide: sourceSlide, slideNumber }) => {
@@ -660,7 +691,9 @@ function generatePrintHTML(presentation, options = {}) {
       ),
     ].sort((a, b) => a - b)
     pages.push({ slide, slideNumber, maxIdx: -Infinity, countPageNumber: true }) // initial: no fragments
-    fragIndices.forEach((idx) => pages.push({ slide, slideNumber, maxIdx: idx, countPageNumber: false }))
+    fragIndices.forEach((idx) =>
+      pages.push({ slide, slideNumber, maxIdx: idx, countPageNumber: false })
+    )
   })
   const totalPages = pages.length
 

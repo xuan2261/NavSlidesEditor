@@ -889,4 +889,89 @@ describe('element-renderers safety behavior', () => {
     ).not.toContain('data-ns-action=')
     expect(renderElement(actionElement, {}, { forPrint: true })).not.toContain('data-ns-action=')
   })
+
+  it('allowlists chartType, escapes chart script payloads, and sandboxes chart srcdoc iframe', () => {
+    const maliciousType = "bar'},alert(1),{a:'</script><script>window.pwned=1</script>"
+    const html = renderElement(
+      {
+        ...base,
+        type: 'chart',
+        chartType: maliciousType,
+        chartData: {
+          labels: ['</script><script>window.pwned=2</script>'],
+          datasets: [{ label: '</script><img onerror=alert(1)>', data: [1] }],
+        },
+      },
+      {},
+      {}
+    )
+
+    const { document } = openDocument(html).window
+    const iframe = document.querySelector('iframe[data-ns-generated-frame="true"]')
+    expect(iframe).not.toBeNull()
+    expect(iframe.getAttribute('sandbox')).toBe('allow-scripts')
+    const srcdoc = iframe.getAttribute('srcdoc')
+    expect(srcdoc).toContain('type:"bar"')
+    expect(srcdoc).not.toContain('window.pwned=1')
+    expect(srcdoc).not.toContain('</script><script>')
+    expect(srcdoc).not.toContain('</script><img')
+    expect(srcdoc).toContain('\\u003c/script>')
+    const frameDoc = openDocument(srcdoc).window.document
+    expect(frameDoc.querySelectorAll('script')).toHaveLength(2)
+    expect(frameDoc.querySelector('img')).toBeNull()
+
+    const printHtml = renderElement(
+      {
+        ...base,
+        type: 'chart',
+        chartType: maliciousType,
+        chartData: { labels: ['A'], datasets: [{ label: 'S', data: [1] }] },
+      },
+      {},
+      { forPrint: true }
+    )
+    const printCanvas = openDocument(printHtml).window.document.querySelector('canvas')
+    expect(JSON.parse(printCanvas.getAttribute('data-chart-config')).type).toBe('bar')
+  })
+
+  it('sanitizes and escapes latex _fallbackSrc image URLs', () => {
+    const injected = renderElement(
+      {
+        ...base,
+        type: 'latex',
+        content: 'plain text fallback',
+        _fallbackSrc: '/uploads/math.png" onerror="alert(1)',
+      },
+      {},
+      {}
+    )
+    expect(injected).not.toContain('<img')
+    expect(injected).not.toContain('onerror=')
+
+    const svgData = renderElement(
+      {
+        ...base,
+        type: 'latex',
+        content: 'plain text fallback',
+        _fallbackSrc: 'data:image/svg+xml,<svg onload=alert(1)>',
+      },
+      {},
+      {}
+    )
+    expect(svgData).not.toContain('<img')
+    expect(svgData).not.toContain('onload=')
+
+    const safe = renderElement(
+      {
+        ...base,
+        type: 'latex',
+        content: 'plain text fallback',
+        _fallbackSrc: '/uploads/math.png?a=1&b=2',
+      },
+      {},
+      {}
+    )
+    expect(safe).toContain('<img')
+    expect(safe).toContain('src="http://localhost:3000/uploads/math.png?a=1&amp;b=2"')
+  })
 })

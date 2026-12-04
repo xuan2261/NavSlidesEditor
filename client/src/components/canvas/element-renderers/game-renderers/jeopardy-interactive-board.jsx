@@ -37,82 +37,115 @@ export function InteractiveJeopardyBoard({ element }) {
   const [_wagerTeamId, _setWagerTeamId] = React.useState(null)
   const [_timerSecs, _setTimerSecs] = React.useState(element.timerDuration || 30)
   const [timeLeft, setTimeLeft] = React.useState(null)
-  const [timerInterval, setTimerInterval] = React.useState(null)
+  const [timerRunId, setTimerRunId] = React.useState(0)
+  const timerIntervalRef = React.useRef(null)
+  const lastProcessedEventRef = React.useRef(null)
+  const isMountedRef = React.useRef(true)
   const [gameEnded, setGameEnded] = React.useState(false)
   const [flipKey, setFlipKey] = React.useState(0)
 
   const qLookup = React.useMemo(() => buildQuestionLookup(element), [element])
   const ddKeys = React.useMemo(() => getDailyDoubleKeys(element), [element])
 
-  // Sync socket events
   React.useEffect(() => {
-    if (!lastEvent) return
-    if (lastEvent.type === 'answer-result') {
-      const { teamId, correct, points: pts } = lastEvent
-      if (teamId && pts != null) {
-        setScores((prev) => ({
-          ...prev,
-          [teamId]: correct ? (prev[teamId] || 0) + pts : Math.max(0, (prev[teamId] || 0) - pts),
-        }))
-      }
-      // Advance team after answer
-      const teams = element.teams || []
-      if (teams.length > 1) {
-        const curIdx = activeTeam ? teams.findIndex((t) => t.id === activeTeam) : -1
-        const nextIdx = (curIdx + 1) % teams.length
-        setActiveTeam(teams[nextIdx]?.id || null)
-      }
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
     }
-    if (lastEvent.type === 'question') {
-      const { categoryId, questionId, isDailyDouble: dd } = lastEvent
-      const question = qLookup[questionId]
-      if (question) {
-        const key = question.id
-        setSelectedCell({ categoryId, questionId: key, pts: question.points, question })
-        setIsDailyDouble(dd || ddKeys.has(key))
-        if (dd || ddKeys.has(key)) setShowWagerModal(true)
-        setFlipKey((k) => k + 1)
+  }, [])
+
+  // Sync socket events — each event object is applied once; activeTeam uses functional update
+  // so it does not appear in deps and cannot trigger an infinite render loop.
+  React.useEffect(() => {
+    if (!lastEvent || lastProcessedEventRef.current === lastEvent) return
+    lastProcessedEventRef.current = lastEvent
+    const event = lastEvent
+    const teams = element.teams || []
+
+    queueMicrotask(() => {
+      if (!isMountedRef.current) return
+      if (event.type === 'answer-result') {
+        const { teamId, correct, points: pts } = event
+        if (teamId && pts != null) {
+          setScores((prev) => ({
+            ...prev,
+            [teamId]: correct ? (prev[teamId] || 0) + pts : Math.max(0, (prev[teamId] || 0) - pts),
+          }))
+        }
+        // Advance team after answer
+        if (teams.length > 1) {
+          setActiveTeam((prev) => {
+            const curIdx = prev ? teams.findIndex((t) => t.id === prev) : -1
+            const nextIdx = (curIdx + 1) % teams.length
+            return teams[nextIdx]?.id || null
+          })
+        }
       }
-    }
-    if (lastEvent.type === 'leaderboard') {
-      // { scores: { teamId: value } }
-      if (lastEvent.scores) setScores((prev) => ({ ...prev, ...lastEvent.scores }))
-    }
-    if (lastEvent.type === 'game-ended') setGameEnded(true)
-  }, [lastEvent, activeTeam, ddKeys, qLookup, element.teams])
+      if (event.type === 'question') {
+        const { categoryId, questionId, isDailyDouble: dd } = event
+        const question = qLookup[questionId]
+        if (question) {
+          const key = question.id
+          setSelectedCell({ categoryId, questionId: key, pts: question.points, question })
+          setIsDailyDouble(dd || ddKeys.has(key))
+          if (dd || ddKeys.has(key)) setShowWagerModal(true)
+          setFlipKey((k) => k + 1)
+        }
+      }
+      if (event.type === 'leaderboard') {
+        // { scores: { teamId: value } }
+        if (event.scores) setScores((prev) => ({ ...prev, ...event.scores }))
+      }
+      if (event.type === 'game-ended') setGameEnded(true)
+    })
+  }, [lastEvent, ddKeys, qLookup, element.teams])
 
   // Timer
   React.useEffect(() => {
-    if (timeLeft == null || timeLeft <= 0) return
+    if (timerRunId === 0) return
+    if (timerIntervalRef.current) {
+      clearInterval(timerIntervalRef.current)
+      timerIntervalRef.current = null
+    }
     const id = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev == null || prev <= 1) {
           clearInterval(id)
-          return 0
+          if (timerIntervalRef.current === id) timerIntervalRef.current = null
+          return prev == null ? null : 0
         }
         return prev - 1
       })
     }, 1000)
-    setTimerInterval(id)
-    return () => clearInterval(id)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timeLeft != null])
+    timerIntervalRef.current = id
+    return () => {
+      clearInterval(id)
+      if (timerIntervalRef.current === id) timerIntervalRef.current = null
+    }
+  }, [timerRunId])
 
-  const startTimer = React.useCallback(
-    (seconds) => {
-      if (timerInterval) clearInterval(timerInterval)
-      setTimeLeft(seconds)
-    },
-    [timerInterval]
-  )
+  const startTimer = React.useCallback((seconds) => {
+    if (timerIntervalRef.current) {
+      clearInterval(timerIntervalRef.current)
+      timerIntervalRef.current = null
+    }
+    if (seconds == null || seconds <= 0) {
+      setTimeLeft(seconds ?? null)
+      setTimerRunId(0)
+      return
+    }
+    setTimeLeft(seconds)
+    setTimerRunId((runId) => runId + 1)
+  }, [])
 
   const stopTimer = React.useCallback(() => {
-    if (timerInterval) {
-      clearInterval(timerInterval)
-      setTimerInterval(null)
+    if (timerIntervalRef.current) {
+      clearInterval(timerIntervalRef.current)
+      timerIntervalRef.current = null
     }
+    setTimerRunId(0)
     setTimeLeft(null)
-  }, [timerInterval])
+  }, [])
 
   const handleCellClick = React.useCallback(
     (categoryId, questionId) => {

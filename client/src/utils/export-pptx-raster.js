@@ -5,6 +5,7 @@ import iconPaths from '../../../shared/data/icon-paths.json'
 import { createSvgDataUri, normalizeCssColor } from './export-pptx-core'
 import { sanitizeSvgContent } from './content-safety'
 import { resolveColorForTokens, renderStaticGameSnapshot } from 'revealjs-shared'
+import { sanitizeMarkdownHtml } from 'revealjs-shared/src/content-safety.js'
 import { applySvgPaintOverrides } from 'revealjs-shared/src/svg-paint-overrides.js'
 import {
   renderHtmlDocumentToPngDataUri,
@@ -248,18 +249,35 @@ function buildChartDatasets(element) {
   }))
 }
 
-function buildChartSrcdoc(element) {
-  const chartType = element?.chartType || 'bar'
+const ALLOWED_CHART_TYPES = new Set([
+  'bar',
+  'line',
+  'pie',
+  'doughnut',
+  'polarArea',
+  'radar',
+  'scatter',
+  'bubble',
+])
+
+function safeScriptJson(value) {
+  return JSON.stringify(value).replace(/</g, '\\u003c')
+}
+
+export function buildChartSrcdoc(element) {
+  const rawChartType = element?.chartType || 'bar'
+  const chartType = ALLOWED_CHART_TYPES.has(rawChartType) ? rawChartType : 'bar'
   const chartData = element?.chartData || {}
-  const datasets = JSON.stringify(buildChartDatasets(element))
-  const labels = JSON.stringify(chartData.labels || [])
+  const serializedType = safeScriptJson(chartType)
+  const datasets = safeScriptJson(buildChartDatasets({ ...element, chartType }))
+  const labels = safeScriptJson(chartData.labels || [])
   const assetOrigin = getAssetOrigin()
   const scales =
     chartType === 'pie' || chartType === 'doughnut' || chartType === 'polarArea'
       ? '{}'
       : `{x:{ticks:{color:'rgba(255,255,255,0.6)'},grid:{color:'rgba(255,255,255,0.1)'}},y:{ticks:{color:'rgba(255,255,255,0.6)'},grid:{color:'rgba(255,255,255,0.1)'}}}`
 
-  return `<!doctype html><html><head><meta charset="utf-8"><script src="${assetOrigin}/vendor/chart.js/dist/chart.umd.js"></script><style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;background:transparent;overflow:hidden}canvas{width:100%!important;height:100%!important}</style></head><body><canvas id="chart"></canvas><script>(function(){function mount(){if(typeof Chart==='undefined'){setTimeout(mount,50);return}new Chart(document.getElementById('chart'),{type:${JSON.stringify(chartType)},data:{labels:${labels},datasets:${datasets}},options:{animation:false,responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'rgba(255,255,255,0.7)',font:{size:12}}}},scales:${scales}})}mount()})()</script></body></html>`
+  return `<!doctype html><html><head><meta charset="utf-8"><script src="${assetOrigin}/vendor/chart.js/dist/chart.umd.js"></script><style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;background:transparent;overflow:hidden}canvas{width:100%!important;height:100%!important}</style></head><body><canvas id="chart"></canvas><script>(function(){function mount(){if(typeof Chart==='undefined'){setTimeout(mount,50);return}new Chart(document.getElementById('chart'),{type:${serializedType},data:{labels:${labels},datasets:${datasets}},options:{animation:false,responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'rgba(255,255,255,0.7)',font:{size:12}}}},scales:${scales}})}mount()})()</script></body></html>`
 }
 
 function resolveRasterColor(value, elementType, field, designTokens, fallback) {
@@ -370,7 +388,13 @@ export async function renderElementFallbackDataUri(element, designTokens, option
     case 'latex':
       return await renderLatexToPngDataUri(element?.content || '', width, height)
     case 'markdown': {
-      const html = marked.parse(element?.content || '')
+      const sanitized = sanitizeMarkdownHtml(marked.parse(element?.content || ''))
+      let html = sanitized
+      if (typeof DOMParser !== 'undefined' && typeof XMLSerializer !== 'undefined') {
+        const container = new DOMParser().parseFromString(`<div>${sanitized}</div>`, 'text/html')
+          .body?.firstElementChild
+        if (container) html = new XMLSerializer().serializeToString(container)
+      }
       return await renderHtmlToPngDataUri({
         html,
         width,

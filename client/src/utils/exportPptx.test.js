@@ -1103,4 +1103,62 @@ describe('exportPptx', () => {
     )
     expect(slides[1].addNotes).toHaveBeenCalledWith('Child notes')
   })
+
+  it('converts rounded-rect borderRadius from CSS px to inches before computing rectRadius', async () => {
+    await exportToPptx({
+      title: 'Rounded rect radius units',
+      resolution: { width: 960, height: 540 },
+      slides: [
+        {
+          elements: [
+            {
+              id: 'subtle',
+              type: 'shape',
+              shape: 'rounded-rect',
+              x: 10,
+              y: 20,
+              width: 200,
+              height: 80,
+              borderRadius: 18,
+            },
+            {
+              id: 'small',
+              type: 'shape',
+              shape: 'rounded-rect',
+              x: 10,
+              y: 120,
+              width: 200,
+              height: 80,
+              borderRadius: 4,
+            },
+            {
+              id: 'pill',
+              type: 'shape',
+              shape: 'rounded-rect',
+              x: 10,
+              y: 220,
+              width: 200,
+              height: 80,
+              borderRadius: 80,
+            },
+          ],
+        },
+      ],
+    })
+
+    const calls = slides[0].addShape.mock.calls
+    expect(calls[0][0]).toBe('roundRect')
+    expect(calls[0][1].rectRadius).toBeCloseTo(0.45, 2)
+    expect(calls[1][1].rectRadius).toBeCloseTo(0.1, 2)
+    expect(calls[2][1].rectRadius).toBe(1)
+
+    const { addShapeElement } = await import('./export-pptx-basic-renderers')
+    const directSlide = { addShape: vi.fn(), addText: vi.fn() }
+    addShapeElement(
+      directSlide,
+      { shape: 'rounded-rect', width: 200, height: 80, borderRadius: 18 },
+      { x: 0, y: 0, w: 2.0833, h: 0.8333 }
+    )
+    expect(directSlide.addShape.mock.calls[0][1].rectRadius).toBeCloseTo(0.45, 2)
+  })
 })
