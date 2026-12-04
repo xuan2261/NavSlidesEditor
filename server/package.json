@@ -34,7 +34,7 @@
   },
   "devDependencies": {
     "chart.js": "^4.5.1",
-    "d3": "^7.9.0",
+    "d3": "^7.9.2",
     "highlight.js": "^11.11.1",
     "katex": "^0.16.11",
     "reveal.js": "6.0.2",
