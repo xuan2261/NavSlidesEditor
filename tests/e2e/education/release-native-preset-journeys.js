@@ -31,9 +31,15 @@ export function registerNativePresetJourneys() {
         ).toEqual(element[element.gameType])
       }
       await visitGeneratedSurfaces(
-        { page, request, browser, id: testPresentation.id, testInfo },
+        {
+          page,
+          request,
+          browser,
+          id: testPresentation.id,
+          testInfo,
+          surfaces: ['present', 'file'],
+        },
         async (surfacePage, surface, artifacts, network) => {
-          if (surface === 'share') return
           const actual = []
           for (const element of persisted) {
             if (element.type !== 'game')
