@@ -89,22 +89,6 @@ export async function runOptimizedBenchmark(values) {
   const laneByPath = new Map(topology.files.map((entry) => [entry.path, entry.lane]))
   const rawRoot = path.join(repoRoot, '.tmp', `vitest-${mode}-raw`)
   mkdirSync(rawRoot, { recursive: true })
-  const runs = []
-  for (let index = 1; index <= runCount; index += 1) {
-    runs.push(
-      await runVitestSample({
-        label: `${mode}-run-${index}`,
-        rawRoot,
-        extraArgs,
-        laneByPath,
-      })
-    )
-  }
-  const summary = summarizeBenchmarkRuns(runs)
-  const executionInventory = validateBenchmarkExecution(
-    runs,
-    inventory.files.map((entry) => entry.path)
-  )
   const subject = {
     commit: facts.commit,
     dirty: facts.dirtyStatus.length > 0,
@@ -127,6 +111,79 @@ export async function runOptimizedBenchmark(values) {
     dirty: subject.dirty,
     ciEquivalent: process.env.CI === 'true' || process.env.VITEST_CI_EQUIVALENT === '1',
   })
+  let configuredBudget = null
+  let preflightBlockers = []
+  if (mode === 'ci-budget') {
+    if (!values.budget) throw new Error('ci-budget mode requires --budget')
+    const budgetPath = path.resolve(repoRoot, values.budget)
+    configuredBudget = validatePerformanceBudgetSchema(JSON.parse(readFileSync(budgetPath, 'utf8')))
+    if (configuredBudget.status === 'measured' && budgetAuthority.valid) {
+      const precheck = evaluatePerformanceBudget(
+        configuredBudget,
+        [
+          {
+            label: 'preflight',
+            wallSeconds: configuredBudget.maxWallSeconds,
+            runnerClass: subject.runnerClass,
+            inventoryHash: subject.inventoryHash,
+            configHash: subject.configHash,
+          },
+        ],
+        { authorityValid: true }
+      )
+      preflightBlockers = precheck.blockers
+    }
+  }
+  const runs = []
+  if (preflightBlockers.length > 0) {
+    // Keep a marker inside rawRoot so CI artifact upload (`if-no-files-found: error`) always succeeds.
+    writeFileSync(
+      path.join(rawRoot, 'preflight-blocked.json'),
+      `${JSON.stringify({ blockers: preflightBlockers }, null, 2)}\n`
+    )
+  } else {
+    for (let index = 1; index <= runCount; index += 1) {
+      const sample = await runVitestSample({
+        label: `${mode}-run-${index}`,
+        rawRoot,
+        extraArgs,
+        laneByPath,
+      })
+      runs.push(sample)
+      if (mode === 'ci-budget') {
+        const sampleGreen =
+          sample.exitCode === 0 &&
+          sample.result?.readable === true &&
+          sample.result?.success === true &&
+          sample.result?.counts?.failedTests === 0
+        const exceedsBudget =
+          budgetAuthority.valid &&
+          configuredBudget?.status === 'measured' &&
+          Number.isFinite(sample.durationSeconds) &&
+          sample.durationSeconds > configuredBudget.maxWallSeconds
+        if (!sampleGreen || exceedsBudget) break
+      }
+    }
+  }
+  const summary =
+    runs.length > 0
+      ? summarizeBenchmarkRuns(runs)
+      : {
+          green: false,
+          medianSeconds: 0,
+          minSeconds: 0,
+          maxSeconds: 0,
+          meanSeconds: 0,
+          maxFailedTests: 0,
+          maxPendingTests: 0,
+        }
+  const executionInventory =
+    runs.length > 0
+      ? validateBenchmarkExecution(
+          runs,
+          inventory.files.map((entry) => entry.path)
+        )
+      : { valid: false, runs: [] }
   let comparison = null
   if (mode === 'optimized') {
     const baselinePath = path.resolve(
@@ -148,34 +205,36 @@ export async function runOptimizedBenchmark(values) {
   }
   let budget = null
   if (mode === 'ci-budget') {
-    if (!values.budget) throw new Error('ci-budget mode requires --budget')
-    const budgetPath = path.resolve(repoRoot, values.budget)
-    const configured = validatePerformanceBudgetSchema(JSON.parse(readFileSync(budgetPath, 'utf8')))
     const durations = runs.map((run) => run.durationSeconds)
     const preview =
-      summary.green && executionInventory.valid
+      runs.length >= configuredBudget.requiredSampleCount &&
+      summary.green &&
+      executionInventory.valid
         ? deriveMeasuredBudget({
             durations,
-            requiredSampleCount: configured.requiredSampleCount,
+            requiredSampleCount: configuredBudget.requiredSampleCount,
             runnerClass: subject.runnerClass,
             inventoryHash: subject.inventoryHash,
             configHash: subject.configHash,
             measurementCommit: subject.commit,
           })
         : null
-    const enforcement = evaluatePerformanceBudget(
-      configured,
-      runs.map((run) => ({
-        label: run.label,
-        wallSeconds: run.durationSeconds,
-        runnerClass: subject.runnerClass,
-        inventoryHash: subject.inventoryHash,
-        configHash: subject.configHash,
-      })),
-      { authorityValid: budgetAuthority.valid }
-    )
+    const enforcement =
+      preflightBlockers.length > 0
+        ? { valid: false, enforced: true, blockers: preflightBlockers }
+        : evaluatePerformanceBudget(
+            configuredBudget,
+            runs.map((run) => ({
+              label: run.label,
+              wallSeconds: run.durationSeconds,
+              runnerClass: subject.runnerClass,
+              inventoryHash: subject.inventoryHash,
+              configHash: subject.configHash,
+            })),
+            { authorityValid: budgetAuthority.valid }
+          )
     budget = {
-      configured,
+      configured: configuredBudget,
       authority: budgetAuthority,
       candidate: budgetAuthority.valid ? preview : null,
       preview,
@@ -194,6 +253,7 @@ export async function runOptimizedBenchmark(values) {
     comparison,
     budget,
     valid:
+      runs.length === runCount &&
       summary.green &&
       executionInventory.valid &&
       (comparison?.protocolCompatible ?? true) &&

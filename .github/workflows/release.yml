@@ -120,6 +120,7 @@ jobs:
   verify-staged-assets:
     needs: [resolve, verification]
     runs-on: windows-latest
+    environment: release-windows-signing
     permissions: { contents: read, actions: read, attestations: read }
     outputs:
       staged_artifact: ${{ steps.name.outputs.value }}
