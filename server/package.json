@@ -22,7 +22,7 @@
     "jszip": "3.10.1",
     "marked": "^18.0.4",
     "multer": "^2.5.0",
-    "playwright": "^1.63.0",
+    "playwright": "^1.65.1",
     "pngjs": "7.0.0",
     "pptxgenjs": "4.0.1",
     "pptxtojson": "2.0.2",
