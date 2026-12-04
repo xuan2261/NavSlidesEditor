@@ -66,7 +66,9 @@ function textListStyleSource(context) {
   )
     invalid('wrong native source owner')
   const boundary = tableSource(context)
-  const paths = isVerifiedFrozen ? verified.paths : new Map()
+  const paths = isVerifiedFrozen
+    ? { get: (entry) => getVerifiedFrozenNode(entry)?.path }
+    : new Map()
   const bindings = [],
     bindingIds = new Set(),
     consumed = new Set()

@@ -12,7 +12,19 @@ function tableSource(context) {
     verified.hash === source.preconditionHash &&
     samePath(verified.path, source.componentLocators[0].path)
   )
-  const paths = isVerifiedFrozen ? verified.paths : new Map()
+  const paths = isVerifiedFrozen ? null : new Map()
+  const pathFor = (entry) =>
+    isVerifiedFrozen ? getVerifiedFrozenNode(entry)?.path : paths.get(entry)
+  const findNodeByPath = (root, targetPath) => {
+    if (!Array.isArray(targetPath)) return null
+    const stack = [root]
+    while (stack.length) {
+      const current = stack.pop()
+      if (samePath(pathFor(current), targetPath)) return current
+      for (let i = current.children.length - 1; i >= 0; i -= 1) stack.push(current.children[i])
+    }
+    return null
+  }
   const consumed = new Set(),
     bindings = [],
     bindingIds = new Set()
@@ -43,14 +55,14 @@ function tableSource(context) {
   function fail(entry, detail) {
     const owner = getComponentsForNode(entry)[0] || source
     const error = new PptxImportError(
-      `Semantic table admission ${detail}: ${source.partUri}#${paths.get(entry)?.join('.')}`,
+      `Semantic table admission ${detail}: ${source.partUri}#${pathFor(entry)?.join('.')}`,
       { status: 422 }
     )
     error.code = 'PPTX_SEMANTIC_ADMISSION_FAILED'
     error.sourceLocation = {
       partUri: source.partUri,
       definitionId: owner.id,
-      path: paths.get(entry) || source.componentLocators[0].path,
+      path: pathFor(entry) || source.componentLocators[0].path,
       localName: entry.local,
     }
     throw error
@@ -124,7 +136,7 @@ function tableSource(context) {
       item.namespaceUri !== entry.uri ||
       item.localName !== entry.local ||
       locator?.preconditionHash !== source.preconditionHash ||
-      !samePath(locator.path, paths.get(entry)) ||
+      !samePath(locator.path, pathFor(entry)) ||
       (consume && consumed.has(item.id))
     )
       fail(entry, 'wrong-owner or stale source component')
@@ -135,7 +147,7 @@ function tableSource(context) {
     return item.id
   }
   function component(entry, kind) {
-    const path = paths.get(entry)
+    const path = pathFor(entry)
     const id = `${source.partUri}#table-${entry.local}:${path.join('.')}`
     if (bindingIds.has(id)) fail(entry, 'duplicate generated component')
     bindingIds.add(id)
@@ -157,10 +169,7 @@ function tableSource(context) {
     } catch (error) {
       if (error.code === 'PPTX_SEMANTIC_ADMISSION_FAILED') throw error
       const target = error.componentId && bindings.find((b) => b.id === error.componentId)
-      fail(
-        target ? [...paths.keys()].find((n) => samePath(paths.get(n), target.locator.path)) : entry,
-        error.message
-      )
+      fail((target && findNodeByPath(node, target.locator.path)) || entry, error.message)
     }
   }
   return {

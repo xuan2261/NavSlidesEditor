@@ -77,11 +77,11 @@ class PackageStore {
     // acquireOwnedAuthorityState proves the complete publication envelope (or
     // exact content for mutable fallback callers), including history/ownership.
     // Only that owned version may retain admission identities.
-    let cache = authoritativeSaveCaches.get(this)
-    if (!cache) authoritativeSaveCaches.set(this, (cache = new Map()))
+    let cache = authoritativeSaveCaches.get(authorityState)
+    if (!cache) authoritativeSaveCaches.set(authorityState, (cache = new Map()))
     let entry = cache.get(presentationId)
     const budget = hashRecord(limits || {})
-    if (!entry || entry.authorityState !== authorityState) {
+    if (!entry) {
       // Preserve retained root fields even when non-enumerable; admission must
       // not accidentally drop a hidden semantic authority before validating it.
       const projection = authority.projection
@@ -104,7 +104,6 @@ class PackageStore {
       // raw is owned/read-only; admission still charges all raw metadata and
       // output budgets. Do not clone away its certified semantic identity.
       entry = {
-        authorityState,
         raw,
         snapshot,
         budget,

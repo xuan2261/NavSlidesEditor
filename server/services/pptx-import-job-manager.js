@@ -207,14 +207,17 @@ function settleOperation(jobId) {
   const job = getJob(jobId)
   if (!job) return null
   job.operationPending = false
-  if (job.terminalState) scheduleCleanup(jobId)
+  if (job.terminalState) {
+    job.cancel = null
+    scheduleCleanup(jobId)
+  }
   return job
 }
 
 function finishJob(jobId, status, fields) {
   const job = getJob(jobId)
   if (!job || job.terminalState) return null
-  updateJob(job, { ...fields, status, terminalState: true })
+  updateJob(job, { ...fields, status, terminalState: true, cancel: null })
   broadcast(job, terminalEvent(status))
   closeSseClients(job)
   scheduleCleanup(jobId)

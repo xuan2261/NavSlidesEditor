@@ -172,4 +172,16 @@ describe('pptx import job manager', () => {
     expect(healthy.chunks.join('')).toContain('event: done')
     expect(healthy.ended).toBe(true)
   })
+
+  it('clears cancel handler reference on terminal completion so import closures can be garbage collected', () => {
+    const doneId = manager.createJob()
+    manager.registerCancelHandler(doneId, vi.fn())
+    manager.completeJob(doneId, { presentationId: 'p1' })
+    expect(manager.getJob(doneId).cancel).toBeNull()
+
+    const failId = manager.createJob()
+    manager.registerCancelHandler(failId, vi.fn())
+    manager.failJob(failId, 'boom')
+    expect(manager.getJob(failId).cancel).toBeNull()
+  })
 })

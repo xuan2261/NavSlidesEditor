@@ -26,7 +26,10 @@ function freezeXmlNode(node, path, paths, meta) {
   }
   Object.freeze(node.children)
   Object.freeze(node)
-  verifiedNodes.set(node, { xml: meta.xml, hash: meta.hash, path: frozenPath, paths })
+  // Never store `paths` (or any reference back to XML nodes) inside the WeakMap
+  // value: referencing WeakMap keys from values forms a V8 ephemeron cycle
+  // that retains entire XML ASTs and causes quadratic GC pauses across imports.
+  verifiedNodes.set(node, { xml: meta.xml, hash: meta.hash, path: frozenPath })
 }
 
 function parseVerifiedFrozenXml(xml, expectedHash = null) {

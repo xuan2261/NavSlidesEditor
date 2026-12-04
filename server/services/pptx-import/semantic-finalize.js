@@ -57,21 +57,25 @@ function buildFastTextMaterializationDocument(document, textStyleContexts) {
   return { ...document, styles }
 }
 
-function finalizeSemanticProjection({
-  document: inputDocument,
-  textStyleContexts,
-  textContextSources,
-  definitionMetaById,
-  slides,
-  presentation,
-  resolution,
-  pptxSlideSize,
-}) {
+async function finalizeSemanticProjectionAsync(
+  {
+    document: inputDocument,
+    textStyleContexts,
+    textContextSources,
+    definitionMetaById,
+    slides,
+    presentation,
+    resolution,
+    pptxSlideSize,
+  },
+  { maybeYield, signal } = {}
+) {
   let document = attachTextBindings(inputDocument, textStyleContexts)
   const textMatDoc = buildFastTextMaterializationDocument(document, textStyleContexts)
   const hyperlinkPresentation = { ...presentation, slides, pptxSemantic: document }
   for (const slide of slides) {
     for (const element of slide.elements) {
+      if (maybeYield) await maybeYield(signal)
       const instance = document.instances[element.pptxInstanceId]
       if (!document.definitions[instance?.definitionId]?.content.textDocument) continue
       try {
@@ -92,11 +96,13 @@ function finalizeSemanticProjection({
       }
     }
   }
+  if (maybeYield) await maybeYield(signal)
 
   const resourcesId = `text-context-resources:${createHash('sha256')
     .update(JSON.stringify(textStyleContexts))
     .digest('hex')}`
   const compacted = compactTextContexts(Object.values(textStyleContexts), resourcesId)
+  if (maybeYield) await maybeYield(signal)
   const addedStyles = {}
   const styles = Object.isFrozen(document.styles) ? { ...document.styles } : document.styles
   if (styles !== document.styles) document = { ...document, styles }
@@ -129,9 +135,11 @@ function finalizeSemanticProjection({
     styles[resourcesId] = resourceRecord
     addedStyles[resourcesId] = resourceRecord
   }
+  if (maybeYield) await maybeYield(signal)
 
   const rawBytes = Buffer.byteLength(JSON.stringify(document))
   const finalDoc = rawBytes > 8388608 ? compactSemanticGraph(document) : document
+  if (maybeYield) await maybeYield(signal)
   const normalized = normalizeSemanticPresentation({
     ...presentation,
     slides,
@@ -150,29 +158,4 @@ function finalizeSemanticProjection({
   return { presentation: normalized, addedStyles }
 }
 
-async function cooperativeDeepFreeze(root, maybeYield, signal) {
-  if (!root || typeof root !== 'object') return root
-  const stack = [root]
-  let visited = 0
-  while (stack.length > 0) {
-    const current = stack.pop()
-    if (!current || typeof current !== 'object' || Object.isFrozen(current)) continue
-    Object.freeze(current)
-    if ((++visited & 511) === 0) await maybeYield(signal)
-    if (Array.isArray(current)) {
-      for (let i = 0; i < current.length; i++) {
-        const child = current[i]
-        if (child && typeof child === 'object' && !Object.isFrozen(child)) stack.push(child)
-      }
-    } else {
-      const keys = Object.keys(current)
-      for (let i = 0; i < keys.length; i++) {
-        const child = current[keys[i]]
-        if (child && typeof child === 'object' && !Object.isFrozen(child)) stack.push(child)
-      }
-    }
-  }
-  return root
-}
-
-module.exports = { finalizeSemanticProjection, cooperativeDeepFreeze }
+module.exports = { finalizeSemanticProjectionAsync }
