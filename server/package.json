@@ -34,13 +34,33 @@
   },
   "devDependencies": {
     "chart.js": "^4.5.1",
-    "d3": "^7.9.0",
+    "d3": "^7.9.2",
     "highlight.js": "^11.11.1",
     "katex": "^0.16.11",
     "reveal.js": "6.0.2",
     "supertest": "^7.2.2"
   },
   "overrides": {
-    "image-size": "$image-size"
+    "image-size": "$image-size",
+    "ws": "^8.23.1",
+    "socket.io": {
+      "engine.io": "^6.6.13",
+      "socket.io-adapter": "^2.5.9"
+    },
+    "socket.io-client": {
+      "engine.io-client": "^6.6.8"
+    },
+    "engine.io": {
+      ".": "^6.6.13",
+      "ws": "^8.23.1"
+    },
+    "engine.io-client": {
+      ".": "^6.6.8",
+      "ws": "^8.23.1"
+    },
+    "socket.io-adapter": {
+      ".": "^2.5.9",
+      "ws": "^8.23.1"
+    }
   }
 }

@@ -14,8 +14,6 @@ updates:
           - 'prettier'
           - 'vitest*'
           - '@vitest/*'
-          - 'playwright*'
-          - '@playwright/*'
     open-pull-requests-limit: 5
     ignore:
       # Majors needing coordinated migrations; eslint 10 is blocked by
@@ -30,3 +28,7 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: 'eslint-plugin-react-hooks'
         update-types: ['version-update:semver-major']
+      # Playwright must move in lockstep with runtime-versions.json playwrightImage
+      # and the Linux Chromium visual regression baselines.
+      - dependency-name: 'playwright'
+      - dependency-name: '@playwright/test'

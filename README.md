@@ -425,21 +425,23 @@ Electron desktop packaging is separate from the npm workspaces; `website` is the
 fourth workspace.
 
 <!-- navslides-facts:start -->
-| Fact | Value |
-| --- | --- |
-| version | 1.17.0 |
-| workspaces | server,client,shared,website |
-| node.minimum | 22.22.2 |
-| reveal | 6.0.2 |
-| tiptap | 3.31.4 |
-| elements | 19 |
+
+| Fact         | Value                        |
+| ------------ | ---------------------------- |
+| version      | 1.17.0                       |
+| workspaces   | server,client,shared,website |
+| node.minimum | 22.22.2                      |
+| reveal       | 6.0.2                        |
+| tiptap       | 3.35.1                       |
+| elements     | 19                           |
+
 <!-- navslides-facts:end -->
 
 | Method       | Requirement                                        |
 | ------------ | -------------------------------------------------- |
-| Desktop app  | Node.js >=22.22.2, >=24.15.0, or >=26 (build only)         |
-| Docker       | Docker 20.10+ and Docker Compose v2+                         |
-| Node.js      | Node.js >=22.22.2, >=24.15.0, or >=26 and npm                |
+| Desktop app  | Node.js >=22.22.2, >=24.15.0, or >=26 (build only) |
+| Docker       | Docker 20.10+ and Docker Compose v2+               |
+| Node.js      | Node.js >=22.22.2, >=24.15.0, or >=26 and npm      |
 | Load Testing | [k6](https://k6.io/docs/get-started/installation/) |
 
 ---
@@ -518,28 +520,28 @@ PPTX browser audit artifacts are written under `plans/reports/pptx-import-real-b
 
 ## Tech Stack
 
-| Layer                | Technology                                                                 |
-| -------------------- | -------------------------------------------------------------------------- |
-| Frontend             | React 18, Vite 8, React Router 7                                           |
-| State management     | Zustand (3 stores: editor, presentation, UI)                               |
-| Rich text editor     | TipTap (pinned version in [Requirements](#requirements))                  |
+| Layer                | Technology                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------------- |
+| Frontend             | React 18, Vite 8, React Router 7                                                            |
+| State management     | Zustand (3 stores: editor, presentation, UI)                                                |
+| Rich text editor     | TipTap (pinned version in [Requirements](#requirements))                                    |
 | Presentation engine  | reveal.js (pin in [Requirements](#requirements); canonical `/vendor/reveal.js/dist` assets) |
-| Math rendering       | KaTeX                                                                      |
-| Diagrams             | TikZJax                                                                    |
-| Charts               | Chart.js 4                                                                 |
-| Syntax highlighting  | highlight.js                                                               |
-| Markdown             | Built-in converter + marked.js (export)                                    |
-| Icons                | Lucide (editor UI) + inline SVG (slide icons)                              |
-| PowerPoint export    | pptxgenjs + Playwright raster fallback                                     |
-| PowerPoint import    | pptxtojson runtime parser; pptx2json benchmark-sandbox-only                |
-| Backend              | Node.js >=22.22.2, >=24.15.0, or >=26 (CI/container: 22.23.3), Express 4 |
-| Real-time transport  | Socket.IO                                                                  |
-| Desktop app          | Electron 42                                                                |
-| Cloud sync           | rclone                                                                     |
-| Validation           | Zod (mutation endpoints)                                                   |
-| Testing              | Vitest, Playwright, k6                                                     |
-| Linting & Formatting | ESLint 9 (flat config), Prettier                                           |
-| Storage              | JSON files + local filesystem                                              |
+| Math rendering       | KaTeX                                                                                       |
+| Diagrams             | TikZJax                                                                                     |
+| Charts               | Chart.js 4                                                                                  |
+| Syntax highlighting  | highlight.js                                                                                |
+| Markdown             | Built-in converter + marked.js (export)                                                     |
+| Icons                | Lucide (editor UI) + inline SVG (slide icons)                                               |
+| PowerPoint export    | pptxgenjs + Playwright raster fallback                                                      |
+| PowerPoint import    | pptxtojson runtime parser; pptx2json benchmark-sandbox-only                                 |
+| Backend              | Node.js >=22.22.2, >=24.15.0, or >=26 (CI/container: 22.23.3), Express 4                    |
+| Real-time transport  | Socket.IO                                                                                   |
+| Desktop app          | Electron 42                                                                                 |
+| Cloud sync           | rclone                                                                                      |
+| Validation           | Zod (mutation endpoints)                                                                    |
+| Testing              | Vitest, Playwright, k6                                                                      |
+| Linting & Formatting | ESLint 9 (flat config), Prettier                                                            |
+| Storage              | JSON files + local filesystem                                                               |
 
 ---
 

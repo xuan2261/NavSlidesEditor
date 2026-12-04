@@ -7,7 +7,7 @@
   "maxWallSeconds": 1350,
   "sampleDurationsSeconds": [1000.09, 1000.01, 1007.72, 994.4, 1016.55],
   "runnerClass": "linux-x64-4cpu-16gb-ci",
-  "inventoryHash": "e57ff7d7999b0339f1258d5ef7566a1df1f8844ba49f55e6000a519bc2747484",
+  "inventoryHash": "20b93bd20c3bdd9b71dcfaea1df32d82721410b097d2dcce2db5e77834eacdb1",
   "configHash": "c809b6e009747d9d8492116cd51bef0a2ecb372f253859d91a39ec369132ca1e",
   "measurementCommit": "9d5796bb1d83acc5d09f3ad22207c8d7e306e98d",
   "statistic": "measured-median-with-consolidated-1350-second-ceiling",

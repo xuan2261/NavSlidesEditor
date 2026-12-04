@@ -100,7 +100,7 @@
     "@axe-core/playwright": "^4.11.3",
     "@eslint/js": "^9.39.4",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@napi-rs/canvas": "1.0.7",
+    "@napi-rs/canvas": "1.2.1",
     "@playwright/test": "1.63.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "@testing-library/dom": "^10.4.2",
@@ -144,31 +144,32 @@
     },
     "@xmldom/xmldom": ">=0.9.5",
     "@tootallnate/once": "^2.0.1",
+    "cross-spawn": "^7.1.2",
     "esbuild": "0.25.12",
     "qs": "^6.17.1",
     "source-map-js": "^1.2.4",
-    "tar": "^7.5.11",
+    "tar": "^8.1.2",
     "tmp": "^0.2.6",
     "vite": "8.3.8",
-    "ws": "^8.20.1",
+    "ws": "^8.23.1",
     "socket.io": {
       "engine.io": "^6.6.13",
-      "socket.io-adapter": "^2.5.7"
+      "socket.io-adapter": "^2.5.9"
     },
     "socket.io-client": {
-      "engine.io-client": "^6.6.5"
+      "engine.io-client": "^6.6.8"
     },
     "engine.io": {
       ".": "^6.6.13",
-      "ws": "^8.20.1"
+      "ws": "^8.23.1"
     },
     "engine.io-client": {
-      ".": "^6.6.5",
-      "ws": "^8.20.1"
+      ".": "^6.6.8",
+      "ws": "^8.23.1"
     },
     "socket.io-adapter": {
-      ".": "^2.5.7",
-      "ws": "^8.20.1"
+      ".": "^2.5.9",
+      "ws": "^8.23.1"
     },
     "minimatch@3.1.5": {
       "brace-expansion": "^1.1.22"
