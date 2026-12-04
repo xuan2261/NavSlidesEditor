@@ -42,6 +42,13 @@ export function useEditorPersistenceController({
   }, [presentation])
   const saveConflict = usePresentationStore((state) => state.saveConflict)
   const clearSaveConflict = usePresentationStore((state) => state.clearSaveConflict)
+  const setTrackedPresentation = useCallback(
+    (next) => {
+      presentationRef.current = next
+      setPresentation(next)
+    },
+    [setPresentation]
+  )
   const syncPresentationGeneration = useCallback(
     (generation, sourcePresentationId = presentationId, sourceRouteKey = routeKey) => {
       if (
@@ -52,20 +59,19 @@ export function useEditorPersistenceController({
         sourceRouteKey !== routeKeyRef.current
       )
         return
-      setPresentation((previous) => {
-        if (!previous || previous.id !== presentationId) return previous
-        if (
-          Number.isSafeInteger(previous.aggregateGeneration) &&
-          generation <= previous.aggregateGeneration
-        )
-          return previous
-        const next = { ...previous, aggregateGeneration: generation }
-        skipAutosaveRef.current = next
-        onMetadataSync?.(next)
-        return next
-      })
+      const previous = presentationRef.current
+      if (!previous || previous.id !== presentationId) return
+      if (
+        Number.isSafeInteger(previous.aggregateGeneration) &&
+        generation <= previous.aggregateGeneration
+      )
+        return
+      const next = { ...previous, aggregateGeneration: generation }
+      skipAutosaveRef.current = next
+      onMetadataSync?.(next)
+      setTrackedPresentation(next)
     },
-    [isTemplate, onMetadataSync, presentationId, routeKey, setPresentation]
+    [isTemplate, onMetadataSync, presentationId, routeKey, setTrackedPresentation]
   )
   const {
     adoptGeneration: adoptGenerationInternal,
@@ -103,7 +109,7 @@ export function useEditorPersistenceController({
     seedHistory,
     skipAutosaveRef,
     setGridSize,
-    setPresentation,
+    setPresentation: setTrackedPresentation,
   })
 
   const {
@@ -133,7 +139,7 @@ export function useEditorPersistenceController({
     skipAutosaveRef,
     resetEditorInteraction,
     seedHistory,
-    setPresentation,
+    setPresentation: setTrackedPresentation,
     setGridSize,
     setSaveRecovery,
   })
