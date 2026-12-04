@@ -30,7 +30,7 @@ function withCapability(req, capability) {
 }
 
 async function waitForJob(app, jobId, status = 'done', capability = null) {
-  for (let attempt = 0; attempt < 40; attempt += 1) {
+  for (let attempt = 0; attempt < 120; attempt += 1) {
     const res = await withCapability(request(app).get(`/api/pptx/jobs/${jobId}`), capability)
     if (res.body.status === status) return res
     await new Promise((resolve) => setTimeout(resolve, 15))
@@ -62,7 +62,10 @@ describe('PPTX import route', () => {
 
   it('[cap:import.upload-safety] rejects missing file and non-PPTX uploads', async () => {
     const app = express()
-    app.use('/api/pptx', createPptxImportRouter({ importer: async () => ({ ok: true }), ...mockAtomicDeps() }))
+    app.use(
+      '/api/pptx',
+      createPptxImportRouter({ importer: async () => ({ ok: true }), ...mockAtomicDeps() })
+    )
 
     const missing = await request(app).post('/api/pptx/import')
     expect(missing.status).toBe(400)
@@ -123,47 +126,69 @@ describe('PPTX import route', () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pptx-route-cancel-'))
     const file = path.join(dir, 'valid.pptx')
     let releaseDrain, markDrainStarted, releaseRollback, markRollbackStarted
-    const drainGate = new Promise((resolve) => { releaseDrain = resolve })
-    const drainStarted = new Promise((resolve) => { markDrainStarted = resolve })
-    const rollbackGate = new Promise((resolve) => { releaseRollback = resolve })
-    const rollbackStarted = new Promise((resolve) => { markRollbackStarted = resolve })
+    const drainGate = new Promise((resolve) => {
+      releaseDrain = resolve
+    })
+    const drainStarted = new Promise((resolve) => {
+      markDrainStarted = resolve
+    })
+    const rollbackGate = new Promise((resolve) => {
+      releaseRollback = resolve
+    })
+    const rollbackStarted = new Promise((resolve) => {
+      markRollbackStarted = resolve
+    })
     try {
       await writeMinimalPptx(file)
       storage.initDataFiles()
       await packageRuntime.initializePackageStore({ rootDir: storage.DATA_DIR })
       const app = express()
-      app.use('/api/pptx', createPptxImportRouter({
-        importer: async () => ({
-          presentation: { title: 'cancel', slides: [] }, sourceMap: { entries: {} },
-          stats: { parser: 'pptxtojson', slideCount: 0 }, warnings: [],
-        }),
-        drainCompatibility: async () => { markDrainStarted(); await drainGate },
-        packageRollback: async (input) => {
-          markRollbackStarted()
-          await rollbackGate
-          return packageRuntime.withPackageStore((store) => store.rollbackImport(input))
-        },
-      }))
+      app.use(
+        '/api/pptx',
+        createPptxImportRouter({
+          importer: async () => ({
+            presentation: { title: 'cancel', slides: [] },
+            sourceMap: { entries: {} },
+            stats: { parser: 'pptxtojson', slideCount: 0 },
+            warnings: [],
+          }),
+          drainCompatibility: async () => {
+            markDrainStarted()
+            await drainGate
+          },
+          packageRollback: async (input) => {
+            markRollbackStarted()
+            await rollbackGate
+            return packageRuntime.withPackageStore((store) => store.rollbackImport(input))
+          },
+        })
+      )
       const admitted = await request(app).post('/api/pptx/import').attach('file', file)
       expect(admitted.status).toBe(202)
       await drainStarted
-      const cancel = () => withCapability(
-        request(app).delete(`/api/pptx/jobs/${admitted.body.jobId}`), admitted.body.capability
-      )
+      const cancel = () =>
+        withCapability(
+          request(app).delete(`/api/pptx/jobs/${admitted.body.jobId}`),
+          admitted.body.capability
+        )
       expect((await cancel()).status).toBe(204)
       releaseDrain()
       await rollbackStarted
       const inProgress = await cancel()
       expect(inProgress.status).toBe(409)
       expect(inProgress.body).toMatchObject({
-        error: 'job-cancellation-in-progress', code: 'JOB_CANCEL_IN_PROGRESS', status: 'cancelling',
+        error: 'job-cancellation-in-progress',
+        code: 'JOB_CANCEL_IN_PROGRESS',
+        status: 'cancelling',
       })
       releaseRollback()
       await drainDetachedImportCleanups()
       const finished = await cancel()
       expect(finished.status).toBe(409)
       expect(finished.body).toMatchObject({
-        error: 'job-already-finished', code: 'JOB_ALREADY_FINISHED', status: 'cancelled',
+        error: 'job-already-finished',
+        code: 'JOB_ALREADY_FINISHED',
+        status: 'cancelled',
       })
     } finally {
       releaseDrain?.()
@@ -184,29 +209,35 @@ describe('PPTX import route', () => {
       await storage.writePresentations([])
       await packageRuntime.initializePackageStore({ rootDir: storage.DATA_DIR })
       const app = express()
-      app.use('/api/pptx', createPptxImportRouter({
-        importer: async () => ({
-          presentation: { title: 'authoritative', theme: 'white', slides: [] },
-          sourceMap: { entries: {} },
-          stats: { parser: 'pptxtojson', slideCount: 0 },
-          warnings: [{ type: 'media-missing', message: 'img' }],
-        }),
-      }))
+      app.use(
+        '/api/pptx',
+        createPptxImportRouter({
+          importer: async () => ({
+            presentation: { title: 'authoritative', theme: 'white', slides: [] },
+            sourceMap: { entries: {} },
+            stats: { parser: 'pptxtojson', slideCount: 0 },
+            warnings: [{ type: 'media-missing', message: 'img' }],
+          }),
+        })
+      )
       const admitted = await request(app).post('/api/pptx/import').attach('file', file)
       expect(admitted.status).toBe(202)
       const poll = await waitForJob(app, admitted.body.jobId, 'done', admitted.body.capability)
-      expect(poll.body, JSON.stringify({
-        error: poll.body.error,
-        code: poll.body.code,
-        stage: poll.body.stage,
-        failureStage: poll.body.failureStage,
-        message: poll.body.message,
-      })).toMatchObject({
+      expect(
+        poll.body,
+        JSON.stringify({
+          error: poll.body.error,
+          code: poll.body.code,
+          stage: poll.body.stage,
+          failureStage: poll.body.failureStage,
+          message: poll.body.message,
+        })
+      ).toMatchObject({
         status: 'done',
         result: { reportSummary: { warningCount: 1, byType: { 'media-missing': 1 } } },
       })
-      const row = (await storage.readPresentations()).find((item) =>
-        item.id === poll.body.result.presentationId
+      const row = (await storage.readPresentations()).find(
+        (item) => item.id === poll.body.result.presentationId
       )
       expect(row).toMatchObject({
         title: 'authoritative',
@@ -237,30 +268,42 @@ describe('PPTX import route', () => {
       await storage.writePresentations([])
       await packageRuntime.initializePackageStore({ rootDir: storage.DATA_DIR })
       const store = packageRuntime.getPackageStore()
-      const priorHeads = new Set(store.getState().heads.map(head => head.presentationId))
+      const priorHeads = new Set(store.getState().heads.map((head) => head.presentationId))
       const app = express()
-      app.use('/api/pptx', createPptxImportRouter({
-        importer: async () => ({
-          presentation: { title: 'drain-fail', slides: [] },
-          sourceMap: { entries: {} },
-          stats: { parser: 'pptxtojson', slideCount: 0 },
-          warnings: [],
-        }),
-        drainCompatibility: async () => {
-          const state = store.getState()
-          publishedHead = state.heads.find(head => !priorHeads.has(head.presentationId))
-          publishedJob = state.jobs.find(job => job.presentationId === publishedHead.presentationId)
-          throw new Error('drain failed')
-        },
-      }))
+      app.use(
+        '/api/pptx',
+        createPptxImportRouter({
+          importer: async () => ({
+            presentation: { title: 'drain-fail', slides: [] },
+            sourceMap: { entries: {} },
+            stats: { parser: 'pptxtojson', slideCount: 0 },
+            warnings: [],
+          }),
+          drainCompatibility: async () => {
+            const state = store.getState()
+            publishedHead = state.heads.find((head) => !priorHeads.has(head.presentationId))
+            publishedJob = state.jobs.find(
+              (job) => job.presentationId === publishedHead.presentationId
+            )
+            throw new Error('drain failed')
+          },
+        })
+      )
       const admitted = await request(app).post('/api/pptx/import').attach('file', file)
       expect(admitted.status).toBe(202)
       const poll = await waitForJob(app, admitted.body.jobId, 'failed', admitted.body.capability)
       expect(poll.body.status).toBe('failed')
-      expect((await storage.readPresentations()).some(row => row.id === publishedHead.presentationId)).toBe(false)
-      expect(store.getState().heads.some(head => head.presentationId === publishedHead.presentationId)).toBe(false)
+      expect(
+        (await storage.readPresentations()).some((row) => row.id === publishedHead.presentationId)
+      ).toBe(false)
+      expect(
+        store.getState().heads.some((head) => head.presentationId === publishedHead.presentationId)
+      ).toBe(false)
       expect(await store.getJob(admitted.body.jobId)).toMatchObject({
-        id: admitted.body.jobId, status: 'failed', transactionState: 'rolled-back', cancellationPoint: 'rolled-back',
+        id: admitted.body.jobId,
+        status: 'failed',
+        transactionState: 'rolled-back',
+        cancellationPoint: 'rolled-back',
         outcomeRevisionId: publishedJob.outcomeRevisionId,
         outcomeGeneration: publishedJob.outcomeGeneration,
         outcomeHeadHash: publishedJob.outcomeHeadHash,
@@ -282,19 +325,22 @@ describe('PPTX import route', () => {
     try {
       await writeMinimalPptx(file)
       const app = express()
-      app.use('/api/pptx', createPptxImportRouter({
-        importer: async () => ({
-          presentation: { title: 'blocked', slides: [] },
-          stats: { parser: 'pptxtojson', slideCount: 0 },
-          warnings: [],
-        }),
-        createPresentation,
-        deletePresentation,
-        drainCompatibility,
-        packageCommit: async () => {
-          throw new Error('package transaction failed')
-        },
-      }))
+      app.use(
+        '/api/pptx',
+        createPptxImportRouter({
+          importer: async () => ({
+            presentation: { title: 'blocked', slides: [] },
+            stats: { parser: 'pptxtojson', slideCount: 0 },
+            warnings: [],
+          }),
+          createPresentation,
+          deletePresentation,
+          drainCompatibility,
+          packageCommit: async () => {
+            throw new Error('package transaction failed')
+          },
+        })
+      )
 
       const res = await request(app).post('/api/pptx/import').attach('file', file)
       const poll = await waitForJob(app, res.body.jobId, 'failed', res.body.capability)
@@ -401,7 +447,12 @@ describe('PPTX import route', () => {
 
       const first = await request(app).post('/api/pptx/import').attach('file', file)
       expect(first.status).toBe(202)
-      expect(await withCapability(request(app).delete(`/api/pptx/jobs/${first.body.jobId}`), first.body.capability)).toMatchObject({ status: 204 })
+      expect(
+        await withCapability(
+          request(app).delete(`/api/pptx/jobs/${first.body.jobId}`),
+          first.body.capability
+        )
+      ).toMatchObject({ status: 204 })
       finishImport()
       const cancelled = await waitForJob(app, first.body.jobId, 'cancelled', first.body.capability)
       expect(cancelled.body.status).toBe('cancelled')
@@ -464,7 +515,8 @@ describe('PPTX import route', () => {
           ...mockAtomicDeps(),
           importer: () =>
             new Promise((resolve) => {
-              finishImport = () => resolve({ presentation: { slides: [] }, stats: {}, warnings: [] })
+              finishImport = () =>
+                resolve({ presentation: { slides: [] }, stats: {}, warnings: [] })
             }),
         })
       )
@@ -489,14 +541,19 @@ describe('PPTX import route', () => {
     try {
       await writeMinimalPptx(file)
       const app = express()
-      app.use('/api/pptx', createPptxImportRouter({
-        jobManager,
-        ...mockAtomicDeps(),
-        importTimeoutMs: 10,
-        importer: () => new Promise((resolve) => {
-          finishImport = () => resolve({ presentation: { slides: [] }, stats: {}, warnings: [] })
-        }),
-      }))
+      app.use(
+        '/api/pptx',
+        createPptxImportRouter({
+          jobManager,
+          ...mockAtomicDeps(),
+          importTimeoutMs: 10,
+          importer: () =>
+            new Promise((resolve) => {
+              finishImport = () =>
+                resolve({ presentation: { slides: [] }, stats: {}, warnings: [] })
+            }),
+        })
+      )
 
       const res = await request(app).post('/api/pptx/import').attach('file', file)
       const poll = await waitForJob(app, res.body.jobId, 'failed', res.body.capability)
@@ -507,7 +564,9 @@ describe('PPTX import route', () => {
       expect((await request(app).post('/api/pptx/import')).status).toBe(429)
 
       finishImport()
-      await vi.waitFor(() => expect(jobManager.getJob(res.body.jobId)?.operationPending).toBe(false))
+      await vi.waitFor(() =>
+        expect(jobManager.getJob(res.body.jobId)?.operationPending).toBe(false)
+      )
       expect((await request(app).post('/api/pptx/import')).status).toBe(400)
     } finally {
       finishImport?.()
@@ -520,20 +579,27 @@ describe('PPTX import route', () => {
     const file = path.join(dir, 'valid.pptx')
     let finishPersist
     let finishDelete
-    const deleteOriginal = vi.fn(() => new Promise((resolve) => {
-      finishDelete = () => resolve(true)
-    }))
+    const deleteOriginal = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          finishDelete = () => resolve(true)
+        })
+    )
     try {
       await writeMinimalPptx(file)
       const app = express()
-      app.use('/api/pptx', createPptxImportRouter({
-        ...mockAtomicDeps({ deleteOriginal }),
-        importTimeoutMs: 10,
-        importer: async () => ({ presentation: { slides: [] }, stats: {}, warnings: [] }),
-        persistOriginal: () => new Promise((resolve) => {
-          finishPersist = () => resolve({ id: 'late-original', sha256: 'b'.repeat(64) })
-        }),
-      }))
+      app.use(
+        '/api/pptx',
+        createPptxImportRouter({
+          ...mockAtomicDeps({ deleteOriginal }),
+          importTimeoutMs: 10,
+          importer: async () => ({ presentation: { slides: [] }, stats: {}, warnings: [] }),
+          persistOriginal: () =>
+            new Promise((resolve) => {
+              finishPersist = () => resolve({ id: 'late-original', sha256: 'b'.repeat(64) })
+            }),
+        })
+      )
 
       const res = await request(app).post('/api/pptx/import').attach('file', file)
       const poll = await waitForJob(app, res.body.jobId, 'failed', res.body.capability)
@@ -562,15 +628,19 @@ describe('PPTX import route', () => {
     try {
       await writeMinimalPptx(file)
       const app = express()
-      app.use('/api/pptx', createPptxImportRouter({
-        jobManager,
-        ...mockAtomicDeps(),
-        importTimeoutMs: 10,
-        importer: async () => ({ presentation: { slides: [] }, stats: {}, warnings: [] }),
-        persistOriginal: () => new Promise((_resolve, reject) => {
-          rejectPersist = reject
-        }),
-      }))
+      app.use(
+        '/api/pptx',
+        createPptxImportRouter({
+          jobManager,
+          ...mockAtomicDeps(),
+          importTimeoutMs: 10,
+          importer: async () => ({ presentation: { slides: [] }, stats: {}, warnings: [] }),
+          persistOriginal: () =>
+            new Promise((_resolve, reject) => {
+              rejectPersist = reject
+            }),
+        })
+      )
 
       const res = await request(app).post('/api/pptx/import').attach('file', file)
       const poll = await waitForJob(app, res.body.jobId, 'failed', res.body.capability)
@@ -600,21 +670,28 @@ describe('PPTX import route', () => {
     let finishCreate
     let finishOriginalDelete
     const deletePresentation = vi.fn(async () => true)
-    const deleteOriginal = vi.fn(() => new Promise((resolve) => {
-      finishOriginalDelete = () => resolve(true)
-    }))
+    const deleteOriginal = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          finishOriginalDelete = () => resolve(true)
+        })
+    )
     try {
       await writeMinimalPptx(file)
       const app = express()
-      app.use('/api/pptx', createPptxImportRouter({
-        ...mockAtomicDeps({ deleteOriginal }),
-        deletePresentation,
-        importTimeoutMs: 10,
-        importer: async () => ({ presentation: { slides: [] }, stats: {}, warnings: [] }),
-        createPresentation: () => new Promise((resolve) => {
-          finishCreate = () => resolve({ id: 'late-presentation' })
-        }),
-      }))
+      app.use(
+        '/api/pptx',
+        createPptxImportRouter({
+          ...mockAtomicDeps({ deleteOriginal }),
+          deletePresentation,
+          importTimeoutMs: 10,
+          importer: async () => ({ presentation: { slides: [] }, stats: {}, warnings: [] }),
+          createPresentation: () =>
+            new Promise((resolve) => {
+              finishCreate = () => resolve({ id: 'late-presentation' })
+            }),
+        })
+      )
 
       const res = await request(app).post('/api/pptx/import').attach('file', file)
       const poll = await waitForJob(app, res.body.jobId, 'failed', res.body.capability)
@@ -634,7 +711,14 @@ describe('PPTX import route', () => {
   it('rejects a concurrent import before requiring multipart upload parsing', async () => {
     const app = express()
     const activeJobId = jobManager.createJob()
-    app.use('/api/pptx', createPptxImportRouter({ jobManager, importer: async () => ({ ok: true }), ...mockAtomicDeps() }))
+    app.use(
+      '/api/pptx',
+      createPptxImportRouter({
+        jobManager,
+        importer: async () => ({ ok: true }),
+        ...mockAtomicDeps(),
+      })
+    )
 
     const res = await request(app).post('/api/pptx/import')
 
@@ -647,7 +731,14 @@ describe('PPTX import route', () => {
     const app = express()
     const jobId = jobManager.createJob()
     const capability = jobManager.takeJobCapability(jobId)
-    app.use('/api/pptx', createPptxImportRouter({ jobManager, importer: async () => ({ ok: true }), ...mockAtomicDeps() }))
+    app.use(
+      '/api/pptx',
+      createPptxImportRouter({
+        jobManager,
+        importer: async () => ({ ok: true }),
+        ...mockAtomicDeps(),
+      })
+    )
 
     const poll = await withCapability(request(app).get(`/api/pptx/jobs/${jobId}`), capability)
     expect(poll.status).toBe(200)
@@ -656,7 +747,10 @@ describe('PPTX import route', () => {
     const cancel = await withCapability(request(app).delete(`/api/pptx/jobs/${jobId}`), capability)
     expect(cancel.status).toBe(204)
 
-    const cancelAgain = await withCapability(request(app).delete(`/api/pptx/jobs/${jobId}`), capability)
+    const cancelAgain = await withCapability(
+      request(app).delete(`/api/pptx/jobs/${jobId}`),
+      capability
+    )
     expect(cancelAgain.status).toBe(409)
 
     const missing = await request(app).get('/api/pptx/jobs/00000000-0000-4000-8000-000000000000')
@@ -668,7 +762,10 @@ describe('PPTX import route', () => {
     const denied = await request(app).get(`/api/pptx/jobs/${deniedJobId}`)
     expect(denied.status).toBe(401)
     expect(denied.body.code).toBe('JOB_CAPABILITY_REQUIRED')
-    const wrong = await withCapability(request(app).get(`/api/pptx/jobs/${deniedJobId}`), '0'.repeat(64))
+    const wrong = await withCapability(
+      request(app).get(`/api/pptx/jobs/${deniedJobId}`),
+      '0'.repeat(64)
+    )
     expect(wrong.status).toBe(401)
     // Query capability is SSE-only; GET must ignore it.
     const queryDenied = await request(app).get(
@@ -693,14 +790,20 @@ describe('PPTX import route', () => {
           importer: (_filePath, options) =>
             new Promise((resolve) => {
               options.signal.addEventListener('abort', () => {})
-              finishImport = () => resolve({ presentation: { slides: [] }, stats: {}, warnings: [] })
+              finishImport = () =>
+                resolve({ presentation: { slides: [] }, stats: {}, warnings: [] })
             }),
         })
       )
 
       const first = await request(app).post('/api/pptx/import').attach('file', file)
       expect(first.status).toBe(202)
-      expect(await withCapability(request(app).delete(`/api/pptx/jobs/${first.body.jobId}`), first.body.capability)).toMatchObject({ status: 204 })
+      expect(
+        await withCapability(
+          request(app).delete(`/api/pptx/jobs/${first.body.jobId}`),
+          first.body.capability
+        )
+      ).toMatchObject({ status: 204 })
 
       const secondWhileCancelling = await request(app).post('/api/pptx/import')
       expect(secondWhileCancelling.status).toBe(429)
@@ -708,7 +811,9 @@ describe('PPTX import route', () => {
       finishImport()
       const cancelled = await waitForJob(app, first.body.jobId, 'cancelled', first.body.capability)
       expect(cancelled.body.status).toBe('cancelled')
-      await vi.waitFor(() => expect(jobManager.getJob(first.body.jobId)?.operationPending).toBe(false))
+      await vi.waitFor(() =>
+        expect(jobManager.getJob(first.body.jobId)?.operationPending).toBe(false)
+      )
 
       const secondAfterSettled = await request(app).post('/api/pptx/import')
       expect(secondAfterSettled.status).toBe(400)
@@ -723,19 +828,29 @@ describe('PPTX import route', () => {
     const app = express()
     const jobId = jobManager.createJob()
     const capability = jobManager.takeJobCapability(jobId)
-    app.use('/api/pptx', createPptxImportRouter({ jobManager, importer: async () => ({ ok: true }), ...mockAtomicDeps() }))
+    app.use(
+      '/api/pptx',
+      createPptxImportRouter({
+        jobManager,
+        importer: async () => ({ ok: true }),
+        ...mockAtomicDeps(),
+      })
+    )
     const server = app.listen(0)
     const port = server.address().port
 
     try {
       const chunk = await new Promise((resolve, reject) => {
-        const req = http.get(`http://127.0.0.1:${port}/api/pptx/jobs/${jobId}/stream?capability=${encodeURIComponent(capability)}`, (res) => {
-          expect(res.headers['content-type']).toContain('text/event-stream')
-          res.on('data', (data) => {
-            req.destroy()
-            resolve(data.toString())
-          })
-        })
+        const req = http.get(
+          `http://127.0.0.1:${port}/api/pptx/jobs/${jobId}/stream?capability=${encodeURIComponent(capability)}`,
+          (res) => {
+            expect(res.headers['content-type']).toContain('text/event-stream')
+            res.on('data', (data) => {
+              req.destroy()
+              resolve(data.toString())
+            })
+          }
+        )
         req.on('error', reject)
       })
 
@@ -789,4 +904,3 @@ describe('PPTX import route', () => {
     }
   }, 30_000)
 })
-

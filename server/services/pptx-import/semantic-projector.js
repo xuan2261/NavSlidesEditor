@@ -1,22 +1,30 @@
-const { createHash } = require('node:crypto')
 const { buildSemanticInventory } = require('./semantic-inventory')
-const { parseXml, attr, decodeXml, textContent, descendants, P_URIS, A_URIS } = require('./ooxml-text-run-xml')
+const {
+  attr,
+  decodeXml,
+  textContent,
+  descendants,
+  P_URIS,
+  A_URIS,
+} = require('./ooxml-text-run-xml')
 const { child, all } = require('./ooxml-native-text-style-source')
 const { persistZipMediaRef, persistImageBuffer, createMediaIndex } = require('./media')
 const { convertEmfWmfBuffer } = require('./vector-media-convert')
 const { resolveTarget } = require('./package-store/raw-zip')
 const { relationshipPart } = require('./slide-order')
 const { PptxImportError } = require('./diagnostics')
-const { normalizePptxSemanticDocument } = require('revealjs-shared/src/pptx-semantic-document')
-const { compactSemanticGraph } = require('revealjs-shared/src/pptx-semantic-source-graph')
-const { normalizeSemanticPresentation } = require('revealjs-shared/src/pptx-semantic-presentation')
+const {
+  createCooperativeYielder,
+  parseVerifiedFrozenXml,
+  samePath,
+} = require('./verified-xml-tree')
+const { runFinalizeSemanticProjection } = require('./semantic-finalize-runner')
 const { readSemanticTextAdmission } = require('./ooxml-semantic-text-admission')
 const { readPictureSource, pictureMedia } = require('./ooxml-semantic-picture')
 const { extractGeometryImageMetadata } = require('./geometry-image-metadata')
 const { readSemanticMedia } = require('./ooxml-semantic-media')
 const { readSemanticTiming } = require('./ooxml-semantic-timing')
 const { buildSemanticTextStyleContexts } = require('./ooxml-semantic-text-context')
-const { compactTextContexts } = require('revealjs-shared/src/pptx-semantic-text-context-codec')
 const { readNativeCreationIdentity } = require('./ooxml-native-creation-identity')
 const { projectPresentationProperties } = require('./semantic-presentation-properties')
 const { projectSourcePartIdentities } = require('./semantic-source-part-identities')
@@ -34,8 +42,6 @@ const { projectSmartArtFrame } = require('./semantic-smartart-adapter')
 const { projectOmmlShape } = require('./semantic-omml-adapter')
 const { standaloneEquationTopology } = require('./ooxml-semantic-text-equation')
 const { resolveRgbPaint } = require('revealjs-shared/src/pptx-style-resolution')
-const { materializeTextDocument } = require('revealjs-shared/src/pptx-text-materialization')
-const { textDocumentHtml } = require('revealjs-shared/src/pptx-shape-label')
 const { readGeometrySource } = require('./ooxml-geometry-source')
 const { readSemanticSvgPicture } = require('./semantic-svg-adapter')
 const {
@@ -45,10 +51,7 @@ const {
 const { sourceNamespace, sourceSlidesForImport } = require('./semantic-source-slides')
 const { stageGeometryBlipSourceAssets } = require('./geometry-blip-source-assets')
 const { geometryProvider } = require('revealjs-shared/src/pptx-geometry-style-records')
-const {
-  resolveGeometryTransform,
-  materializeGeometry,
-} = require('revealjs-shared/src/pptx-geometry-style-resolution')
+const { resolveGeometryTransform } = require('revealjs-shared/src/pptx-geometry-style-resolution')
 const {
   PRESET_DASH_PATTERNS,
   LINE_END_TYPES,
@@ -77,8 +80,11 @@ function fail(source, detail) {
     { status: 422 }
   )
   error.code = 'PPTX_SEMANTIC_ADMISSION_FAILED'
-  error.sourceLocation = { partUri: source.partUri, definitionId: source.id,
-    ...(source.componentLocators?.[0]?.path ? { path: [...source.componentLocators[0].path] } : {}) }
+  error.sourceLocation = {
+    partUri: source.partUri,
+    definitionId: source.id,
+    ...(source.componentLocators?.[0]?.path ? { path: [...source.componentLocators[0].path] } : {}),
+  }
   throw error
 }
 function fillNodeText(node, context) {
@@ -271,7 +277,8 @@ function nativeGeometryEffects(effects, context) {
 function number(node, name, source) {
   const raw = value(node, name),
     result = Number(raw)
-  if (raw === undefined || raw === null || raw === '' || !Number.isFinite(result)) fail(source, `missing/invalid ${name}`)
+  if (raw === undefined || raw === null || raw === '' || !Number.isFinite(result))
+    fail(source, `missing/invalid ${name}`)
   return result
 }
 function transform(node, source) {
@@ -341,8 +348,7 @@ function nativeSourcePlacement(source, parent, group, logicalGeometry) {
 }
 async function baselineAdapter(context) {
   const { source, node, components } = context
-  if (source.kind === 'shape' && standaloneEquationTopology(node))
-    return projectOmmlShape(context)
+  if (source.kind === 'shape' && standaloneEquationTopology(node)) return projectOmmlShape(context)
   if (source.kind === 'graphic-frame') {
     const payload = child(child(node, 'graphic'), 'graphicData')
     const uri = value(payload, 'uri')
@@ -442,7 +448,9 @@ async function baselineAdapter(context) {
           id: item.id,
           kind: item.kind,
           attributes: {
-            ...(externalMedia && item.kind === 'media-segment' ? { externalTarget: externalMedia.target } : {}),
+            ...(externalMedia && item.kind === 'media-segment'
+              ? { externalTarget: externalMedia.target }
+              : {}),
           },
           locator: item.componentLocators[0],
         })),
@@ -864,11 +872,18 @@ async function finishLeafProjection(context, geometry, content, compatibility) {
         const frameGeometry = components.find((item) => item.kind === 'preset-geometry')
         const frameGeometryNode = frameGeometry && context.nodes.get(frameGeometry.id)
         const srcRect = child(blipFill, 'srcRect', A_URIS)
-        const nonzeroCrop = srcRect?.attrs.some((attribute) =>
-          ['l', 't', 'r', 'b'].includes(attribute.name) && Number(value(srcRect, attribute.name)) !== 0)
+        const nonzeroCrop = srcRect?.attrs.some(
+          (attribute) =>
+            ['l', 't', 'r', 'b'].includes(attribute.name) &&
+            Number(value(srcRect, attribute.name)) !== 0
+        )
         const frameStroke = content.geometry?.style?.stroke?.color
-        if (blip.children.length || nonzeroCrop || value(frameGeometryNode, 'prst') !== 'rect' ||
-            (frameStroke && frameStroke.kind !== 'none'))
+        if (
+          blip.children.length ||
+          nonzeroCrop ||
+          value(frameGeometryNode, 'prst') !== 'rect' ||
+          (frameStroke && frameStroke.kind !== 'none')
+        )
           fail(source, 'unsupported SVG picture effects, crop, or frame geometry')
         svgPicture = await readSemanticSvgPicture(context, blip, blipFill, fail)
         content = { ...content, svgDocument: svgPicture.document }
@@ -882,7 +897,9 @@ async function finishLeafProjection(context, geometry, content, compatibility) {
         )
         let convertedBuffer = null
         if (media.unsupportedBrowserImage) {
-          const normalized = String(mediaPart || '').replace(/\\/g, '/').replace(/^\/+/, '')
+          const normalized = String(mediaPart || '')
+            .replace(/\\/g, '/')
+            .replace(/^\/+/, '')
           const entry = context.mediaIndex?.files.get(normalized)
           if (entry) {
             const rawBuffer = Buffer.from(await entry.async('nodebuffer'))
@@ -905,9 +922,13 @@ async function finishLeafProjection(context, geometry, content, compatibility) {
                 convertedBuffer = converted.buffer
                 context.projectionWarnings.push({
                   type: 'emf-converted-to-png',
-                  code: 'emf-converted-to-png', partUri: source.partUri,
-                  definitionId: source.id, nativeId: source.nativeId, mediaPartUri: mediaPart,
-                  message: 'Vector original retained; raster PNG preview supports whole-picture edits, not editable source vector primitives. Native/export fidelity remains unqualified.',
+                  code: 'emf-converted-to-png',
+                  partUri: source.partUri,
+                  definitionId: source.id,
+                  nativeId: source.nativeId,
+                  mediaPartUri: mediaPart,
+                  message:
+                    'Vector original retained; raster PNG preview supports whole-picture edits, not editable source vector primitives. Native/export fidelity remains unqualified.',
                 })
               }
             }
@@ -917,7 +938,13 @@ async function finishLeafProjection(context, geometry, content, compatibility) {
           fail(source, `image admission ${media.warning?.code || 'failed'}`)
         let mediaBinding
         try {
-          mediaBinding = await pictureMedia(context, mediaPart, value(match[0], 'Id'), media.url, convertedBuffer)
+          mediaBinding = await pictureMedia(
+            context,
+            mediaPart,
+            value(match[0], 'Id'),
+            media.url,
+            convertedBuffer
+          )
         } catch (error) {
           fail(source, error.message)
         }
@@ -967,23 +994,36 @@ async function finishLeafProjection(context, geometry, content, compatibility) {
     ].filter(Boolean)
     const mappedHidden =
       entry.kind === 'unknown-extension' &&
-      hiddenSources.some((hidden) =>
-        entry.partUri === hidden.partUri &&
-        entry.preconditionHash === hidden.preconditionHash &&
-        entry.componentLocators.some(
-          (locator) => JSON.stringify(locator.path) === JSON.stringify(hidden.componentLocator.path)
-        )
+      hiddenSources.some(
+        (hidden) =>
+          entry.partUri === hidden.partUri &&
+          entry.preconditionHash === hidden.preconditionHash &&
+          entry.componentLocators.some((locator) =>
+            samePath(locator.path, hidden.componentLocator.path)
+          )
       )
     const mappedField = entry.kind === 'text-field' && mappedFields.has(entry.id)
     const mappedIdentity = entry.id === context.creationId?.componentId
     const mappedHyperlink =
       entry.kind === 'hyperlink' && textAdmission?.mappedDefinitionIds?.includes(entry.id)
-    const mappedAppearance = [context.shape3dAppearance?.scene, context.shape3dAppearance?.shape]
-      .some((root) => root?.componentId === entry.id)
-    const mappedMath = ['math-component', 'unknown-extension'].includes(entry.kind) &&
+    const mappedAppearance = [
+      context.shape3dAppearance?.scene,
+      context.shape3dAppearance?.shape,
+    ].some((root) => root?.componentId === entry.id)
+    const mappedMath =
+      ['math-component', 'unknown-extension'].includes(entry.kind) &&
       textAdmission?.mappedDefinitionIds?.includes(entry.id)
     const mappedPicture = entry.kind === 'unknown-extension' && entry.id === pictureDpiComponent?.id
-    if (!allowed.has(entry.kind) && !mappedHidden && !mappedField && !mappedIdentity && !mappedHyperlink && !mappedAppearance && !mappedMath && !mappedPicture)
+    if (
+      !allowed.has(entry.kind) &&
+      !mappedHidden &&
+      !mappedField &&
+      !mappedIdentity &&
+      !mappedHyperlink &&
+      !mappedAppearance &&
+      !mappedMath &&
+      !mappedPicture
+    )
       fail(entry, `unimplemented component ${entry.kind}`)
   }
   return {
@@ -994,8 +1034,11 @@ async function finishLeafProjection(context, geometry, content, compatibility) {
     additionalTextComponents: textAdmission?.components || [],
     ...(svgPicture ? { additionalSvgComponents: svgPicture.components } : {}),
     ...(pictureComponent ? { additionalPictureComponents: [pictureComponent] } : {}),
-    mappedDefinitionIds: [source.id, ...components.map((item) => item.id),
-      ...(svgPicture?.mappedDefinitionIds || [])],
+    mappedDefinitionIds: [
+      source.id,
+      ...components.map((item) => item.id),
+      ...(svgPicture?.mappedDefinitionIds || []),
+    ],
   }
 }
 async function projectSemanticImport({
@@ -1005,20 +1048,33 @@ async function projectSemanticImport({
   geometryInheritance = false,
   ...mediaOptions
 }) {
-  const inventory = await buildSemanticInventory(zip)
+  const maybeYield = createCooperativeYielder()
+  const signal = mediaOptions.signal
+  const inventory = await buildSemanticInventory(zip, { signal })
+  await maybeYield(signal)
   if (inventory.slides.length !== presentation.slides?.length)
     fail({ partUri: 'ppt/presentation.xml' }, 'missing/ambiguous slide identity')
   const parts = new Map(),
     nodes = new Map(),
     byId = new Map(inventory.definitions.map((source) => [source.id, source]))
   for (const part of inventory.parts.filter((item) => /\.(?:xml|rels|svg)$/i.test(item.partUri))) {
+    await maybeYield(signal)
     const xml = await zip.file(part.partUri).async('string')
-    if (createHash('sha256').update(xml).digest('hex') !== part.preconditionHash)
-      fail(part, 'source hash changed')
-    parts.set(part.partUri, { xml, roots: parseXml(xml) })
+    const verified = parseVerifiedFrozenXml(xml, part.preconditionHash)
+    if (!verified) fail(part, 'source hash changed')
+    parts.set(part.partUri, { xml, roots: verified.roots })
   }
-  const relationships = (part) =>
-    all({ children: parts.get(relationshipPart(part))?.roots || [] }, 'Relationship', REL_URIS)
+  const relationshipCache = new Map()
+  const relationships = (part) => {
+    if (relationshipCache.has(part)) return relationshipCache.get(part)
+    const result = all(
+      { children: parts.get(relationshipPart(part))?.roots || [] },
+      'Relationship',
+      REL_URIS
+    )
+    relationshipCache.set(part, result)
+    return result
+  }
   for (const source of inventory.definitions) {
     let node = { children: parts.get(source.partUri)?.roots || [] }
     for (const index of source.componentLocators[0].path) node = node?.children[index]
@@ -1026,13 +1082,26 @@ async function projectSemanticImport({
       fail(source, 'missing source locator')
     nodes.set(source.id, node)
   }
+  await maybeYield(signal)
   const metadataSource = { definitions: {} }
   const dispositions = new Map()
   const sourceGuideIds = projectSourceGuideLists({
-    inventory, parts, nodes, relationships, semantic: metadataSource, dispositions, fail,
+    inventory,
+    parts,
+    nodes,
+    relationships,
+    semantic: metadataSource,
+    dispositions,
+    fail,
   })
   const slideMetadata = projectSlideMetadata({
-    inventory, parts, relationships, semantic: metadataSource, dispositions, sourceGuideIds, fail,
+    inventory,
+    parts,
+    relationships,
+    semantic: metadataSource,
+    dispositions,
+    sourceGuideIds,
+    fail,
   })
   await validateNotesSourceExtensions({
     zip,
@@ -1043,18 +1112,26 @@ async function projectSemanticImport({
     dispositions,
     fail,
   })
+  await maybeYield(signal)
   const mediaIndex = createMediaIndex(zip)
   const geometrySources =
     geometryInheritance === true
-      ? await buildGeometryStyleSources(zip, {
-          ...inventory,
-          definitions: inventory.definitions.filter((source) => !slideMetadata.noteParts.has(source.partUri)),
-        }, {
-          mediaIndex,
-          uploadsDir: mediaOptions.uploadsDir,
-          mediaOptions,
-        })
+      ? await buildGeometryStyleSources(
+          zip,
+          {
+            ...inventory,
+            definitions: inventory.definitions.filter(
+              (source) => !slideMetadata.noteParts.has(source.partUri)
+            ),
+          },
+          {
+            mediaIndex,
+            uploadsDir: mediaOptions.uploadsDir,
+            mediaOptions,
+          }
+        )
       : null
+  await maybeYield(signal)
   const templates = new Set(geometrySources?.templateOccurrenceIds)
   const hasLinkedGeometry = Object.keys(geometrySources?.definitionBindings || {}).length > 0
   const semantic = {
@@ -1070,13 +1147,22 @@ async function projectSemanticImport({
   const appearanceWarnings = createBoundedWarnings()
   const sourceId = sourceNamespace(inventory)
   const slideParts = new Set(inventory.slides.map((slide) => slide.partUri))
-  for (const source of inventory.definitions.filter((item) => item.nativeId !== null &&
-    !slideMetadata.noteParts.has(item.partUri))) {
-    const components = inventory.definitions.filter((item) => {
-      let parent = byId.get(item.parentDefinitionId)
-      while (parent && parent.nativeId === null) parent = byId.get(parent.parentDefinitionId)
-      return parent?.id === source.id
-    })
+  const componentsByNativeId = new Map()
+  for (const item of inventory.definitions) {
+    let parent = byId.get(item.parentDefinitionId)
+    while (parent && parent.nativeId === null) parent = byId.get(parent.parentDefinitionId)
+    if (!parent) continue
+    let list = componentsByNativeId.get(parent.id)
+    if (!list) {
+      list = []
+      componentsByNativeId.set(parent.id, list)
+    }
+    list.push(item)
+  }
+  for (const source of inventory.definitions) {
+    if (source.nativeId === null || slideMetadata.noteParts.has(source.partUri)) continue
+    await maybeYield(signal)
+    const components = componentsByNativeId.get(source.id) || []
     const adapter = adapters[source.kind] || baselineAdapter
     if (adapter === baselineAdapter) baselineDefinitions.add(source.id)
     const context = {
@@ -1117,7 +1203,10 @@ async function projectSemanticImport({
     for (const id of projected.mappedDefinitionIds || []) {
       if (!byId.has(id)) fail(source, 'unknown adapter disposition')
       if (dispositions.has(id)) {
-        if (byId.get(id).kind === 'vector-component' && dispositions.get(id).partUri === byId.get(id).partUri)
+        if (
+          byId.get(id).kind === 'vector-component' &&
+          dispositions.get(id).partUri === byId.get(id).partUri
+        )
           continue
         fail(source, 'ambiguous adapter disposition')
       }
@@ -1175,7 +1264,9 @@ async function projectSemanticImport({
         locator: paintComponent.locator.componentLocator,
       })
     for (const component of projected.additionalTextComponents || []) {
-      const existing = semantic.definitions[source.id].components.find((item) => item.id === component.id)
+      const existing = semantic.definitions[source.id].components.find(
+        (item) => item.id === component.id
+      )
       if (!existing) semantic.definitions[source.id].components.push(component)
       else existing.kind = component.kind
     }
@@ -1215,22 +1306,30 @@ async function projectSemanticImport({
     dispositions,
     fail,
   })
-  for (const source of inventory.definitions.filter((item) => item.kind === 'timing')) {
-    let parent = byId.get(source.parentDefinitionId)
-    let nestedTiming = false
-    while (parent) {
-      if (parent.kind === 'timing') nestedTiming = true
-      parent = byId.get(parent.parentDefinitionId)
+  const timingOwnedByRoot = new Map()
+  for (const item of inventory.definitions) {
+    let cur = item
+    let topTiming = null
+    while (cur) {
+      if (cur.kind === 'timing') topTiming = cur
+      cur = byId.get(cur.parentDefinitionId)
     }
-    if (nestedTiming) continue
-    const owned = inventory.definitions.filter((item) => {
-      let ancestor = byId.get(item.parentDefinitionId)
-      while (ancestor && ancestor.id !== source.id) ancestor = byId.get(ancestor.parentDefinitionId)
-      return item.id === source.id || ancestor?.id === source.id
-    })
+    if (!topTiming) continue
+    let list = timingOwnedByRoot.get(topTiming.id)
+    if (!list) {
+      list = []
+      timingOwnedByRoot.set(topTiming.id, list)
+    }
+    list.push(item)
+  }
+  for (const [timingId, owned] of timingOwnedByRoot) {
+    await maybeYield(signal)
+    const source = byId.get(timingId)
     const timingNode = nodes.get(source.id)
     const timingDocument = readSemanticTiming({
-      source, node: timingNode, xml: parts.get(source.partUri).xml,
+      source,
+      node: timingNode,
+      xml: parts.get(source.partUri).xml,
     })
     semantic.definitions[source.id] = {
       id: source.id,
@@ -1264,15 +1363,24 @@ async function projectSemanticImport({
     }
   }
   projectSourceTransitions({ inventory, parts, nodes, semantic, dispositions, fail })
-  projectTheme3dAppearance({ inventory, parts, nodes, dispositions, fail, warnings: appearanceWarnings })
+  projectTheme3dAppearance({
+    inventory,
+    parts,
+    nodes,
+    dispositions,
+    fail,
+    warnings: appearanceWarnings,
+  })
   for (const source of inventory.definitions)
     if (!dispositions.has(source.id)) fail(source, `unmapped required ${source.kind}`)
+  await maybeYield(signal)
   const textStyleContexts = geometryInheritance
     ? Object.fromEntries(
         (
           await buildSemanticTextStyleContexts({
             zip,
             inventory,
+            signal,
             occurrenceIds: inventory.occurrences
               .filter(
                 (occurrence) =>
@@ -1287,6 +1395,7 @@ async function projectSemanticImport({
         ).map((context) => [context.occurrenceId, context])
       )
     : {}
+  await maybeYield(signal)
   if (
     !hasLinkedGeometry &&
     Object.values(textStyleContexts).some(
@@ -1296,49 +1405,26 @@ async function projectSemanticImport({
     semantic.schemaVersion = 2
     semantic.styles = geometrySources.styles
   }
-  const resourcesId = `text-context-resources:${createHash('sha256')
-    .update(JSON.stringify(textStyleContexts))
-    .digest('hex')}`
-  const compacted = compactTextContexts(Object.values(textStyleContexts), resourcesId)
-  for (const context of compacted.contexts) {
-    const source = byId.get(context.definitionId)
-    semantic.styles[`text-context:${context.occurrenceId}`] = {
-      kind: 'text-context',
-      origin: 'source',
-      source: {
-        partUri: source.partUri,
-        preconditionHash: source.preconditionHash,
-        componentLocator: source.componentLocators[0],
-      },
-      payload: context,
-    }
-  }
-  if (compacted.contexts.length)
-    semantic.styles[resourcesId] = {
-      kind: 'text-context-resources',
-      origin: 'source',
-      source: semantic.styles[`text-context:${compacted.contexts[0].occurrenceId}`].source,
-      payload: {
-        schemaVersion: 1,
-        records: compacted.records,
-        ...(compacted.fontDescriptors?.length ? { fontDescriptors: compacted.fontDescriptors } : {}),
-      },
-    }
   const slides = presentation.slides.map((slide, index) => ({
-    ...slide, elements: [], pptxSlideSource: slideMetadata.slideSources[index],
-    ...sourceTransition(semantic, slide),
-    ...(slide.notes === undefined && slideMetadata.slideNotes[index] !== undefined
-      ? { notes: slideMetadata.slideNotes[index] } : {}),
-  })),
+      ...slide,
+      elements: [],
+      pptxSlideSource: slideMetadata.slideSources[index],
+      ...sourceTransition(semantic, slide),
+      ...(slide.notes === undefined && slideMetadata.slideNotes[index] !== undefined
+        ? { notes: slideMetadata.slideNotes[index] }
+        : {}),
+    })),
     world = new Map()
-  for (const occurrence of inventory.occurrences.filter(
-    (item) => projections.has(item.definitionId) && !templates.has(item.id)
-  )) {
+  const slideIndexByPartUri = new Map(
+    inventory.slides.map((slide, index) => [slide.partUri, index])
+  )
+  const slideInfoById = new Map(slides.map((slide, index) => [slide.id, { slide, index }]))
+  for (const occurrence of inventory.occurrences) {
+    if (!projections.has(occurrence.definitionId) || templates.has(occurrence.id)) continue
+    await maybeYield(signal)
     const source = byId.get(occurrence.definitionId),
       projected = projections.get(source.id)
-    const slideIndex = inventory.slides.findIndex(
-      (slide) => slide.partUri === occurrence.slidePartUri
-    )
+    const slideIndex = slideIndexByPartUri.get(occurrence.slidePartUri) ?? -1
     const parentInstanceId = occurrence.parentOccurrenceId
     if (parentInstanceId && !semantic.instances[parentInstanceId])
       fail(source, 'missing parent occurrence')
@@ -1376,9 +1462,6 @@ async function projectSemanticImport({
       hidden,
       overrides: {},
       ...(sourceBinding ? { sourceBinding } : {}),
-      ...(textStyleContexts[occurrence.id]
-        ? { textSourceBinding: { contextId: `text-context:${occurrence.id}` } }
-        : {}),
     }
     // Linked leaves are emitted after the complete graph has been validated.
     if (sourceBinding) continue
@@ -1404,10 +1487,22 @@ async function projectSemanticImport({
       },
     })
   }
-  for (const instance of Object.values(semantic.instances)) {
+  const allInstances = Object.values(semantic.instances)
+  const instancesBySlideId = new Map()
+  for (const instance of allInstances) {
+    let list = instancesBySlideId.get(instance.slideId)
+    if (!list) {
+      list = []
+      instancesBySlideId.set(instance.slideId, list)
+    }
+    list.push(instance)
+  }
+  for (const instance of allInstances) {
+    await maybeYield(signal)
     const source = byId.get(instance.definitionId)
     const connector = geometryProvider(semantic, instance).geometry?.connector
     if (!connector) continue
+    const slideInstances = instancesBySlideId.get(instance.slideId) || []
     const bindings = {}
     for (const end of ['start', 'end']) {
       const endpoint = connector[end]
@@ -1415,12 +1510,11 @@ async function projectSemanticImport({
         bindings[end] = null
         continue
       }
-      const targets = Object.values(semantic.instances).filter((target) => {
-        if (target.slideId !== instance.slideId) return false
+      const targets = slideInstances.filter((target) => {
         if (!geometrySources)
           return (
             target.definitionId === endpoint.targetDefinitionId &&
-            JSON.stringify(target.relationshipChain) === JSON.stringify(instance.relationshipChain)
+            samePath(target.relationshipChain, instance.relationshipChain)
           )
         const context = semantic.styles[target.sourceBinding?.contextId]?.payload
         // A suppressed source template may be represented by exactly one visible
@@ -1450,6 +1544,7 @@ async function projectSemanticImport({
     world.clear()
     const nativeInstances = new Set()
     for (const instance of Object.values(document.instances)) {
+      await maybeYield(signal)
       const group = document.definitions[instance.definitionId].kind === 'group'
       const linked = instance.sourceBinding && !group
       const owned = baselineDefinitions.has(instance.definitionId)
@@ -1493,6 +1588,7 @@ async function projectSemanticImport({
     world.clear()
     for (const slide of slides) slide.elements = []
     for (const instance of Object.values(document.instances)) {
+      await maybeYield(signal)
       const matrix = multiply(
         instance.parentInstanceId ? world.get(instance.parentInstanceId) : IDENTITY,
         instance.localTransform
@@ -1501,19 +1597,15 @@ async function projectSemanticImport({
       const source = byId.get(instance.definitionId),
         projected = projections.get(source.id)
       if (['group', 'opaque'].includes(projected.kind)) continue
-      const geometry = instance.sourceBinding
-          ? materializeGeometry(document, instance.id)
-          : undefined,
-        extent = geometry ? { cx: geometry.width, cy: geometry.height } : projected.extent,
+      const extent = projected.extent || { cx: 0, cy: 0 },
         origin = transformPoint(matrix, { x: 0, y: 0 })
-      const slide = slides.find((item) => item.id === instance.slideId)
+      const slideInfo = slideInfoById.get(instance.slideId)
+      const slide = slideInfo.slide
       const host =
         document.styles[instance.sourceBinding?.contextId]?.payload.hostSlidePartUri ??
-        inventory.slides[slides.indexOf(slide)].partUri
+        inventory.slides[slideInfo.index].partUri
       slide.elements.push({
         ...projected.compatibility,
-        ...(geometry ? geometryFillPaint(geometry) : {}),
-        ...(geometry ? geometryStrokePaint(geometry) : {}),
         id: instance.id,
         pptxInstanceId: instance.id,
         x: origin.x * EMU_TO_CSS,
@@ -1534,47 +1626,44 @@ async function projectSemanticImport({
     }
     for (const slide of slides) slide.elements.sort((a, b) => a.zIndex - b.zIndex)
   }
-  const hyperlinkPresentation = { ...presentation, slides, pptxSemantic: document }
-  for (const slide of slides) for (const element of slide.elements) {
-    const instance = document.instances[element.pptxInstanceId]
-    if (!document.definitions[instance?.definitionId]?.content.textDocument) continue
-    try {
-      const text = materializeTextDocument(document, instance.id)
-      if (text.paragraphs.some((paragraph) => paragraph.runs.some((run) => run.kind === 'equation'))) {
-        // Canonical text owns equation paint and edits; static HTML has no font runtime.
-        delete element.content
-        delete element.textHtml
-        continue
+  const textContextSources = {}
+  for (const [occurrenceId, context] of Object.entries(textStyleContexts)) {
+    const source = byId.get(context.definitionId)
+    textContextSources[occurrenceId] = {
+      partUri: source.partUri,
+      preconditionHash: source.preconditionHash,
+      componentLocator: source.componentLocators[0],
+    }
+  }
+  const definitionMetaById = {}
+  for (const source of inventory.definitions) {
+    if (document.definitions[source.id]?.content?.textDocument) {
+      definitionMetaById[source.id] = {
+        id: source.id,
+        partUri: source.partUri,
+        nativeId: source.nativeId,
+        componentLocators: source.componentLocators,
       }
-      const html = textDocumentHtml(text, { hyperlinkPresentation })
-      if (element.type === 'text') element.content = html
-      else element.textHtml = html
-    } catch (error) {
-      fail(byId.get(instance.definitionId), error.message)
     }
   }
   const resolution = { width: pptxSlideSize.cx * EMU_TO_CSS, height: pptxSlideSize.cy * EMU_TO_CSS }
-  return {
-    warnings: appearanceWarnings,
-    presentation: normalizeSemanticPresentation({
-      ...presentation,
+  await maybeYield(signal)
+  const finalized = await runFinalizeSemanticProjection(
+    {
+      document,
+      textStyleContexts,
+      textContextSources,
+      definitionMetaById,
       slides,
-      ...resolution,
+      presentation,
       resolution,
       pptxSlideSize,
-      pptxSemantic: (() => {
-        const rawBytes = Buffer.byteLength(JSON.stringify(document))
-        const finalDoc = rawBytes > 8388608 ? compactSemanticGraph(document) : document
-        return normalizePptxSemanticDocument(finalDoc)
-      })(),
-      _pptxMeta: {
-        ...presentation._pptxMeta,
-        layoutProvenance: {
-          source: 'pptx-native-master',
-          treatment: 'semantic-linked-occurrences',
-        },
-      },
-    }),
+    },
+    { maybeYield, signal }
+  )
+  return {
+    warnings: appearanceWarnings,
+    presentation: finalized.presentation,
     inventory,
     admission: {
       textStyleContexts,
@@ -1590,7 +1679,7 @@ async function projectSemanticImport({
       ...(geometrySources
         ? {
             modelVersion: 2,
-            styles: document.styles,
+            styles: finalized.mergedStyles,
             occurrenceBindings: Object.fromEntries(
               Object.values(document.instances)
                 .filter((instance) => instance.sourceBinding)

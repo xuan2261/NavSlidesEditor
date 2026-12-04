@@ -203,6 +203,7 @@ async function buildOpcInventory(source, limits = {}) {
     if (part.encrypted) securityFlags.add('encrypted-entry')
     if (['macro', 'ole', 'activeX', 'signature'].includes(part.classification))
       securityFlags.add(part.classification)
+    if (!isXmlPart(part.path)) continue
     const xml = extracted.get(part.path)?.toString('utf8')
     if (xml && /<(?:\w+:)?modifyVerifier\b|documentProtection\b/i.test(xml))
       securityFlags.add('protected-content')

@@ -43,19 +43,24 @@ function placeholder(p, shape) {
     ...(a.idx !== undefined ? { index: p.number(ph, a.idx, 0, 4294967295) } : {}),
   }
 }
+function cachedPlaceholder(p, shape) {
+  if (p.placeholderCache?.has(shape)) return p.placeholderCache.get(shape)
+  const parsed = placeholder(p, shape)
+  p.placeholderCache?.set(shape, parsed)
+  return parsed
+}
 function matchPlaceholder(p, target, byType = false) {
   if (!target) return null
-  const candidates = p.definitions
-    .filter((d) => d.kind === 'shape')
-    .filter((d) => {
-      const ph = placeholder(p, p.nodes.get(d.id))
-      if (!ph) return false
-      const type = target.type ?? 'obj',
-        candidate = ph.type ?? 'obj'
-      return byType
-        ? type === candidate || (type === 'obj' && candidate === 'body')
-        : (ph.index ?? 0) === (target.index ?? 0)
-    })
+  const shapeDefs = p.shapeDefinitions || p.definitions.filter((d) => d.kind === 'shape')
+  const candidates = shapeDefs.filter((d) => {
+    const ph = cachedPlaceholder(p, p.nodes.get(d.id))
+    if (!ph) return false
+    const type = target.type ?? 'obj',
+      candidate = ph.type ?? 'obj'
+    return byType
+      ? type === candidate || (type === 'obj' && candidate === 'body')
+      : (ph.index ?? 0) === (target.index ?? 0)
+  })
   if (candidates.length > 1) p.fail(p.root, 'ambiguous placeholder binding')
   return candidates[0] || null
 }
@@ -88,7 +93,7 @@ function paragraphDeclaration(p, paragraph, kind, extra = {}) {
 }
 function shapeLayers(p, source, prefix = '') {
   const node = p.nodes.get(source.id),
-    ph = placeholder(p, node)
+    ph = cachedPlaceholder(p, node)
   const body = p.one(node, 'txBody', P_URIS)
   if (!body) p.fail(node, 'shape has no native text body')
   const extra = ph ? { placeholder: ph } : {}
@@ -97,11 +102,13 @@ function shapeLayers(p, source, prefix = '') {
     node,
     xml: p.xml,
     nodes: p.nodes,
-    components: p.definitions.filter((d) => d.id !== source.id),
+    components: p.componentsByOwner
+      ? p.componentsByOwner.get(source.id) || []
+      : p.definitions.filter((d) => d.id !== source.id),
   })
   const lists = { paragraph: [], run: [] }
   for (const e of list?.listStyle.entries || []) {
-    const n = [...p.paths.keys()].find((n) => p.paths.get(n).join('.') === e.source.path)
+    const n = p.nodes.get(e.source.path)
     const metadata = { ...extra, ...(e.level !== undefined ? { level: e.level } : {}) }
     lists.paragraph.push(
       entry(p, n, prefix ? `${prefix}List` : 'shapeList', e.properties, metadata, e.componentId)
@@ -155,7 +162,9 @@ function runDeclaration(p, run) {
   const n = p.one(run, 'rPr')
   let properties = {}
   if (n) {
-    const matches = p.definitions.filter((d) => p.nodes.get(d.id) === run)
+    const matches = p.nodeToDefinitions
+      ? p.nodeToDefinitions.get(run) || []
+      : p.definitions.filter((d) => p.nodes.get(d.id) === run)
     if (matches.length > 1) p.fail(run, 'ambiguous source component')
     properties = runProperties(n, p, true, matches[0]?.id).properties
   }

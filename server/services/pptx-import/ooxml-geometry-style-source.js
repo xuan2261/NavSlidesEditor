@@ -15,6 +15,7 @@ const {
 const { overlayBlips } = require('revealjs-shared/src/pptx-geometry-effect-overlay-bindings')
 const { GEOMETRY_COLOR_KINDS } = require('revealjs-shared/src/pptx-geometry-color')
 const { readColorSource } = require('./ooxml-color-source')
+const { createCooperativeYielder, samePath } = require('./verified-xml-tree')
 const REL = new Set([
   'http://schemas.openxmlformats.org/package/2006/relationships',
   'http://purl.oclc.org/ooxml/package/relationships',
@@ -471,7 +472,30 @@ async function buildGeometryStyleSources(zip, inventory, media = {}) {
     styles[id] = { kind, origin: 'source', source: locations.get(node), payload }
     return id
   }
+  const maybeYield = createCooperativeYielder()
+  const signal = media.mediaOptions?.signal
+  const definitionsById = new Map()
+  const definitionsByPart = new Map()
+  const definitionsByPartPath = new Map()
+  for (const d of inventory.definitions) {
+    definitionsById.set(d.id, d)
+    let partList = definitionsByPart.get(d.partUri)
+    if (!partList) {
+      partList = []
+      definitionsByPart.set(d.partUri, partList)
+    }
+    partList.push(d)
+    const pathKey = `${d.partUri}\0${d.componentLocators[0].path.join('.')}`
+    let pathList = definitionsByPartPath.get(pathKey)
+    if (!pathList) {
+      pathList = []
+      definitionsByPartPath.set(pathKey, pathList)
+    }
+    pathList.push(d)
+  }
+  const definitionsByNode = new Map()
   for (const definition of inventory.definitions) {
+    await maybeYield(signal)
     let node = { children: parts.get(definition.partUri)?.roots || [] }
     for (const index of definition.componentLocators[0].path) node = node?.children[index]
     if (
@@ -482,6 +506,12 @@ async function buildGeometryStyleSources(zip, inventory, media = {}) {
     )
       fail('invalid definition locator/hash')
     nodes.set(definition.id, node)
+    let nodeList = definitionsByNode.get(node)
+    if (!nodeList) {
+      nodeList = []
+      definitionsByNode.set(node, nodeList)
+    }
+    nodeList.push(definition)
     if (!['shape', 'connector', 'picture', 'group'].includes(definition.kind)) continue
     const group = definition.kind === 'group'
     const propertiesNode = single(node, [group ? 'grpSpPr' : 'spPr'], P_URIS),
@@ -493,7 +523,18 @@ async function buildGeometryStyleSources(zip, inventory, media = {}) {
       ['bwMode'],
       group
         ? ['xfrm', ...fills]
-        : ['xfrm', 'prstGeom', 'custGeom', ...fills, 'ln', 'effectLst', 'effectDag', 'extLst', 'scene3d', 'sp3d'],
+        : [
+            'xfrm',
+            'prstGeom',
+            'custGeom',
+            ...fills,
+            'ln',
+            'effectLst',
+            'effectDag',
+            'extLst',
+            'scene3d',
+            'sp3d',
+          ],
       P_URIS
     )
     if (group && style) fail('group style reference')
@@ -632,13 +673,21 @@ async function buildGeometryStyleSources(zip, inventory, media = {}) {
     }
     if (transform) payload.transform = xfrm(transform, group)
     if (geom) {
-      const component = inventory.definitions.filter(
-        (d) =>
-          nodes.get(d.id) === geom ||
-          (d.partUri === definition.partUri &&
-            JSON.stringify(d.componentLocators[0].path) ===
-              JSON.stringify(locations.get(geom).componentLocator.path))
-      )
+      const geomPathKey = `${definition.partUri}\0${locations.get(geom).componentLocator.path.join('.')}`
+      const seenGeom = new Set()
+      const component = []
+      for (const d of definitionsByNode.get(geom) || []) {
+        if (!seenGeom.has(d.id)) {
+          seenGeom.add(d.id)
+          component.push(d)
+        }
+      }
+      for (const d of definitionsByPartPath.get(geomPathKey) || []) {
+        if (!seenGeom.has(d.id)) {
+          seenGeom.add(d.id)
+          component.push(d)
+        }
+      }
       if (component.length !== 1 || component[0].parentDefinitionId !== definition.id)
         fail('missing geometry identity')
       payload.geometry = { definitionId: definition.id, componentId: component[0].id }
@@ -932,18 +981,27 @@ async function buildGeometryStyleSources(zip, inventory, media = {}) {
           })
         return [id]
       })
-  for (const occurrence of inventory.occurrences.filter(
-    (o) => definitionBindings[o.definitionId]
-  )) {
-    const definition = inventory.definitions.find((d) => d.id === occurrence.definitionId),
+  const occurrencesBySlideAndDef = new Map()
+  for (const o of inventory.occurrences) {
+    const key = `${o.slidePartUri}\0${o.definitionId}`
+    let list = occurrencesBySlideAndDef.get(key)
+    if (!list) {
+      list = []
+      occurrencesBySlideAndDef.set(key, list)
+    }
+    list.push(o)
+  }
+  for (const occurrence of inventory.occurrences) {
+    if (!definitionBindings[occurrence.definitionId]) continue
+    await maybeYield(signal)
+    const definition = definitionsById.get(occurrence.definitionId),
       host = hosts.get(occurrence.slidePartUri),
       sourceIndex = host?.path.indexOf(definition.partUri)
     if (
       !host ||
       sourceIndex < 0 ||
       sourceIndex > 2 ||
-      JSON.stringify(occurrence.relationshipChain) !==
-        JSON.stringify(host.chain.slice(0, sourceIndex + 1))
+      !samePath(occurrence.relationshipChain, host.chain.slice(0, sourceIndex + 1))
     )
       fail('invalid occurrence relationship chain')
     const candidates = [definition.id]
@@ -981,10 +1039,9 @@ async function buildGeometryStyleSources(zip, inventory, media = {}) {
           media: 'body',
           pic: 'body',
         }
-      const matches = inventory.definitions.filter((d) => {
+      const matches = (definitionsByPart.get(host.path[i]) || []).filter((d) => {
         const candidate = declarations(d.id)?.placeholder?.value
         return (
-          d.partUri === host.path[i] &&
           candidate &&
           (i === 1
             ? Number(candidate.idx ?? '0') === Number(ph.idx ?? '0')
@@ -995,12 +1052,10 @@ async function buildGeometryStyleSources(zip, inventory, media = {}) {
       if (!matches.length) break
       previous = declarations(matches[0].id)
       candidates.push(matches[0].id)
-      const template = inventory.occurrences.filter(
-        (o) =>
-          o.slidePartUri === occurrence.slidePartUri &&
-          o.definitionId === matches[0].id &&
-          JSON.stringify(o.relationshipChain) === JSON.stringify(host.chain.slice(0, i + 1))
-      )
+      const expectedChain = host.chain.slice(0, i + 1)
+      const template = (
+        occurrencesBySlideAndDef.get(`${occurrence.slidePartUri}\0${matches[0].id}`) || []
+      ).filter((o) => samePath(o.relationshipChain, expectedChain))
       if (template.length !== 1) fail('missing template occurrence')
       templates.add(template[0].id)
     }

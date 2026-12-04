@@ -1,25 +1,66 @@
 const { createHash } = require('node:crypto')
 const { A_URIS, decodeXml } = require('./ooxml-text-run-xml')
 const { PptxImportError } = require('./diagnostics')
+const { getVerifiedFrozenNode, samePath } = require('./verified-xml-tree')
 
 function tableSource(context) {
   const { source, node, xml, components, nodes } = context
-  const paths = new Map(), consumed = new Set(), bindings = []
-  function walk(entry, path) {
-    paths.set(entry, path)
-    entry.children.forEach((child, i) => walk(child, [...path, i]))
+  const verified = getVerifiedFrozenNode(node)
+  const isVerifiedFrozen = Boolean(
+    verified &&
+    verified.xml === xml &&
+    verified.hash === source.preconditionHash &&
+    samePath(verified.path, source.componentLocators[0].path)
+  )
+  const paths = isVerifiedFrozen ? verified.paths : new Map()
+  const consumed = new Set(),
+    bindings = [],
+    bindingIds = new Set()
+  if (!isVerifiedFrozen) {
+    function walk(entry, path) {
+      paths.set(entry, path)
+      entry.children.forEach((child, i) => walk(child, [...path, i]))
+    }
+    walk(node, source.componentLocators[0].path)
   }
-  walk(node, source.componentLocators[0].path)
+  let componentsByNode = null
+  function getComponentsForNode(entry) {
+    if (!componentsByNode) {
+      componentsByNode = new Map()
+      for (const item of components) {
+        const entryNode = nodes.get(item.id)
+        if (!entryNode) continue
+        let bucket = componentsByNode.get(entryNode)
+        if (!bucket) {
+          bucket = []
+          componentsByNode.set(entryNode, bucket)
+        }
+        bucket.push(item)
+      }
+    }
+    return componentsByNode.get(entry) || []
+  }
   function fail(entry, detail) {
-    const owner = components.find((item) => nodes.get(item.id) === entry) || source
-    const error = new PptxImportError(`Semantic table admission ${detail}: ${source.partUri}#${paths.get(entry)?.join('.')}`, { status: 422 })
+    const owner = getComponentsForNode(entry)[0] || source
+    const error = new PptxImportError(
+      `Semantic table admission ${detail}: ${source.partUri}#${paths.get(entry)?.join('.')}`,
+      { status: 422 }
+    )
     error.code = 'PPTX_SEMANTIC_ADMISSION_FAILED'
-    error.sourceLocation = { partUri: source.partUri, definitionId: owner.id,
-      path: paths.get(entry) || source.componentLocators[0].path, localName: entry.local }
+    error.sourceLocation = {
+      partUri: source.partUri,
+      definitionId: owner.id,
+      path: paths.get(entry) || source.componentLocators[0].path,
+      localName: entry.local,
+    }
     throw error
   }
-  if (createHash('sha256').update(xml).digest('hex') !== source.preconditionHash ||
-      nodes.get(source.id) !== node) fail(node, 'stale source')
+  if (
+    (!isVerifiedFrozen &&
+      createHash('sha256').update(xml).digest('hex') !== source.preconditionHash) ||
+    nodes.get(source.id) !== node
+  )
+    fail(node, 'stale source')
   function attrs(entry, allowed = []) {
     const values = {}
     for (const attribute of entry.attrs) {
@@ -57,8 +98,13 @@ function tableSource(context) {
     return found
   }
   function number(entry, value, min = -2147483648, max = 2147483647) {
-    if (!/^-?\d+$/.test(value ?? '') || !Number.isSafeInteger(Number(value)) ||
-        Number(value) < min || Number(value) > max) fail(entry, 'invalid integer')
+    if (
+      !/^-?\d+$/.test(value ?? '') ||
+      !Number.isSafeInteger(Number(value)) ||
+      Number(value) < min ||
+      Number(value) > max
+    )
+      fail(entry, 'invalid integer')
     return Number(value)
   }
   function boolean(entry, value) {
@@ -66,41 +112,71 @@ function tableSource(context) {
     return value === '1' || value === 'true'
   }
   function bind(entry, kind, parentId, componentKind, consume = true) {
-    const matches = components.filter((item) => nodes.get(item.id) === entry)
+    const matches = getComponentsForNode(entry)
     if (matches.length !== 1) fail(entry, 'missing/ambiguous source component')
-    const item = matches[0], locator = item.componentLocators?.[0]
-    if (item.kind !== kind || item.parentDefinitionId !== parentId ||
-        item.partUri !== source.partUri || item.preconditionHash !== source.preconditionHash ||
-        item.namespaceUri !== entry.uri || item.localName !== entry.local ||
-        locator?.preconditionHash !== source.preconditionHash ||
-        JSON.stringify(locator.path) !== JSON.stringify(paths.get(entry)) || consume && consumed.has(item.id))
+    const item = matches[0],
+      locator = item.componentLocators?.[0]
+    if (
+      item.kind !== kind ||
+      item.parentDefinitionId !== parentId ||
+      item.partUri !== source.partUri ||
+      item.preconditionHash !== source.preconditionHash ||
+      item.namespaceUri !== entry.uri ||
+      item.localName !== entry.local ||
+      locator?.preconditionHash !== source.preconditionHash ||
+      !samePath(locator.path, paths.get(entry)) ||
+      (consume && consumed.has(item.id))
+    )
       fail(entry, 'wrong-owner or stale source component')
     if (!consume) return item.id
     consumed.add(item.id)
     bindings.push({ id: item.id, kind: componentKind, locator })
+    bindingIds.add(item.id)
     return item.id
   }
   function component(entry, kind) {
     const path = paths.get(entry)
     const id = `${source.partUri}#table-${entry.local}:${path.join('.')}`
-    if (bindings.some((item) => item.id === id)) fail(entry, 'duplicate generated component')
+    if (bindingIds.has(id)) fail(entry, 'duplicate generated component')
+    bindingIds.add(id)
     bindings.push({ id, kind, locator: { path, preconditionHash: source.preconditionHash } })
     return id
   }
-  const verify = (entry, kind, parentId, componentKind) => bind(entry, kind, parentId, componentKind, false)
+  const verify = (entry, kind, parentId, componentKind) =>
+    bind(entry, kind, parentId, componentKind, false)
   const bound = () => ({ components: bindings, mappedDefinitionIds: [...consumed] })
   function finish() {
     for (const entry of components)
-      if (!consumed.has(entry.id)) fail(nodes.get(entry.id) || node, 'unmapped required source component')
+      if (!consumed.has(entry.id))
+        fail(nodes.get(entry.id) || node, 'unmapped required source component')
     return { components: bindings, mappedDefinitionIds: [...consumed] }
   }
   function checked(entry, fn) {
-    try { return fn() } catch (error) {
+    try {
+      return fn()
+    } catch (error) {
       if (error.code === 'PPTX_SEMANTIC_ADMISSION_FAILED') throw error
       const target = error.componentId && bindings.find((b) => b.id === error.componentId)
-      fail(target ? [...paths.keys()].find((n) => JSON.stringify(paths.get(n)) === JSON.stringify(target.locator.path)) : entry, error.message)
+      fail(
+        target ? [...paths.keys()].find((n) => samePath(paths.get(n), target.locator.path)) : entry,
+        error.message
+      )
     }
   }
-  return { ...context, fail, attrs, children, required, number, boolean, bind, verify, component, bound, finish, checked }
+  return {
+    ...context,
+    fail,
+    attrs,
+    children,
+    required,
+    number,
+    boolean,
+    bind,
+    verify,
+    component,
+    bound,
+    finish,
+    checked,
+  }
 }
 module.exports = { tableSource }

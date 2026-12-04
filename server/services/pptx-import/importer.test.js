@@ -220,4 +220,104 @@ describe('pptx importer stats boundary', () => {
       await fs.rm(uploadsDir, { recursive: true, force: true })
     }
   })
+
+  it('falls back cleanly on unimplemented semantic chart and ambiguous native identity when enabled', async () => {
+    const uploadsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'pptx-import-semantic-fallback-'))
+    try {
+      for (const [fileName, expectedCode] of [
+        ['chart-bars-lines.pptx', 'PPTX_SEMANTIC_CHART_FAILED'],
+        ['table-shapes-media.pptx', 'parse-failed'],
+      ]) {
+        const result = await importPptxFile(path.join(CORPUS, fileName), {
+          originalName: fileName,
+          uploadsDir,
+          semanticImport: true,
+          geometryInheritance: true,
+          allowMappedFallbackOnSemanticUnimplemented: true,
+        })
+        expect(result.presentation.slides.length).toBeGreaterThan(0)
+        expect(result.presentation.pptxSemantic).toBeUndefined()
+        const warning = result.warnings.find(
+          (entry) => entry.type === 'semantic-projection-fallback'
+        )
+        expect(warning).toBeDefined()
+        expect(warning.code).toBe(expectedCode)
+      }
+    } finally {
+      await fs.rm(uploadsDir, { recursive: true, force: true })
+    }
+  }, 60000)
+
+  it('keeps security, integrity, budget, and abort errors fail-closed even when fallback is enabled', () => {
+    const { canFallbackFromSemanticError } = importer
+    const opts = { allowMappedFallbackOnSemanticUnimplemented: true }
+    expect(
+      canFallbackFromSemanticError(
+        { code: 'PPTX_SEMANTIC_ADMISSION_FAILED', message: 'unmapped required ole' },
+        opts
+      )
+    ).toBe(true)
+    expect(
+      canFallbackFromSemanticError(
+        { code: 'PPTX_SEMANTIC_CHART_FAILED', message: 'unsupported chart type' },
+        opts
+      )
+    ).toBe(true)
+    expect(
+      canFallbackFromSemanticError(
+        {
+          type: 'parse-failed',
+          message: 'Ambiguous native source identity: ppt/slides/slide1.xml#2',
+        },
+        opts
+      )
+    ).toBe(true)
+    expect(
+      canFallbackFromSemanticError(
+        { code: 'PPTX_SEMANTIC_ADMISSION_FAILED', message: 'unmapped required ole' },
+        { allowMappedFallbackOnSemanticUnimplemented: false }
+      )
+    ).toBe(false)
+
+    const failClosedCases = [
+      {
+        code: 'PPTX_SEMANTIC_ADMISSION_FAILED',
+        message: 'Semantic admission missing/ambiguous image relationship: slide1.xml#2',
+      },
+      {
+        code: 'PPTX_SEMANTIC_ADMISSION_FAILED',
+        message: 'Semantic admission external target rejected',
+      },
+      {
+        code: 'PPTX_SEMANTIC_ADMISSION_FAILED',
+        message: 'Semantic admission exceeded media budget',
+      },
+      {
+        code: 'PPTX_SEMANTIC_ADMISSION_FAILED',
+        message: 'Semantic admission malformed XML in slide1.xml',
+      },
+      {
+        code: 'PPTX_SEMANTIC_ADMISSION_FAILED',
+        message: 'Semantic admission hash/budget mismatch',
+      },
+      { code: 'PPTX_SEMANTIC_ADMISSION_FAILED', message: 'changed blip image hash' },
+      { code: 'PPTX_SEMANTIC_ADMISSION_FAILED', message: 'unsafe relationship target' },
+      { code: 'PPTX_SEMANTIC_ADMISSION_FAILED', status: 413, message: 'Payload too large' },
+      { type: 'zip-bomb', message: 'Ambiguous native source identity: fake' },
+      { type: 'xml-malformed', message: 'Ambiguous native source identity: fake' },
+      { name: 'AbortError', code: 'PPTX_SEMANTIC_ADMISSION_FAILED', message: 'aborted' },
+      { code: 'ABORT_ERR', message: 'aborted' },
+    ]
+    for (const err of failClosedCases) {
+      expect(canFallbackFromSemanticError(err, opts)).toBe(false)
+    }
+    const aborted = new AbortController()
+    aborted.abort()
+    expect(
+      canFallbackFromSemanticError(
+        { code: 'PPTX_SEMANTIC_ADMISSION_FAILED', message: 'unmapped required ole' },
+        { ...opts, signal: aborted.signal }
+      )
+    ).toBe(false)
+  })
 })

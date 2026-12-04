@@ -11,6 +11,7 @@ const { parseSvgSource } = require('./ooxml-semantic-svg')
 const { readSlideOrder, relationshipPart } = require('./slide-order')
 const { resolveTarget } = require('./package-store/raw-zip')
 const { PptxImportError } = require('./diagnostics')
+const { createCooperativeYielder } = require('./verified-xml-tree')
 
 const C = 'http://schemas.openxmlformats.org/drawingml/2006/chart'
 const D = 'http://schemas.openxmlformats.org/drawingml/2006/diagram'
@@ -132,7 +133,7 @@ function kindOf(node) {
   return null
 }
 
-async function buildSemanticInventory(zip, { maxObjects = 100000, maxDepth = 256 } = {}) {
+async function buildSemanticInventory(zip, { maxObjects = 100000, maxDepth = 256, signal } = {}) {
   if (
     !Number.isSafeInteger(maxObjects) ||
     maxObjects < 1 ||
@@ -140,6 +141,7 @@ async function buildSemanticInventory(zip, { maxObjects = 100000, maxDepth = 256
     maxDepth < 1
   )
     invalid('Invalid semantic inventory budget')
+  const maybeYield = createCooperativeYielder()
   const parsedParts = new Map()
   const definitions = []
   const occurrences = []
@@ -150,6 +152,7 @@ async function buildSemanticInventory(zip, { maxObjects = 100000, maxDepth = 256
 
   async function load(partUri) {
     if (parsedParts.has(partUri)) return parsedParts.get(partUri)
+    await maybeYield(signal)
     const entry = zip.file(partUri)
     if (!entry) invalid('Missing required semantic source part', partUri)
     if (
@@ -172,7 +175,8 @@ async function buildSemanticInventory(zip, { maxObjects = 100000, maxDepth = 256
       }
     }
     if (/\.svg$/i.test(partUri)) {
-      const mime = contentTypes?.overrides.get(`/${partUri}`) ??
+      const mime =
+        contentTypes?.overrides.get(`/${partUri}`) ??
         contentTypes?.defaults.get(partUri.slice(partUri.lastIndexOf('.') + 1).toLowerCase())
       if (mime !== 'image/svg+xml') invalid('Invalid SVG source content type', partUri)
     }
@@ -195,10 +199,13 @@ async function buildSemanticInventory(zip, { maxObjects = 100000, maxDepth = 256
       ) {
         // Transition source preservation owns the complete wrapper; unlike
         // competing shape representations, both branches need exact locators.
-        const transitionWrapper = node.children.some(branch => branch.children.some(entry =>
-          P_URIS.has(entry.uri) && entry.local === 'transition'))
+        const transitionWrapper = node.children.some((branch) =>
+          branch.children.some((entry) => P_URIS.has(entry.uri) && entry.local === 'transition')
+        )
         if (transitionWrapper) {
-          node.children.forEach((branch, index) => visit(branch, [...locatorPath, index], depth + 1, parentDefinitionId))
+          node.children.forEach((branch, index) =>
+            visit(branch, [...locatorPath, index], depth + 1, parentDefinitionId)
+          )
           return
         }
         const choice = node.children.find((child) => child.local === 'Choice')
@@ -278,14 +285,24 @@ async function buildSemanticInventory(zip, { maxObjects = 100000, maxDepth = 256
       const relationRoots = relState.roots
       const relationRoot = relationRoots?.[0]
       const relationshipNamespace = 'http://schemas.openxmlformats.org/package/2006/relationships'
-      if (relationRoots?.length !== 1 || relationRoot.local !== 'Relationships' ||
-          relationRoot.uri !== relationshipNamespace ||
-          relationRoot.attrs.some((item) => !item.name.startsWith('xmlns')) ||
-          relationRoot.children.some((node) => node.local !== 'Relationship' ||
-            node.uri !== relationshipNamespace || node.children.length ||
+      if (
+        relationRoots?.length !== 1 ||
+        relationRoot.local !== 'Relationships' ||
+        relationRoot.uri !== relationshipNamespace ||
+        relationRoot.attrs.some((item) => !item.name.startsWith('xmlns')) ||
+        relationRoot.children.some(
+          (node) =>
+            node.local !== 'Relationship' ||
+            node.uri !== relationshipNamespace ||
+            node.children.length ||
             new Set(node.attrs.map((item) => item.name)).size !== node.attrs.length ||
-            node.attrs.some((item) => !item.name.startsWith('xmlns') &&
-              !['Id', 'Type', 'Target', 'TargetMode'].includes(item.name))))
+            node.attrs.some(
+              (item) =>
+                !item.name.startsWith('xmlns') &&
+                !['Id', 'Type', 'Target', 'TargetMode'].includes(item.name)
+            )
+        )
+      )
         invalid('Invalid semantic source relationships', relPath)
       const relations = relationRoot.children
       const seen = new Set()
