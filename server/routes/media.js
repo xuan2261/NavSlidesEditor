@@ -2,6 +2,7 @@ const express = require('express')
 const fs = require('fs-extra')
 const path = require('path')
 const { UPLOADS_DIR, withMediaDb } = require('../services/storage')
+const { isSafeUploadFilename, unlinkUploadFile } = require('../utils/safe-upload-path')
 
 const router = express.Router()
 
@@ -103,20 +104,34 @@ router.put('/:id', async (req, res, next) => {
 router.delete('/:filename', async (req, res, next) => {
   try {
     const key = req.params.filename
+    if (!isSafeUploadFilename(key)) {
+      return res.status(400).json({ error: 'Invalid filename' })
+    }
     let targetFilename = key
+    let invalidResolvedTarget = false
 
     await withMediaDb((db) => {
       const records = Array.isArray(db) ? db : []
       const match = records.find((m) => m.id === key || m.filename === key)
-      if (match?.filename) targetFilename = match.filename
+      if (match?.filename) {
+        if (!isSafeUploadFilename(match.filename)) {
+          invalidResolvedTarget = true
+          return
+        }
+        targetFilename = match.filename
+      }
       const filtered = records.filter((m) => m.id !== key && m.filename !== targetFilename)
       db.length = 0
       db.push(...filtered)
     })
 
-    const filePath = path.join(UPLOADS_DIR, path.basename(targetFilename))
-    if (await fs.pathExists(filePath)) {
-      await fs.remove(filePath)
+    if (invalidResolvedTarget) {
+      return res.status(400).json({ error: 'Invalid filename' })
+    }
+
+    const removal = await unlinkUploadFile(UPLOADS_DIR, targetFilename)
+    if (!removal.ok) {
+      return res.status(400).json({ error: 'Invalid filename' })
     }
 
     res.json({ success: true })

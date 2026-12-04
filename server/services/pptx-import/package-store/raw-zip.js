@@ -12,13 +12,23 @@ function validateName(name) {
     const code = character.charCodeAt(0)
     return code < 32 || code === 127
   })
-  if (!name || hasControl || name.includes('\\') ||
-      name.startsWith('/') || /^[a-z]:/i.test(name) || name.includes('//')) {
+  if (
+    !name ||
+    hasControl ||
+    name.includes('\\') ||
+    name.startsWith('/') ||
+    /^[a-z]:/i.test(name) ||
+    name.includes('//')
+  ) {
     throw new Error(`Unsafe ZIP entry path: ${name}`)
   }
   const segments = name.split('/')
-  if (segments.some((segment) => segment === '.' || segment === '..' ||
-      /[. ]$/.test(segment) || /%2e|%2f|%5c/i.test(segment))) {
+  if (
+    segments.some(
+      (segment) =>
+        segment === '.' || segment === '..' || /[. ]$/.test(segment) || /%2e|%2f|%5c/i.test(segment)
+    )
+  ) {
     throw new Error(`Unsafe ZIP dot segment: ${name}`)
   }
 }
@@ -41,7 +51,24 @@ function parseRawEntries(bytes) {
     const commentLength = bytes.readUInt16LE(offset + 32)
     const localOffset = bytes.readUInt32LE(offset + 42)
     const rawName = bytes.subarray(offset + 46, offset + 46 + nameLength)
-    const name = rawName.toString(flags & 0x800 ? 'utf8' : 'latin1').normalize('NFC')
+    let name
+    if ((flags & 0x800) === 0) {
+      if (rawName.some((byte) => byte >= 0x80)) {
+        throw new Error('Unsupported non-ASCII ZIP entry path without UTF-8 flag')
+      }
+      name = rawName.toString('ascii')
+    } else {
+      let decoded
+      try {
+        decoded = new TextDecoder('utf-8', { fatal: true }).decode(rawName)
+      } catch {
+        throw new Error('Invalid UTF-8 ZIP entry path')
+      }
+      if (decoded !== decoded.normalize('NFC')) {
+        throw new Error(`Non-NFC ZIP entry path: ${decoded}`)
+      }
+      name = decoded
+    }
     validateName(name)
     if (exact.has(name)) throw new Error(`Duplicate ZIP entry path: ${name}`)
     if (folded.has(name.toLocaleLowerCase('en-US'))) throw new Error(`ZIP case collision: ${name}`)
@@ -76,19 +103,33 @@ function relationshipSource(relsPath) {
 
 function resolveTarget(source, target) {
   const value = String(target || '').split(/[?#]/, 1)[0]
-  const invalid = !value || value.startsWith('//') || value.includes('\\') ||
-    value.includes('//') || /^[a-z][a-z\d+.-]*:/i.test(value) || /%2e|%2f|%5c/i.test(value)
+  const invalid =
+    !value ||
+    value.startsWith('//') ||
+    value.includes('\\') ||
+    value.includes('//') ||
+    /^[a-z][a-z\d+.-]*:/i.test(value) ||
+    /%2e|%2f|%5c/i.test(value)
   const rootSegments = value.startsWith('/') ? value.slice(1).split('/') : []
   const rootSourceTraversal = source === '/' && value.split('/').some((segment) => segment === '..')
-  if (invalid || rootSourceTraversal || rootSegments.some((segment) => segment === '.' || segment === '..')) {
+  if (
+    invalid ||
+    rootSourceTraversal ||
+    rootSegments.some((segment) => segment === '.' || segment === '..')
+  ) {
     throw new Error('Unsafe OPC relationship target')
   }
   const resolved = value.startsWith('/')
     ? path.normalize(value.slice(1))
     : path.normalize(path.join(path.dirname(source || '/'), value))
   const normalized = resolved.replace(/^\/+/, '')
-  if (!normalized || normalized === '.' || normalized === '..' || normalized.startsWith('../') ||
-      path.isAbsolute(normalized)) {
+  if (
+    !normalized ||
+    normalized === '.' ||
+    normalized === '..' ||
+    normalized.startsWith('../') ||
+    path.isAbsolute(normalized)
+  ) {
     throw new Error('Unsafe OPC relationship target')
   }
   return normalized

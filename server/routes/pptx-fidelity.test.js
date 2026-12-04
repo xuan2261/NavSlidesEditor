@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import crypto from 'node:crypto'
 import express from 'express'
 import request from 'supertest'
@@ -26,12 +26,13 @@ describe('PPTX fidelity route', () => {
   beforeAll(() => storage.initDataFiles())
 
   it('returns canonical public-safe metadata without false level-four claims', async () => {
-    const created = await request(app).post('/api/presentations').send({
-      title: `Fidelity ${Date.now()}`,
-      slides: [],
-    })
-    const response = await request(app)
-      .get(`/api/presentations/${created.body.id}/pptx-fidelity`)
+    const created = await request(app)
+      .post('/api/presentations')
+      .send({
+        title: `Fidelity ${Date.now()}`,
+        slides: [],
+      })
+    const response = await request(app).get(`/api/presentations/${created.body.id}/pptx-fidelity`)
 
     expect(response.status).toBe(200)
     expect(response.body).toMatchObject({
@@ -53,15 +54,17 @@ describe('PPTX fidelity route', () => {
       matrix: expectedMatrix,
       originalAvailable: false,
     })
-    expect(response.body.localEvidence.rows).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        id: 'primitive.text.run.plain-replacement',
-        reasons: expect.any(Array),
-      }),
-    ]))
+    expect(response.body.localEvidence.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'primitive.text.run.plain-replacement',
+          reasons: expect.any(Array),
+        }),
+      ])
+    )
     expect(response.body).not.toHaveProperty('revision')
     expect(JSON.stringify(response.body)).not.toMatch(
-      /sha256|packagePath|originalPath|argv|stderr|manifestHash|adapterId|fixtureIds|requiredTestIds/i,
+      /sha256|packagePath|originalPath|argv|stderr|manifestHash|adapterId|fixtureIds|requiredTestIds/i
     )
   })
 
@@ -88,32 +91,66 @@ describe('PPTX fidelity route', () => {
     expect(response.body.exports.validatedEdited.available).toBe(false)
   })
 
-  it.each(['protection', 'unknown'])('keeps route payloads original-only for %s package content', async (kind) => {
+  it.each(['protection', 'unknown'])(
+    'keeps route payloads original-only for %s package content',
+    async (kind) => {
+      const id = crypto.randomUUID()
+      await storage.withPresentations((presentations) => {
+        presentations.push({
+          id,
+          title: `Original-only ${kind}`,
+          slides: [],
+          pptxOriginal: {
+            id: crypto.randomUUID(),
+            sha256: `route-secret-${kind}`,
+            packagePath: `C:\\private\\${kind}.pptx`,
+            sourceRef: { partUri: 'ppt/slides/slide1.xml' },
+            capabilitySummary: { kinds: [kind] },
+          },
+        })
+      })
+
+      const response = await request(app).get(`/api/presentations/${id}/pptx-fidelity`)
+
+      expect(response.status).toBe(200)
+      expect(response.body.fidelity.status).toBe('original-only')
+      expect(response.body.exports.validatedEdited).toMatchObject({
+        available: false,
+        reasonCode: 'original-only-package',
+        reason: 'This package can only be recovered as its original file.',
+      })
+      expect(JSON.stringify(response.body)).not.toMatch(
+        new RegExp(`route-secret-${kind}|private|slide1`, 'i')
+      )
+    }
+  )
+
+  it('returns an explicit error instead of hanging and does not emit debug console logs', async () => {
     const id = crypto.randomUUID()
     await storage.withPresentations((presentations) => {
       presentations.push({
         id,
-        title: `Original-only ${kind}`,
+        title: 'Broken package authority',
         slides: [],
-        pptxOriginal: {
-          id: crypto.randomUUID(),
-          sha256: `route-secret-${kind}`,
-          packagePath: `C:\\private\\${kind}.pptx`,
-          sourceRef: { partUri: 'ppt/slides/slide1.xml' },
-          capabilitySummary: { kinds: [kind] },
+        pptxAggregateHead: {
+          presentationId: id,
+          generation: 99,
+          originalRevisionId: 'missing-original',
+          packageRevisionId: 'missing-revision',
         },
       })
     })
-
-    const response = await request(app).get(`/api/presentations/${id}/pptx-fidelity`)
-
-    expect(response.status).toBe(200)
-    expect(response.body.fidelity.status).toBe('original-only')
-    expect(response.body.exports.validatedEdited).toMatchObject({
-      available: false,
-      reasonCode: 'original-only-package',
-      reason: 'This package can only be recovered as its original file.',
-    })
-    expect(JSON.stringify(response.body)).not.toMatch(new RegExp(`route-secret-${kind}|private|slide1`, 'i'))
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      const response = await request(app).get(`/api/presentations/${id}/pptx-fidelity`)
+      expect(response.status).toBeGreaterThanOrEqual(400)
+      expect(response.body.error).toBeTruthy()
+      const debugCalls = logSpy.mock.calls.filter((args) =>
+        String(args[0] || '').includes('[pptx-fidelity]')
+      )
+      expect(debugCalls).toEqual([])
+    } finally {
+      logSpy.mockRestore()
+    }
   })
 })

@@ -21,7 +21,9 @@ function textBetween(xml, openRe, closeTag) {
 
 function parsePtValues(fragment) {
   const pts = []
-  for (const m of String(fragment || '').matchAll(/<(?:[a-z0-9]+:)?pt\b[^>]*idx=(["'])(\d+)\1[^>]*>\s*<(?:[a-z0-9]+:)?v>([\s\S]*?)<\/(?:[a-z0-9]+:)?v>/gi)) {
+  for (const m of String(fragment || '').matchAll(
+    /<(?:[a-z0-9]+:)?pt\b[^>]*idx=(["'])(\d+)\1[^>]*>\s*<(?:[a-z0-9]+:)?v>([\s\S]*?)<\/(?:[a-z0-9]+:)?v>/gi
+  )) {
     pts.push({ idx: Number(m[2]), v: m[3].trim() })
   }
   pts.sort((a, b) => a.idx - b.idx)
@@ -48,9 +50,13 @@ function seriesName(serXml) {
 function seriesColor(serXml) {
   const spPr = textBetween(serXml, /<(?:[a-z0-9]+:)?spPr\b[^>]*>/i, '</c:spPr>')
   const solidFill = textBetween(spPr, /<(?:[a-z0-9]+:)?solidFill\b[^>]*>/i, '</a:solidFill>')
-  const m = String(solidFill || '').match(/<(?:[a-z0-9]+:)?srgbClr\b[^>]*val=(["'])([0-9A-Fa-f]{6})\1/i)
+  const m = String(solidFill || '').match(
+    /<(?:[a-z0-9]+:)?srgbClr\b[^>]*val=(["'])([0-9A-Fa-f]{6})\1/i
+  )
   return m ? `#${m[2]}` : null
 }
+
+const MAX_SERIES_POINT_INDEX = 10000
 
 function seriesPointColors(serXml) {
   const colors = []
@@ -58,8 +64,12 @@ function seriesPointColors(serXml) {
   let match
   while ((match = re.exec(String(serXml || '')))) {
     const index = Number(match[1].match(/<(?:[a-z0-9]+:)?idx\b[^>]*val=(["'])(\d+)\1/i)?.[2])
-    const color = match[1].match(/<(?:[a-z0-9]+:)?solidFill\b[^>]*>\s*<(?:[a-z0-9]+:)?srgbClr\b[^>]*val=(["'])([0-9A-Fa-f]{6})\1/i)?.[2]
-    if (Number.isSafeInteger(index) && color) colors[index] = `#${color}`
+    const color = match[1].match(
+      /<(?:[a-z0-9]+:)?solidFill\b[^>]*>\s*<(?:[a-z0-9]+:)?srgbClr\b[^>]*val=(["'])([0-9A-Fa-f]{6})\1/i
+    )?.[2]
+    if (Number.isSafeInteger(index) && index >= 0 && index < MAX_SERIES_POINT_INDEX && color) {
+      colors[index] = `#${color}`
+    }
   }
   return colors.filter(Boolean).length ? colors : null
 }
@@ -76,19 +86,27 @@ function seriesValues(serXml) {
   if (!val) {
     // scatter yVal
     const yVal = textBetween(serXml, /<(?:[a-z0-9]+:)?yVal\b[^>]*>/i, '</c:yVal>')
-    return parsePtValues(yVal).map((v) => Number(v)).map((n) => (Number.isFinite(n) ? n : 0))
+    return parsePtValues(yVal)
+      .map((v) => Number(v))
+      .map((n) => (Number.isFinite(n) ? n : 0))
   }
-  return parsePtValues(val).map((v) => Number(v)).map((n) => (Number.isFinite(n) ? n : 0))
+  return parsePtValues(val)
+    .map((v) => Number(v))
+    .map((n) => (Number.isFinite(n) ? n : 0))
 }
 
 function seriesXValues(serXml) {
   const xVal = textBetween(serXml, /<(?:[a-z0-9]+:)?xVal\b[^>]*>/i, '</c:xVal>')
-  return parsePtValues(xVal).map((value) => Number(value)).map((value) => (Number.isFinite(value) ? value : 0))
+  return parsePtValues(xVal)
+    .map((value) => Number(value))
+    .map((value) => (Number.isFinite(value) ? value : 0))
 }
 
 function chartLegendPosition(chartXml) {
-  const value = String(chartXml || '').match(/<(?:[a-z0-9]+:)?legendPos\b[^>]*val=(["'])(r|l|t|b|tr)\1/i)?.[2]
-  return ({ r: 'right', l: 'left', t: 'top', b: 'bottom', tr: 'right' })[value] || 'top'
+  const value = String(chartXml || '').match(
+    /<(?:[a-z0-9]+:)?legendPos\b[^>]*val=(["'])(r|l|t|b|tr)\1/i
+  )?.[2]
+  return { r: 'right', l: 'left', t: 'top', b: 'bottom', tr: 'right' }[value] || 'top'
 }
 
 function chartSupportMetadata(row) {
@@ -112,11 +130,9 @@ function detectOoxmlChartType(xml) {
     /<(?:[a-z0-9]+:)?plotArea\b[^>]*>/i,
     '</c:plotArea>'
   )
-  const kinds = [
-    ...plotArea.matchAll(
-      /<(?:[a-z0-9]+:)?([a-z][a-z0-9]*Chart)\b/gi
-    ),
-  ].map((match) => match[1].toLowerCase())
+  const kinds = [...plotArea.matchAll(/<(?:[a-z0-9]+:)?([a-z][a-z0-9]*Chart)\b/gi)].map((match) =>
+    match[1].toLowerCase()
+  )
   if (new Set(kinds).size > 1) return 'comboChart'
   const m = String(xml || '').match(CHART_KIND_RE)
   return m ? m[1] : 'unknownChart'
@@ -168,7 +184,9 @@ function parseOoxmlChart(chartXml, options = {}) {
     }
   })
 
-  const titleMatch = String(chartXml).match(/<(?:[a-z0-9]+:)?title\b[\s\S]*?<(?:[a-z0-9]+:)?t>([\s\S]*?)<\/(?:[a-z0-9]+:)?t>/i)
+  const titleMatch = String(chartXml).match(
+    /<(?:[a-z0-9]+:)?title\b[\s\S]*?<(?:[a-z0-9]+:)?t>([\s\S]*?)<\/(?:[a-z0-9]+:)?t>/i
+  )
   const title = titleMatch ? titleMatch[1].trim() : null
 
   return {
@@ -177,7 +195,11 @@ function parseOoxmlChart(chartXml, options = {}) {
     displayType: mapChartType(ooxmlType),
     ...chartSupportMetadata(row),
     chartData: {
-      labels: scatter ? [] : labels.length ? labels : datasets[0]?.data.map((_, i) => String(i + 1)) || [],
+      labels: scatter
+        ? []
+        : labels.length
+          ? labels
+          : datasets[0]?.data.map((_, i) => String(i + 1)) || [],
       datasets: datasets.map((d, i) => ({
         label: d.label,
         data: d.data,

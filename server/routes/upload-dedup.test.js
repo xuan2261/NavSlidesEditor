@@ -147,4 +147,35 @@ describe('Upload deduplication route', () => {
     // Nothing persisted.
     expect(res.body.url).toBeUndefined()
   })
+
+  it.each(['__proto__', 'constructor', 'prototype', '../escape', 'bad/id', 'a'.repeat(201)])(
+    'rejects unsafe presentationId %s with 400 and cleans up uploaded file',
+    async (badId) => {
+      const before = (await fs.readdir(storage.UPLOADS_DIR)).sort()
+      const res = await request(app)
+        .post('/api/upload')
+        .field('presentationId', badId)
+        .attach('file', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), 'ok.svg')
+
+      expect(res.status).toBe(400)
+      expect(res.body.url).toBeUndefined()
+      expect((await fs.readdir(storage.UPLOADS_DIR)).sort()).toEqual(before)
+    }
+  )
+
+  it.each([
+    ['spoofed.png', Buffer.from('<html><script>alert(1)</script></html>')],
+    ['spoofed.pdf', Buffer.from('plain text masquerading as pdf')],
+    ['spoofed.mp4', Buffer.from('not really a video')],
+  ])('fails closed when %s lacks valid binary magic bytes', async (filename, payload) => {
+    const before = (await fs.readdir(storage.UPLOADS_DIR)).sort()
+    const res = await request(app)
+      .post('/api/upload')
+      .field('presentationId', 'pres-binary-check')
+      .attach('file', payload, filename)
+
+    expect(res.status).toBe(400)
+    expect(res.body.url).toBeUndefined()
+    expect((await fs.readdir(storage.UPLOADS_DIR)).sort()).toEqual(before)
+  })
 })

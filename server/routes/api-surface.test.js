@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
+import http from 'node:http'
 import request from 'supertest'
 import express from 'express'
 import fs from 'fs-extra'
@@ -79,7 +80,11 @@ describe('API surface routes', () => {
 
   it('redacts token-like GitHub push failures from API responses', async () => {
     const originalFetch = global.fetch
-    await storage.writeGithubConfig({ token: 'ghp_phase5SecretToken', owner: 'owner', repo: 'repo' })
+    await storage.writeGithubConfig({
+      token: 'ghp_phase5SecretToken',
+      owner: 'owner',
+      repo: 'repo',
+    })
     await storage.writePresentations([
       {
         id: 'github-redaction',
@@ -92,7 +97,9 @@ describe('API surface routes', () => {
     }
 
     try {
-      const pushRes = await request(app).post('/api/github/push/github-redaction').send({ message: 'test' })
+      const pushRes = await request(app)
+        .post('/api/github/push/github-redaction')
+        .send({ message: 'test' })
       expect(pushRes.status).toBe(500)
       expect(pushRes.body.error).toContain('<REDACTED_TOKEN>')
       expect(pushRes.body.error).not.toContain('ghp_phase5SecretToken')
@@ -109,7 +116,9 @@ describe('API surface routes', () => {
 
     expect((await request(app).post('/api/rclone/config').send({ username: '' })).status).toBe(400)
     expect((await request(app).post('/api/rclone/sync').send({})).status).toBe(400)
-    expect((await request(app).post('/api/rclone/sync-single').send({ remote: 'local' })).status).toBe(400)
+    expect(
+      (await request(app).post('/api/rclone/sync-single').send({ remote: 'local' })).status
+    ).toBe(400)
   })
 
   it('uploads allowed media and supports list, metadata, filter, and delete', async () => {
@@ -127,7 +136,9 @@ describe('API surface routes', () => {
 
     const listRes = await request(app).get('/api/media?type=image&search=diagram')
     expect(listRes.status).toBe(200)
-    expect(listRes.body.some((item) => item.filename === filename && item.type === 'image')).toBe(true)
+    expect(listRes.body.some((item) => item.filename === filename && item.type === 'image')).toBe(
+      true
+    )
 
     const deleteRes = await request(app).delete(`/api/media/${filename}`)
     expect(deleteRes.status).toBe(200)
@@ -144,20 +155,93 @@ describe('API surface routes', () => {
   })
 
   it('accepts ogv uploads and lists them as video media', async () => {
-    const uploadRes = await request(app)
-      .post('/api/upload')
-      .attach('file', Buffer.from('ogv placeholder bytes'), 'clip.ogv')
+    const validOgv = Buffer.concat([
+      Buffer.from('OggS'),
+      Buffer.alloc(24),
+      Buffer.from([0x80]),
+      Buffer.from('theora'),
+      Buffer.alloc(40),
+    ])
+    const uploadRes = await request(app).post('/api/upload').attach('file', validOgv, 'clip.ogv')
     expect(uploadRes.status).toBe(200)
     expect(uploadRes.body.url).toMatch(/^\/uploads\//)
 
     const filename = path.basename(uploadRes.body.url)
     const listRes = await request(app).get('/api/media?type=video')
     expect(listRes.status).toBe(200)
-    expect(listRes.body.some((item) => item.filename === filename && item.type === 'video')).toBe(true)
+    expect(listRes.body.some((item) => item.filename === filename && item.type === 'video')).toBe(
+      true
+    )
 
     const deleteRes = await request(app).delete(`/api/media/${filename}`)
     expect(deleteRes.status).toBe(200)
   }, 15000)
+
+  it.each(['%2e%2e', '%2e', '..%2fsecret.txt', 'bad%5cname.png', 'bad%20name.png'])(
+    'rejects unsafe media deletion key %s with 400 without removing files',
+    async (encodedKey) => {
+      const sentinel = path.join(storage.UPLOADS_DIR, `sentinel-${Date.now()}.txt`)
+      await fs.writeFile(sentinel, 'keep')
+      const server = app.listen(0)
+      try {
+        const { port } = server.address()
+        const status = await new Promise((resolve, reject) => {
+          const req = http.request(
+            { host: '127.0.0.1', port, method: 'DELETE', path: `/api/media/${encodedKey}` },
+            (res) => {
+              res.resume()
+              res.on('end', () => resolve(res.statusCode))
+            }
+          )
+          req.on('error', reject)
+          req.end()
+        })
+        expect(status).toBe(400)
+        expect(await fs.pathExists(sentinel)).toBe(true)
+      } finally {
+        await new Promise((resolve) => server.close(resolve))
+        await fs.remove(sentinel)
+      }
+    }
+  )
+
+  it('rejects poisoned media DB filename and refuses deleting directories or symlinks', async () => {
+    const subDir = path.join(storage.UPLOADS_DIR, `dir-${Date.now()}`)
+    const linkTarget = path.join(storage.UPLOADS_DIR, `target-${Date.now()}.txt`)
+    const symlinkName = `link-${Date.now()}.txt`
+    const symlinkPath = path.join(storage.UPLOADS_DIR, symlinkName)
+    await fs.ensureDir(subDir)
+    await fs.writeFile(linkTarget, 'keep')
+    await fs.symlink(linkTarget, symlinkPath)
+    const poisonedId = `poison-${Date.now()}`
+    await storage.withMediaDb((db) => {
+      db.push({ id: poisonedId, filename: '..', originalName: 'evil' })
+    })
+
+    try {
+      const poisonedRes = await request(app).delete(`/api/media/${poisonedId}`)
+      expect(poisonedRes.status).toBe(400)
+      expect(await fs.pathExists(storage.UPLOADS_DIR)).toBe(true)
+
+      const dirRes = await request(app).delete(`/api/media/${path.basename(subDir)}`)
+      expect(dirRes.status).toBe(400)
+      expect(await fs.pathExists(subDir)).toBe(true)
+
+      const linkRes = await request(app).delete(`/api/media/${symlinkName}`)
+      expect(linkRes.status).toBe(400)
+      expect(await fs.pathExists(symlinkPath)).toBe(true)
+      expect(await fs.pathExists(linkTarget)).toBe(true)
+    } finally {
+      await storage.withMediaDb((db) => {
+        const filtered = db.filter((m) => m.id !== poisonedId)
+        db.length = 0
+        db.push(...filtered)
+      })
+      await fs.remove(symlinkPath)
+      await fs.remove(linkTarget)
+      await fs.remove(subDir)
+    }
+  })
 
   it('[cap:history.snapshot] covers history snapshot create/list/restore/delete', async () => {
     const presId = `history-${Date.now()}`
@@ -268,9 +352,7 @@ describe('API surface routes', () => {
     expect(analyticsRes.body.byLinkLabels['Secondary audience']).toBeGreaterThanOrEqual(1)
     expect(analyticsRes.body.dailyViews.length).toBeGreaterThanOrEqual(1)
     expect(analyticsRes.body.recentEvents).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ referrerHost: 'ref.example' }),
-      ])
+      expect.arrayContaining([expect.objectContaining({ referrerHost: 'ref.example' })])
     )
     const responseText = JSON.stringify(analyticsRes.body)
     expect(responseText).not.toContain('analyticsToken')

@@ -64,7 +64,10 @@ test.describe('Coverage Gaps: Editor controls and UI contracts', () => {
     await expect(page.locator('.element-wrapper')).toHaveCount(2)
 
     await (await getInsertItem(page, 'Video')).click()
-    await page.locator('input[placeholder="https://..."]').first().fill('https://example.com/video.mp4')
+    await page
+      .locator('input[placeholder="https://..."]')
+      .first()
+      .fill('https://example.com/video.mp4')
     await page.getByRole('button', { name: 'OK' }).click()
     await expect(page.locator('.element-wrapper')).toHaveCount(3)
 
@@ -76,32 +79,42 @@ test.describe('Coverage Gaps: Editor controls and UI contracts', () => {
 
     const svgChooser = page.waitForEvent('filechooser')
     await (await getInsertItem(page, 'SVG')).click()
-    await (await svgChooser).setFiles({
+    await (
+      await svgChooser
+    ).setFiles({
       name: 'diagram.svg',
       mimeType: 'image/svg+xml',
-      buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>'),
+      buffer: Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>'
+      ),
     })
     await expect(page.locator('.element-wrapper')).toHaveCount(7)
 
     const audioChooser = page.waitForEvent('filechooser')
     await (await getInsertItem(page, 'Audio / Upload')).click()
-    await (await audioChooser).setFiles({
+    await (
+      await audioChooser
+    ).setFiles({
       name: 'sample.mp3',
       mimeType: 'audio/mpeg',
-      buffer: Buffer.from('fake audio bytes'),
+      buffer: Buffer.from([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0, 0xff, 0xfb, 0x90, 0x64]),
     })
     await expect(page.locator('.element-wrapper')).toHaveCount(8, { timeout: 10000 })
 
     await expect
       .poll(async () => {
         const saved = await apiGetPresentation(request, presId)
-        return saved.slides[0].elements.map((el) => el.type).sort().join(',')
+        return saved.slides[0].elements
+          .map((el) => el.type)
+          .sort()
+          .join(',')
       })
       .toContain('audio')
 
     const saved = await apiGetPresentation(request, presId)
     const types = saved.slides[0].elements.map((el) => el.type)
-    expect(types).toEqual(expect.arrayContaining(['image', 'video', 'qrcode', 'drawing', 'icon', 'svg', 'audio']))
+    expect(types).toEqual(
+      expect.arrayContaining(['image', 'video', 'qrcode', 'drawing', 'icon', 'svg', 'audio'])
+    )
   })
-
 })

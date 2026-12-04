@@ -53,7 +53,9 @@ describe('pptx package guards', () => {
 
       const incomplete = path.join(dir, 'incomplete.pptx')
       await writeZip(incomplete, { '[Content_Types].xml': '<Types />' })
-      await expect(validatePptxPackage(incomplete, 'incomplete.pptx')).rejects.toThrow(/required PPTX/)
+      await expect(validatePptxPackage(incomplete, 'incomplete.pptx')).rejects.toThrow(
+        /required PPTX/
+      )
     } finally {
       await fs.rm(dir, { recursive: true, force: true })
     }
@@ -93,7 +95,7 @@ describe('pptx package guards', () => {
       // charged in full against the decompression budget.
       const result = await validatePptxPackage(file, 'media.pptx', { maxXmlBytes: 1024 })
       expect(result.decompressedBytes).toBe(
-        contentTypes.length + presentation.length + media.length,
+        contentTypes.length + presentation.length + media.length
       )
     } finally {
       await fs.rm(dir, { recursive: true, force: true })
@@ -139,6 +141,86 @@ describe('pptx package guards', () => {
       const result = await validatePptxPackage(file, 'good-crc.pptx')
       expect(result.entryCount).toBeGreaterThanOrEqual(2)
       expect(result.decompressedBytes).toBeGreaterThan(0)
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('[cap:import.upload-safety tier:deep] rejects NFD UTF-8 and non-ASCII non-UTF-8 ZIP entry names while accepting NFC UTF-8', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pptx-guards-encoding-'))
+    try {
+      // NFD UTF-8 entry name (JSZip keeps NFD key; raw-zip must reject instead of normalizing to NFC)
+      const nfdFile = path.join(dir, 'nfd.pptx')
+      await writeZip(nfdFile, {
+        '[Content_Types].xml': '<Types />',
+        'ppt/presentation.xml': '<p:presentation />',
+        'ppt/slides/cafe\u0301.xml': '<!DOCTYPE x><x/>',
+      })
+      await expect(validatePptxPackage(nfdFile, 'nfd.pptx')).rejects.toThrow(
+        /unsafe ZIP structure/i
+      )
+
+      // Non-ASCII bytes with UTF-8 flag (0x800) cleared (CP437 vs latin1 mismatch)
+      const cp437Zip = new JSZip()
+      cp437Zip.file('[Content_Types].xml', '<Types />')
+      cp437Zip.file('ppt/presentation.xml', '<p:presentation />')
+      cp437Zip.file('ppt/slides/x.xml', '<x/>')
+      const cp437Buf = Buffer.from(
+        await cp437Zip.generateAsync({ type: 'nodebuffer', compression: 'STORE' })
+      )
+      const target = Buffer.from('ppt/slides/x.xml')
+      for (
+        let pos = cp437Buf.indexOf(target);
+        pos !== -1;
+        pos = cp437Buf.indexOf(target, pos + 1)
+      ) {
+        cp437Buf[pos + 11] = 0x82 // CP437 é, non-ASCII byte with bit 11 = 0
+      }
+      const cp437File = path.join(dir, 'cp437.pptx')
+      await fs.writeFile(cp437File, cp437Buf)
+      await expect(validatePptxPackage(cp437File, 'cp437.pptx')).rejects.toThrow(
+        /unsafe ZIP structure/i
+      )
+
+      // Valid NFC UTF-8 entry name is accepted
+      const nfcFile = path.join(dir, 'nfc.pptx')
+      await writeZip(nfcFile, {
+        '[Content_Types].xml': '<Types />',
+        'ppt/presentation.xml': '<p:presentation />',
+        'ppt/slides/caf\u00e9.xml': '<x/>',
+      })
+      const ok = await validatePptxPackage(nfcFile, 'nfc.pptx')
+      expect(ok.entryCount).toBeGreaterThanOrEqual(3)
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('[cap:import.upload-safety tier:deep] fails closed with zip-entry-name-mismatch when JSZip treats a non-slash raw entry as missing/dir', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pptx-guards-dirbit-'))
+    const file = path.join(dir, 'dirbit.pptx')
+    try {
+      const zip = new JSZip()
+      zip.file('[Content_Types].xml', '<Types />')
+      zip.file('ppt/presentation.xml', '<p:presentation />')
+      zip.file('ppt/slides/slide1.xml', '<x/>')
+      const buf = Buffer.from(await zip.generateAsync({ type: 'nodebuffer', compression: 'STORE' }))
+      // Mark slide1.xml with DOS directory attribute 0x10 so JSZip rekeys it with trailing slash.
+      const nameNeedle = Buffer.from('ppt/slides/slide1.xml')
+      let cdPos = buf.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]))
+      while (cdPos !== -1) {
+        const nameLen = buf.readUInt16LE(cdPos + 28)
+        if (buf.subarray(cdPos + 46, cdPos + 46 + nameLen).equals(nameNeedle)) {
+          buf.writeUInt32LE(buf.readUInt32LE(cdPos + 38) | 0x10, cdPos + 38)
+          break
+        }
+        cdPos = buf.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]), cdPos + 4)
+      }
+      await fs.writeFile(file, buf)
+      await expect(validatePptxPackage(file, 'dirbit.pptx')).rejects.toMatchObject({
+        code: 'zip-entry-name-mismatch',
+        status: 400,
+      })
     } finally {
       await fs.rm(dir, { recursive: true, force: true })
     }
