@@ -2,30 +2,30 @@
 
 ## Tech Stack
 
-| Layer                  | Technology              | Version                                     |
-| ---------------------- | ----------------------- | ------------------------------------------- |
-| Frontend framework     | React                   | 18                                          |
-| Routing                | React Router DOM        | 7.14.1                                      |
-| Build tool             | Vite                    | 5                                           |
-| Styling                | Tailwind CSS            | 3.4.19                                      |
-| State management       | Zustand                 | 5.0.12                                      |
-| Rich text              | TipTap                  | 2.6.6                                       |
-| Presentation engine    | reveal.js               | 5.1.0 (CDN)                                 |
-| Math rendering         | KaTeX                   | 0.16.40 (local npm)                         |
-| Diagrams               | TikZJax                 | CDN                                         |
-| Charts                 | Chart.js                | 4.5.1 (local npm)                           |
-| Syntax highlighting    | highlight.js            | 11.11.1 (local npm)                         |
-| Markdown               | marked.js               | 18.0.0 (local npm)                          |
-| PowerPoint export      | pptxgenjs               | 4.0.1 (local npm)                           |
-| Icons (editor UI)      | Lucide                  | 0.441.0 (local npm)                         |
-| Backend                | Express                 | 4                                           |
-| Request validation     | Zod                     | 4.3.6                                       |
+| Layer                  | Technology              | Version                                               |
+| ---------------------- | ----------------------- | ----------------------------------------------------- |
+| Frontend framework     | React                   | 18                                                    |
+| Routing                | React Router DOM        | 7.14.1                                                |
+| Build tool             | Vite                    | 5                                                     |
+| Styling                | Tailwind CSS            | 3.4.19                                                |
+| State management       | Zustand                 | 5.0.12                                                |
+| Rich text              | TipTap                  | 2.6.6                                                 |
+| Presentation engine    | reveal.js               | 5.1.0 (CDN)                                           |
+| Math rendering         | KaTeX                   | 0.16.40 (local npm)                                   |
+| Diagrams               | TikZJax                 | CDN                                                   |
+| Charts                 | Chart.js                | 4.5.1 (local npm)                                     |
+| Syntax highlighting    | highlight.js            | 11.11.1 (local npm)                                   |
+| Markdown               | marked.js               | 18.0.0 (local npm)                                    |
+| PowerPoint export      | pptxgenjs               | 4.0.1 (local npm)                                     |
+| Icons (editor UI)      | Lucide                  | 0.441.0 (local npm)                                   |
+| Backend                | Express                 | 4                                                     |
+| Request validation     | Zod                     | 4.3.6                                                 |
 | Runtime                | Node.js                 | >=22.22.2, >=24.15.0, or >=26 (CI/container: 22.23.3) |
-| Desktop                | Electron                | 42                                          |
-| Cloud sync             | rclone                  | system / Docker                             |
-| Storage                | JSON files + filesystem | -                                           |
-| Testing                | Vitest, Playwright      | -                                           |
-| Linting and formatting | ESLint, Prettier        | -                                           |
+| Desktop                | Electron                | 42                                                    |
+| Cloud sync             | rclone                  | system / Docker                                       |
+| Storage                | JSON files + filesystem | -                                                     |
+| Testing                | Vitest, Playwright      | -                                                     |
+| Linting and formatting | ESLint, Prettier        | -                                                     |
 
 ## E2E Selector Contract
 
@@ -129,20 +129,20 @@ Plugin element factories live in `client/src/plugins/plugin-loader.js` because
 `ELEMENT_DEFAULTS`. Plugin elements must persist `pluginId`, `pluginSlug`,
 `pluginData`, and `pluginRuntime`.
 
-| Type | Convention | Example |
-| --- | --- | --- |
-| React components | PascalCase `.jsx` | `SlideCanvas.jsx`, `PropertiesPanel.jsx` |
-| Custom hooks | kebab-case `.js` | `use-autosave.js`, `use-clipboard.js` |
-| Zustand stores | kebab-case `.js` | `editor-store.js`, `presentation-store.js` |
-| Utility modules | kebab-case `.js` | `element-factory.js`, `history-stack.js` |
-| TipTap extensions | PascalCase `.js` | `MathExtension.js`, `FontSize.js` |
-| Server routes | kebab-case `.js` | `presentations.js`, `share.js` |
-| Server services | kebab-case `.js` | `socket-handler.js`, `live-rooms.js` |
-| CSS files | Single file | All CSS lives in `client/src/index.css` |
-| Type definitions | kebab-case `.js` | `presentation.js` (with JSDoc) |
-| Server entry | lowercase `.js` | `server/index.js` |
-| Electron entry | lowercase `.js` | `electron/main.js` |
-| Test files | `*.test.js` or `*.test.jsx` | `api.test.js`, `pptx-import.test.js` |
+| Type              | Convention                  | Example                                    |
+| ----------------- | --------------------------- | ------------------------------------------ |
+| React components  | PascalCase `.jsx`           | `SlideCanvas.jsx`, `PropertiesPanel.jsx`   |
+| Custom hooks      | kebab-case `.js`            | `use-autosave.js`, `use-clipboard.js`      |
+| Zustand stores    | kebab-case `.js`            | `editor-store.js`, `presentation-store.js` |
+| Utility modules   | kebab-case `.js`            | `element-factory.js`, `history-stack.js`   |
+| TipTap extensions | PascalCase `.js`            | `MathExtension.js`, `FontSize.js`          |
+| Server routes     | kebab-case `.js`            | `presentations.js`, `share.js`             |
+| Server services   | kebab-case `.js`            | `socket-handler.js`, `live-rooms.js`       |
+| CSS files         | Single file                 | All CSS lives in `client/src/index.css`    |
+| Type definitions  | kebab-case `.js`            | `presentation.js` (with JSDoc)             |
+| Server entry      | lowercase `.js`             | `server/index.js`                          |
+| Electron entry    | lowercase `.js`             | `electron/main.js`                         |
+| Test files        | `*.test.js` or `*.test.jsx` | `api.test.js`, `pptx-import.test.js`       |
 
 ## State Management
 
@@ -230,7 +230,7 @@ composition.
 - `element-factory.js` creates typed elements and replaces inline callbacks.
 - Canvas coordinates stay in logical px at 960 x 540; scaling is CSS-only.
 - `MainLayout` owns the shared shell, while live routes stay outside it.
-- Game elements are first-class `type: 'game'` elements with 10 game types and a dedicated presenter/player flow; they are not collaborative slide-editing primitives.
+- Game elements are first-class `type: 'game'` elements with 19 game types and a dedicated presenter/player flow; they are not collaborative slide-editing primitives.
 - **Ribbon UI**: `EditorPage` composes `RibbonHeaderBar` and `RibbonPanel`. Active tab state lives in `ui-store.activeTab` and persists to localStorage. The old `Toolbar.jsx`, `InsertMenu.jsx`, and `EditorMenuBar.jsx` components have been removed in favor of the tab-based ribbon.
 - **Ribbon layout primitive**: tab content should render through `RibbonTabContentRow` when it participates in the classic ribbon command-row contract. Keep horizontal scrolling on that row only; do not add nested scroll owners inside individual groups.
 - **RibbonBigButton**: primary tab actions use `RibbonBigButton` (icon ~22px over an 11px label, ~52px tall) for PowerPoint-style visual hierarchy. Applied to Home→Paste and Insert→Text Box + Picture. Accepts explicit `aria-label` so the visible label can differ from the accessible name used by tests.
@@ -327,15 +327,15 @@ slides.
 
 Server reads and writes JSON files via `fs-extra`.
 
-| File | Initial value |
-| --- | --- |
-| `presentations.json` | `[]` |
-| `templates.json` | `[]` |
-| `share-tokens.json` | `{}` |
-| `github-config.json` | `{ token: '', owner: '', repo: '' }` |
-| `settings.json` | Defaults owned by [`initDataFiles()`](../server/services/storage.js); legacy files remain supported by the Settings revision reader. |
-| `analytics.json` | `{}` |
-| `media.json` | `[]` |
+| File                 | Initial value                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `presentations.json` | `[]`                                                                                                                                 |
+| `templates.json`     | `[]`                                                                                                                                 |
+| `share-tokens.json`  | `{}`                                                                                                                                 |
+| `github-config.json` | `{ token: '', owner: '', repo: '' }`                                                                                                 |
+| `settings.json`      | Defaults owned by [`initDataFiles()`](../server/services/storage.js); legacy files remain supported by the Settings revision reader. |
+| `analytics.json`     | `{}`                                                                                                                                 |
+| `media.json`         | `[]`                                                                                                                                 |
 
 `storage.js` wraps each file in an in-memory lock queue so concurrent requests
 do not race. There is still no database layer and no cross-file transaction
@@ -467,13 +467,13 @@ Use `npm run matrix:element-control` to run it directly. `npm run matrix:gate` a
 
 The harness verifies all 19 canonical element types, enforces one row per `element/control/surface`, allows only `works`, `partial`, `broken`, and `export-gap`, and requires evidence, testCoverage, and security fields for content-bearing controls. The generated report lives at `plans/260617-0739-element-control-audit-matrix-tdd/reports/element-control-audit-matrix-current.md`.
 
-| File | Function signature | Notes |
-| --- | --- | --- |
-| `generateHTML.js` | `generateRevealHTML(presentation) -> string` | Re-export from shared; `downloadHTML`/`exportPDF`/`presentInWindow` wrap shared calls with error feedback |
-| `export-pptx-*.js` (8 files) | async, runs in client | Hybrid PPTX export: native objects for stable types, Playwright raster for complex DOM elements |
-| `server/services/pptx-exporter.js` | server-side | Playwright-based element rasterization endpoint |
-| `server/routes/pptx-import.js` | `POST /api/pptx/import` | Parses `.pptx` via `pptxtojson`, maps to NavSlides elements |
-| `offlineExport.js` | `generateOfflineHTML(html, options)` | Inlines `/vendor` runtime assets; maps known CDN URLs in authored content via `CDN_TO_VENDOR` |
+| File                               | Function signature                           | Notes                                                                                                     |
+| ---------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `generateHTML.js`                  | `generateRevealHTML(presentation) -> string` | Re-export from shared; `downloadHTML`/`exportPDF`/`presentInWindow` wrap shared calls with error feedback |
+| `export-pptx-*.js` (8 files)       | async, runs in client                        | Hybrid PPTX export: native objects for stable types, Playwright raster for complex DOM elements           |
+| `server/services/pptx-exporter.js` | server-side                                  | Playwright-based element rasterization endpoint                                                           |
+| `server/routes/pptx-import.js`     | `POST /api/pptx/import`                      | Parses `.pptx` via `pptxtojson`, maps to NavSlides elements                                               |
+| `offlineExport.js`                 | `generateOfflineHTML(html, options)`         | Inlines `/vendor` runtime assets; maps known CDN URLs in authored content via `CDN_TO_VENDOR`             |
 
 Runtime asset policy (local `/vendor`, no Reveal.js CDN) is owned by
 `shared/src/reveal-runtime-assets.js`; see `system-architecture.md` → CDN Dependencies.

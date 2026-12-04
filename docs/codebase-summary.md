@@ -99,15 +99,15 @@ navslides-editor/
 
 ## Server Runtime
 
-| Area        | Key Files                                                                                          | Notes                                                                                                                             |
-| ----------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Entry       | `server/index.js`                                                                                  | Mounts REST routes, static `/uploads` and `/vendor`, and Socket.IO at `/ws`                                                       |
-| Storage     | `server/services/storage.js`                                                                       | File-backed JSON persistence with per-file locks                                                                                  |
-| Live rooms  | `server/services/live-rooms.js`                                                                    | In-memory room state, presenter tokens, annotations, and timer state                                                              |
-| Game engine | `server/services/game-room-manager-singleton-service.js`, `server/services/game-socket-handler.js` | Game room lifecycle, scoring, timers, leaderboard, player join flow                                                               |
-| PPTX import | `server/routes/pptx-import.js`, `server/services/pptx-import/*`                                    | `.pptx` upload route, parser isolation, geometry normalization, fidelity harness                                                  |
-| Project import | `server/routes/project-import.js`, `server/services/project-import-*.js`, `shared/src/project-import-content-validation.js` | Atomic `.navslides`/JSON import: preflight, media staging, publish or rollback |
-| REST routes | `server/routes/*.js`                                                                               | Presentations, templates, share, history, upload, GitHub, sync, settings, media, live, games, explore, analytics, marketplace, AI |
+| Area           | Key Files                                                                                                                   | Notes                                                                                                                             |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Entry          | `server/index.js`                                                                                                           | Mounts REST routes, static `/uploads` and `/vendor`, and Socket.IO at `/ws`                                                       |
+| Storage        | `server/services/storage.js`                                                                                                | File-backed JSON persistence with per-file locks                                                                                  |
+| Live rooms     | `server/services/live-rooms.js`                                                                                             | In-memory room state, presenter tokens, annotations, and timer state                                                              |
+| Game engine    | `server/services/game-room-manager-singleton-service.js`, `server/services/game-socket-handler.js`                          | Game room lifecycle, scoring, timers, leaderboard, player join flow                                                               |
+| PPTX import    | `server/routes/pptx-import.js`, `server/services/pptx-import/*`                                                             | `.pptx` upload route, parser isolation, geometry normalization, fidelity harness                                                  |
+| Project import | `server/routes/project-import.js`, `server/services/project-import-*.js`, `shared/src/project-import-content-validation.js` | Atomic `.navslides`/JSON import: preflight, media staging, publish or rollback                                                    |
+| REST routes    | `server/routes/*.js`                                                                                                        | Presentations, templates, share, history, upload, GitHub, sync, settings, media, live, games, explore, analytics, marketplace, AI |
 
 ### Live Model
 
@@ -229,7 +229,7 @@ navslides-editor/
 - New code should stay under the 200 LOC guideline where practical; legacy
   oversize files are refactor targets, not automatic violations.
 - Game elements are first-class slide elements with dedicated presenter/player
-  flows and 10 game types.
+  flows and 19 game types.
 
 ## Repo Notes
 

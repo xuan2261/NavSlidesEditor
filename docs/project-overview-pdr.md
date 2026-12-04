@@ -70,7 +70,7 @@ Existing tools (Google Slides, PowerPoint) require cloud accounts or lack develo
 | line     | Straight line with adjustable stroke and arrow heads   |
 | svg      | Inline SVG markup                                      |
 | timeline | Timeline element with events                           |
-| game     | Interactive game elements (10 game types)              |
+| game     | Interactive game elements (19 game types)              |
 
 ### Slides
 
@@ -96,15 +96,15 @@ Existing tools (Google Slides, PowerPoint) require cloud accounts or lack develo
 
 ### Export & Sharing
 
-| Format              | Notes                                             |
-| ------------------- | ------------------------------------------------- |
-| Present mode        | Full-screen reveal.js with speaker notes (S key)  |
-| Export HTML         | Self-contained HTML file (CDN dependent)          |
-| Export offline HTML | Inlines CDN resources for true offline support    |
-| Export PDF          | Print layout, one page per slide                  |
-| Export PPTX         | Hybrid export via pptxgenjs + raster fallback     |
-| Shareable link      | UUID token, view-only public URL                  |
-| GitHub push         | Git Data API, auto-generated README               |
+| Format              | Notes                                            |
+| ------------------- | ------------------------------------------------ |
+| Present mode        | Full-screen reveal.js with speaker notes (S key) |
+| Export HTML         | Self-contained HTML file (CDN dependent)         |
+| Export offline HTML | Inlines CDN resources for true offline support   |
+| Export PDF          | Print layout, one page per slide                 |
+| Export PPTX         | Hybrid export via pptxgenjs + raster fallback    |
+| Shareable link      | UUID token, view-only public URL                 |
+| GitHub push         | Git Data API, auto-generated README              |
 
 ### Cloud Sync
 

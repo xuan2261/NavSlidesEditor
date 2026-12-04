@@ -4,28 +4,28 @@ NavSlides Editor uses three testing layers: Vitest (unit/integration JS), Playwr
 
 ## Quick reference
 
-| Command | Purpose |
-|---|---|
-| `npm test` | Vitest unit/integration suite |
-| `npm run test:coverage` | Vitest with v8 coverage → `coverage/` |
-| `npm run test:coverage:summary` | Markdown summary into `plans/.../reports/coverage-baseline-{date}.md` |
-| `npm run test:e2e` | Playwright e2e (auto-starts production server; dev servers require `PLAYWRIGHT_USE_DEV_SERVERS=1`) |
-| `npm run test:e2e:report` | Open last Playwright HTML report |
-| `npm run test:e2e:shard 1/4` | Run shard 1 of 4 |
-| `npm run test:audit` | Targeted ribbon audit suite |
-| `npm run test:load:api` | k6 REST load test (smoke profile by default) |
-| `npm run test:load:api:smoke` / `:load` / `:stress` | k6 REST with explicit profile |
-| `npm run test:load:ws` | k6 Socket.IO load test (smoke profile by default) |
-| `npm run test:load:ws:smoke` / `:load` / `:stress` | k6 Socket.IO with explicit profile |
-| `npm run test:pptx:corpus-metrics` | Parser-relative PPTX semantic/round-trip metrics (`test:corpus` is the compatibility alias) |
-| `npm run test:pptx:importer-qualification` | Manifest-bound two-pass importer-native strict gate |
-| `npm run test:pptx:browser-audit:full` | Full real-browser PPTX layout audit |
-| `npm run test:pptx:oracle:integrity` / `:qualify` | PowerPoint evidence-integrity and fixed-policy visual gates |
-| `npm run test:deep` | Run only the `tier:deep` behavior tests (`*.deep.test.*`) |
-| `npm run inventory` | Regenerate the capability inventory (`scripts/feature-inventory/inventory.json`) |
-| `npm run matrix` | Regenerate the feature-coverage matrix → `docs/feature-coverage-matrix.md` + `scripts/feature-inventory/reports/feature-coverage-matrix.json` |
-| `npm run matrix:baseline-report` | Regenerate matrix and Phase 1 baseline gap reports |
-| `npm run matrix:gate` | Regenerate matrix, then run the coverage gate + manifest-completeness drift guard |
+| Command                                             | Purpose                                                                                                                                       |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm test`                                          | Vitest unit/integration suite                                                                                                                 |
+| `npm run test:coverage`                             | Vitest with v8 coverage → `coverage/`                                                                                                         |
+| `npm run test:coverage:summary`                     | Markdown summary into `plans/.../reports/coverage-baseline-{date}.md`                                                                         |
+| `npm run test:e2e`                                  | Playwright e2e (auto-starts production server; dev servers require `PLAYWRIGHT_USE_DEV_SERVERS=1`)                                            |
+| `npm run test:e2e:report`                           | Open last Playwright HTML report                                                                                                              |
+| `npm run test:e2e:shard 1/4`                        | Run shard 1 of 4                                                                                                                              |
+| `npm run test:audit`                                | Targeted ribbon audit suite                                                                                                                   |
+| `npm run test:load:api`                             | k6 REST load test (smoke profile by default)                                                                                                  |
+| `npm run test:load:api:smoke` / `:load` / `:stress` | k6 REST with explicit profile                                                                                                                 |
+| `npm run test:load:ws`                              | k6 Socket.IO load test (smoke profile by default)                                                                                             |
+| `npm run test:load:ws:smoke` / `:load` / `:stress`  | k6 Socket.IO with explicit profile                                                                                                            |
+| `npm run test:pptx:corpus-metrics`                  | Parser-relative PPTX semantic/round-trip metrics (`test:corpus` is the compatibility alias)                                                   |
+| `npm run test:pptx:importer-qualification`          | Manifest-bound two-pass importer-native strict gate                                                                                           |
+| `npm run test:pptx:browser-audit:full`              | Full real-browser PPTX layout audit                                                                                                           |
+| `npm run test:pptx:oracle:integrity` / `:qualify`   | PowerPoint evidence-integrity and fixed-policy visual gates                                                                                   |
+| `npm run test:deep`                                 | Run only the `tier:deep` behavior tests (`*.deep.test.*`)                                                                                     |
+| `npm run inventory`                                 | Regenerate the capability inventory (`scripts/feature-inventory/inventory.json`)                                                              |
+| `npm run matrix`                                    | Regenerate the feature-coverage matrix → `docs/feature-coverage-matrix.md` + `scripts/feature-inventory/reports/feature-coverage-matrix.json` |
+| `npm run matrix:baseline-report`                    | Regenerate matrix and Phase 1 baseline gap reports                                                                                            |
+| `npm run matrix:gate`                               | Regenerate matrix, then run the coverage gate + manifest-completeness drift guard                                                             |
 
 ## Feature coverage matrix (capability traceability)
 
@@ -109,16 +109,16 @@ Unit-tested in `tests/unit/test-fixtures-loopback.test.js` (loopback allowed; pr
 
 E2E specs use POM helpers under `tests/e2e/pages/`:
 
-| Helper | Responsibility |
-|---|---|
-| `editor-page.js` | Top-level page wrapper (`EditorPage` class); delegates to specialised helpers |
-| `canvas-helper.js` | Slide canvas DOM (drag, zoom, element queries) |
-| `ribbon-insert-helper.js` | Insert tab (text/shape/image/table/chart) |
-| `properties-panel-helper.js` | Right-side properties panel |
-| `slide-panel-helper.js` | Left slide thumbnails + reorder |
-| `ribbon-tab-toolbar-helper.js` | Tab switching, main toolbar buttons, overflow metrics |
-| `menu-bar-dropdown-helper.js` | File / AI / Share menu dropdowns (Radix `[role=menuitem]`) |
-| `text-editor-prosemirror-and-find-replace-helper.js` | TipTap editing + find/replace bar |
+| Helper                                               | Responsibility                                                                |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `editor-page.js`                                     | Top-level page wrapper (`EditorPage` class); delegates to specialised helpers |
+| `canvas-helper.js`                                   | Slide canvas DOM (drag, zoom, element queries)                                |
+| `ribbon-insert-helper.js`                            | Insert tab (text/shape/image/table/chart)                                     |
+| `properties-panel-helper.js`                         | Right-side properties panel                                                   |
+| `slide-panel-helper.js`                              | Left slide thumbnails + reorder                                               |
+| `ribbon-tab-toolbar-helper.js`                       | Tab switching, main toolbar buttons, overflow metrics                         |
+| `menu-bar-dropdown-helper.js`                        | File / AI / Share menu dropdowns (Radix `[role=menuitem]`)                    |
+| `text-editor-prosemirror-and-find-replace-helper.js` | TipTap editing + find/replace bar                                             |
 
 Helper files are kebab-case (file-naming hook); the exported page-object classes stay PascalCase (`EditorPage`, `HomePage`).
 
@@ -132,7 +132,7 @@ Post-v1.9.0 ribbon refactor uses Radix UI primitives. Prefer:
 - Toolbar buttons: `getByRole('button', { name: 'Bold', exact: true })`
 - Insert table cells: `getByRole('button', { name: 'Insert ${rows} by ${cols} table', exact: true }).dispatchEvent('click')` (avoids hover overlap)
 
-Visual baselines live in `tests/e2e/visual-regression.spec.js-snapshots/`. Regenerate with `--update-snapshots` only when intentional UI changes land. Phase 6 owns Docker-based snapshotting (`mcr.microsoft.com/playwright:v1.59.1-jammy`) to eliminate platform drift.
+Visual baselines live in `tests/e2e/visual-regression.spec.js-snapshots/`. Regenerate with `--update-snapshots` only when intentional UI changes land. Phase 6 owns Docker-based snapshotting (`mcr.microsoft.com/playwright:v1.63.0-jammy`) to eliminate platform drift.
 
 ## Visual baseline regeneration (Phase 6)
 
@@ -140,7 +140,7 @@ The expanded visual suite under `tests/e2e/visual/` covers 7 ribbon tabs, editor
 
 ```bash
 docker run --rm -v "${PWD}:/work" -w /work \
-  mcr.microsoft.com/playwright:v1.59.1-jammy \
+  mcr.microsoft.com/playwright:v1.63.0-jammy \
   bash -lc "npm ci && npx playwright test tests/e2e/visual/ tests/e2e/visual-regression.spec.js --update-snapshots"
 ```
 
@@ -158,7 +158,7 @@ gh run list --workflow manual-update-playwright-visual-baselines.yml --branch <b
 gh run download <run-id> --name linux-playwright-visual-baseline-snapshots --dir .tmp/visual-baselines
 ```
 
-The workflow runs in `mcr.microsoft.com/playwright:v1.59.1-jammy`, updates and verifies both `tests/e2e/visual/` and `tests/e2e/visual-regression.spec.js`, then uploads only:
+The workflow runs in `mcr.microsoft.com/playwright:v1.63.0-jammy`, updates and verifies both `tests/e2e/visual/` and `tests/e2e/visual-regression.spec.js`, then uploads only:
 
 ```text
 tests/e2e/visual/**/*-snapshots/*.png
@@ -214,7 +214,7 @@ The pipeline lives in `.github/workflows/github-actions-ci-pipeline-lint-unit-co
 | `lint`                     | eslint                                                     | 5 min        | yes                              |
 | `unit-coverage`            | vitest + v8                                                | 15 min       | yes — coverage thresholds        |
 | `build`                    | vite client build                                          | 10 min       | yes                              |
-| `e2e-chromium` (×4 shards) | Playwright in `mcr.microsoft.com/playwright:v1.59.1-jammy` | 25 min/shard | yes — 0 fail                     |
+| `e2e-chromium` (×4 shards) | Playwright in `mcr.microsoft.com/playwright:v1.63.0-jammy` | 25 min/shard | yes — 0 fail                     |
 | `e2e-live`                 | Playwright `chromium-live` (workers:1)                     | 20 min       | yes                              |
 | `e2e-mobile`               | Playwright a11y suite on `mobile-chromium`                 | 15 min       | yes                              |
 | `e2e-visual`               | Playwright visual suite (Linux baseline only)              | 15 min       | yes — snapshot drift             |
@@ -286,7 +286,6 @@ E2E file-size and observable-wait policies are enforced by [`eslint.config.mjs`]
 The engine contract is owned by [`package.json`](../package.json). Its supported Node defaults permit synchronous ESM loading, required by the shared Markdown renderer. An inherited `NODE_OPTIONS=--no-experimental-require-module` disables that capability; an `ERR_REQUIRE_ESM` under that explicit opt-out is not evidence that the default runtime is incompatible.
 
 Inspect `node -e "console.log(process.version, process.features.require_module, process.env.NODE_OPTIONS)"` before changing parser dependencies or synchronous export APIs. Isolate inherited options in the test process; do not silently rewrite user or machine environment settings.
-
 
 ### Visual baselines: Linux-only via Docker
 
