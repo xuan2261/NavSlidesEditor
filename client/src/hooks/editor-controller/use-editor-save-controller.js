@@ -14,7 +14,25 @@ import {
   rebaseEditorSaveEntry,
 } from './editor-save-attempt'
 
-export function useEditorSaveController({ isTemplate }) {
+const KEEPALIVE_MAX_BYTES = 60 * 1024
+
+function isOversizeSnapshot(candidate) {
+  if (!candidate?.id) return false
+  try {
+    const encoded = JSON.stringify(candidate)
+    const byteLength =
+      typeof TextEncoder !== 'undefined'
+        ? new TextEncoder().encode(encoded).byteLength
+        : typeof Blob !== 'undefined'
+          ? new Blob([encoded]).size
+          : encoded.length
+    return byteLength > KEEPALIVE_MAX_BYTES
+  } catch {
+    return true
+  }
+}
+
+export function useEditorSaveController({ isTemplate, onGenerationAdopted }) {
   const [saving, setSaving] = useState(false)
   const [saveStatus, setSaveStatus] = useState('')
   const [lastSaveError, setLastSaveError] = useState('')
@@ -57,6 +75,7 @@ export function useEditorSaveController({ isTemplate }) {
         entry,
         isTemplate,
         mountedRef,
+        onGenerationAdopted,
         queueRef,
         scheduleStatusReset,
         setLastSaveError,
@@ -64,7 +83,7 @@ export function useEditorSaveController({ isTemplate }) {
         setSaveStatus,
         setSaving,
       }),
-    [clearResetTimer, isTemplate, scheduleStatusReset]
+    [clearResetTimer, isTemplate, onGenerationAdopted, scheduleStatusReset]
   )
 
   const cancelIdleWaiters = useCallback(() => {
@@ -192,14 +211,21 @@ export function useEditorSaveController({ isTemplate }) {
         flushTransportRef.current ||
         exportInFlightRef.current ||
         restoreInFlightRef.current
-      )
-        return
+      ) {
+        const hasPendingOversize = [
+          inFlightEntryRef.current,
+          flushTransportRef.current,
+          failedEntryRef.current,
+          queueRef.current,
+        ].some((candidate) => isOversizeSnapshot(candidate?.snapshot))
+        return !hasPendingOversize
+      }
       if (timerRef.current) clearTimeout(timerRef.current)
       timerRef.current = null
       if (failedEntryRef.current?.localValidationRejected && queueRef.current)
         failedEntryRef.current = null
       const entry = failedEntryRef.current || queueRef.current
-      if (!entry?.snapshot) return
+      if (!entry?.snapshot) return true
       let snapshot
       try {
         snapshot = normalizePresentationGames(normalizePresentationNotes(entry.snapshot))
@@ -212,7 +238,11 @@ export function useEditorSaveController({ isTemplate }) {
         setSaveStatus('error')
         setLastSaveError(error?.message?.trim?.() || 'Save failed')
         notifyIdle(false)
-        return
+        return !isOversizeSnapshot(entry.snapshot)
+      }
+      const headers = {
+        'Content-Type': 'application/json',
+        ...(snapshot.idempotencyKey ? { 'Idempotency-Key': snapshot.idempotencyKey } : {}),
       }
       const acceptCommittedSave = (saved) =>
         adoptEditorSaveGeneration({
@@ -222,6 +252,7 @@ export function useEditorSaveController({ isTemplate }) {
           acceptedGenerationRef,
           attemptRef,
           queueRef,
+          onGenerationAdopted,
         })
       const clearCommittedDraft = () => {
         const identity = {
@@ -235,10 +266,11 @@ export function useEditorSaveController({ isTemplate }) {
       const finishTransport = ({ processSuccessor = true, acknowledged = true } = {}) => {
         if (flushTransportRef.current !== entry) return
         flushTransportRef.current = null
-        if (!acknowledged && entry.routeEpoch === routeEpochRef.current)
-          failedEntryRef.current = entry
+        const routeChanged = entry.routeEpoch !== routeEpochRef.current
+        if (!acknowledged && !routeChanged) failedEntryRef.current = entry
         if (
           (processSuccessor ||
+            routeChanged ||
             (acknowledged && mountedRef.current && idleWaitersRef.current.length > 0)) &&
           queueRef.current?.routeEpoch === routeEpochRef.current &&
           !usePresentationStore.getState().saveConflict
@@ -247,37 +279,46 @@ export function useEditorSaveController({ isTemplate }) {
         }
         notifyIdle()
       }
+      const dispatchFetch = (url, body, keepalive) => {
+        let acknowledged = false
+        entry.transportPromise = fetch(url, {
+          method: 'PUT',
+          ...(keepalive ? { keepalive: true } : {}),
+          headers,
+          body,
+        })
+          .then(async (response) => {
+            if (!response.ok) return
+            acceptCommittedSave(await response.json())
+            await clearCommittedDraft()
+            acknowledged = true
+          })
+          .catch(() => {})
+          .finally(() => finishTransport({ processSuccessor: acknowledged, acknowledged }))
+      }
       flushTransportRef.current = entry
       const wasFailed = failedEntryRef.current === entry
       if (wasFailed) failedEntryRef.current = null
       else queueRef.current = null
+      let syncAttempted = false
+      let syncSucceeded = false
       const dispatched = flushPendingSave(snapshot, {
         isTemplate,
-        sendKeepalive: (url, body) => {
-          let acknowledged = false
-          entry.transportPromise = fetch(url, {
-            method: 'PUT',
-            keepalive: true,
-            headers: { 'Content-Type': 'application/json' },
-            body,
-          })
-            .then(async (response) => {
-              if (!response.ok) return
-              acceptCommittedSave(await response.json())
-              await clearCommittedDraft()
-              acknowledged = true
-            })
-            .catch(() => {})
-            .finally(() => finishTransport({ processSuccessor: acknowledged, acknowledged }))
-        },
+        sendKeepalive: (url, body) => dispatchFetch(url, body, true),
+        sendAsync: !allowSynchronous ? (url, body) => dispatchFetch(url, body, false) : undefined,
         sendSync: allowSynchronous
           ? (url, body) => {
+              syncAttempted = true
               try {
                 const xhr = new XMLHttpRequest()
                 xhr.open('PUT', url, false)
                 xhr.setRequestHeader('Content-Type', 'application/json')
+                if (snapshot.idempotencyKey) {
+                  xhr.setRequestHeader('Idempotency-Key', snapshot.idempotencyKey)
+                }
                 xhr.send(body)
                 if (xhr.status >= 200 && xhr.status < 300) {
+                  syncSucceeded = true
                   acceptCommittedSave(JSON.parse(xhr.responseText))
                   void Promise.resolve(clearCommittedDraft()).finally(() =>
                     finishTransport({ processSuccessor: false })
@@ -297,10 +338,13 @@ export function useEditorSaveController({ isTemplate }) {
         if (wasFailed) failedEntryRef.current = entry
         else queueRef.current = entry
         notifyIdle()
-        return
+        return false
       }
+      if (syncAttempted && !syncSucceeded) return false
+      if (queueRef.current && isOversizeSnapshot(queueRef.current.snapshot)) return false
+      return true
     },
-    [clearResetTimer, isTemplate, notifyIdle, processQueue]
+    [clearResetTimer, isTemplate, notifyIdle, onGenerationAdopted, processQueue]
   )
 
   const flushAndWait = useCallback(async () => {

@@ -636,16 +636,37 @@ export default function CanvasElement({
         {element.type === 'image' &&
           (() => {
             const image = normalizeImageAccessibility(element)
-            if (element.pptxPicture)
+            if (element.pptxPicture) {
+              let pictureMarkup
+              try {
+                pictureMarkup = pictureRenderer.pictureSvg(image)
+              } catch (error) {
+                return (
+                  <div
+                    role="alert"
+                    data-render-error={error?.code || 'picture-render-error'}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      overflow: 'hidden',
+                      fontSize: 12,
+                      lineHeight: 1.3,
+                    }}
+                  >
+                    {error?.message || 'Unable to render picture'}
+                  </div>
+                )
+              }
               return (
                 <>
                   <div
                     style={{ width: '100%', height: '100%', overflow: 'visible' }}
-                    dangerouslySetInnerHTML={{ __html: pictureRenderer.pictureSvg(image) }}
+                    dangerouslySetInnerHTML={{ __html: pictureMarkup }}
                   />
                   <ImageCitation element={image} />
                 </>
               )
+            }
             const descriptionId = image.longDescription
               ? `image-description-${image.id}`
               : undefined

@@ -43,8 +43,7 @@ export function getWarningCategoryExplanation(type) {
 
 function formatStatSummary(stats) {
   if (!stats || typeof stats !== 'object') return ''
-  return STAT_FIELDS
-    .filter(([key]) => Number.isFinite(Number(stats[key])))
+  return STAT_FIELDS.filter(([key]) => Number.isFinite(Number(stats[key])))
     .map(([key, label]) => `${label} ${Number(stats[key])}`)
     .join(', ')
 }
@@ -58,27 +57,26 @@ function formatByType(byType) {
 function formatCategoryNotes(byType) {
   if (!byType || typeof byType !== 'object') return ''
   const entries = byType instanceof Map ? [...byType.keys()] : Object.keys(byType)
-  const notes = entries
-    .map((type) => WARNING_CATEGORY_EXPLANATIONS[type])
-    .filter(Boolean)
+  const notes = entries.map((type) => WARNING_CATEGORY_EXPLANATIONS[type]).filter(Boolean)
   return notes.length ? `Conversion notes: ${notes.join(' ')}` : ''
 }
 
-
 function summarizeFromReportShape(reportLike) {
-  const summary = reportLike?.summary && typeof reportLike.summary === 'object'
-    ? reportLike.summary
-    : reportLike
+  const summary =
+    reportLike?.summary && typeof reportLike.summary === 'object' ? reportLike.summary : reportLike
   if (!summary || typeof summary !== 'object') return null
   const warningCount = Number(summary.warningCount)
   const byType = summary.byType && typeof summary.byType === 'object' ? summary.byType : null
   const omittedCount = Number(summary.omittedCount)
+  const unsupportedFeatureCount = Number(summary.unsupportedFeatureCount)
   const statsDigest = reportLike?.statsDigest || summary.statsDigest
+  const placeholderCount = Number(statsDigest?.placeholderCount)
   const hasSignal =
     (Number.isFinite(warningCount) && warningCount > 0) ||
-    (byType && Object.keys(byType).length > 0) ||
+    (byType && Object.values(byType).some((count) => Number(count) > 0)) ||
     (Number.isFinite(omittedCount) && omittedCount > 0) ||
-    formatStatSummary(statsDigest)
+    (Number.isFinite(unsupportedFeatureCount) && unsupportedFeatureCount > 0) ||
+    (Number.isFinite(placeholderCount) && placeholderCount > 0)
 
   if (!hasSignal) return null
 
@@ -95,6 +93,7 @@ function summarizeFromReportShape(reportLike) {
     typeSummary ? `Warning types: ${typeSummary}.` : '',
     categoryNotes,
   ]
+    .filter(Boolean)
     .join(' ')
 }
 
@@ -126,9 +125,7 @@ export function summarizePptxImportWarnings(result) {
   }
 
   const statSummary = formatStatSummary(stats)
-  const typeSummary = [...byType.entries()]
-    .map(([type, count]) => `${type} (${count})`)
-    .join(', ')
+  const typeSummary = [...byType.entries()].map(([type, count]) => `${type} (${count})`).join(', ')
   const categoryNotes = formatCategoryNotes(byType)
 
   return [

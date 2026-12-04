@@ -39,6 +39,7 @@ export function adoptEditorSaveGeneration({
   acceptedGenerationRef,
   attemptRef,
   queueRef,
+  onGenerationAdopted,
 }) {
   const current = entry.attemptId === attemptRef.current
   const successor =
@@ -56,6 +57,9 @@ export function adoptEditorSaveGeneration({
     accepted === null ? saved.aggregateGeneration : Math.max(accepted, saved.aggregateGeneration)
   acceptedGenerationRef.current = generation
   if (current) usePresentationStore.getState().adoptAggregateGeneration(generation)
+  if (typeof onGenerationAdopted === 'function') {
+    onGenerationAdopted(generation, entry.snapshot.id)
+  }
   if (successor) rebaseEditorSaveEntry(queueRef.current, generation, isTemplate)
 }
 
@@ -66,6 +70,7 @@ export async function persistEditorSave({
   entry,
   isTemplate,
   mountedRef,
+  onGenerationAdopted,
   queueRef,
   setLastSaveError,
   setLastSavedAt,
@@ -109,6 +114,7 @@ export async function persistEditorSave({
       acceptedGenerationRef,
       attemptRef,
       queueRef,
+      onGenerationAdopted,
     })
     if (current && mountedRef.current) {
       clearResetTimer()
@@ -134,9 +140,12 @@ export async function persistEditorSave({
     return false
   } finally {
     const successor =
-      queueRef.current?.routeEpoch === routeEpoch &&
-      queueRef.current?.snapshot?.id === snapshot.id
-    if ((attemptId === attemptRef.current || successor) && mountedRef.current &&
-        (!persisted || !successor)) setSaving(false)
+      queueRef.current?.routeEpoch === routeEpoch && queueRef.current?.snapshot?.id === snapshot.id
+    if (
+      (attemptId === attemptRef.current || successor) &&
+      mountedRef.current &&
+      (!persisted || !successor)
+    )
+      setSaving(false)
   }
 }

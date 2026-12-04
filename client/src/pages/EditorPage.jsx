@@ -246,6 +246,7 @@ export default function EditorPage({ presentationId, isTemplate = false, onGoHom
     handleRedo,
     handleUndo,
     hasChanges,
+    markMetadataSync,
     seedHistory,
     commitHistoryTransaction,
   } = useEditorHistoryController({
@@ -291,6 +292,7 @@ export default function EditorPage({ presentationId, isTemplate = false, onGoHom
     setGridSize,
     seedHistory,
     resetEditorInteraction,
+    onMetadataSync: markMetadataSync,
   })
 
   // When presentation first loads, clear editor content
@@ -739,6 +741,11 @@ export default function EditorPage({ presentationId, isTemplate = false, onGoHom
     currentGameType,
   })
   const gameLeaderboardScores = useEditorGameLeaderboard(activeGameElement)
+  const {
+    contract: pptxFidelity,
+    loading: pptxFidelityLoading,
+    reload: reloadPptxFidelity,
+  } = usePptxFidelity(presentation)
   // Export/import + AI action handlers (extracted to hooks)
   const {
     onExportPDF,
@@ -751,17 +758,15 @@ export default function EditorPage({ presentationId, isTemplate = false, onGoHom
     onDownloadPptxOriginal,
     onExportValidatedEditedRevision,
     onGenerateReconstructedPPTX,
+    pptxExportConflict,
+    clearPptxExportConflict,
   } = useExportActions(presentation, {
     beginExport,
     endExport,
     flushPendingSave,
     onAggregateGeneration: adoptGeneration,
+    onValidatedExport: reloadPptxFidelity,
   })
-  const {
-    contract: pptxFidelity,
-    loading: pptxFidelityLoading,
-    reload: reloadPptxFidelity,
-  } = usePptxFidelity(presentation)
   const { onCreatePresentation, onAICopywriterApply, onApplyTranslations } = useAiActions({
     presentation,
     setPresentation,
@@ -872,6 +877,8 @@ export default function EditorPage({ presentationId, isTemplate = false, onGoHom
           setShowAIGenerator,
           setShowAITranslate,
           pptxFidelity,
+          pptxExportConflict,
+          clearPptxExportConflict,
           pptxFidelityLoading,
           reloadPptxFidelity,
           onDownloadPptxOriginal,

@@ -100,26 +100,40 @@ export function ShapeRenderer({
   }
 
   const renderShape = () => {
-    if (geometry)
-      return (
-        <g
-          dangerouslySetInnerHTML={{
-            __html: geometrySvg.geometrySvgPathsString(geometry, {
-              width: w,
-              height: h,
-              fill,
-              stroke,
-              strokeWidth: sw,
-              occurrenceMatrix: element.pptxOccurrenceMatrix,
-              blipAsset: element.pptxBlipAsset,
-              blipDerivedAssets: element.pptxBlipDerivedAssets,
-              fillFrame: element.pptxFillFrame,
-              effectFillAssets: element.pptxEffectFillAssets,
-              outputPixelScale,
-            }),
-          }}
-        />
-      )
+    if (geometry) {
+      let geometryMarkup
+      try {
+        geometryMarkup = geometrySvg.geometrySvgPathsString(geometry, {
+          width: w,
+          height: h,
+          fill,
+          stroke,
+          strokeWidth: sw,
+          occurrenceMatrix: element.pptxOccurrenceMatrix,
+          blipAsset: element.pptxBlipAsset,
+          blipDerivedAssets: element.pptxBlipDerivedAssets,
+          fillFrame: element.pptxFillFrame,
+          effectFillAssets: element.pptxEffectFillAssets,
+          outputPixelScale,
+        })
+      } catch (error) {
+        return (
+          <g data-render-error={error?.code || 'geometry-render-error'}>
+            <rect
+              x={sw / 2}
+              y={sw / 2}
+              width={innerDimension(viewportWidth, sw)}
+              height={innerDimension(viewportHeight, sw)}
+              fill="none"
+              stroke="#ef4444"
+              strokeWidth={1}
+              strokeDasharray="4 2"
+            />
+          </g>
+        )
+      }
+      return <g dangerouslySetInnerHTML={{ __html: geometryMarkup }} />
+    }
     if (shape === 'line') {
       const lw = element.strokeWidth || 3
       return (
@@ -316,31 +330,42 @@ export function ShapeRenderer({
           </defs>
         )}
         {renderShape()}
-        {element.pptxTextDocument ? (() => {
-          try {
-            return (
-              <g
-                dangerouslySetInnerHTML={{
-                  __html: shapeLabel.shapeLabelSvgString({ ...element, pptxGeometry: geometry }, { fontRuntime, theme: element.pptxTextTheme }),
-                }}
-              />
-            )
-          } catch (error) {
-            return (
-              <foreignObject x={0} y={0} width={viewportWidth} height={viewportHeight}>
-                <div
-                  xmlns="http://www.w3.org/1999/xhtml"
-                  role="alert"
-                  data-component-id={error.componentId || element.pptxTextDocument.componentId}
-                  data-render-error={error.code}
-                  style={{ width: '100%', height: '100%', overflow: 'hidden', fontSize: 12, lineHeight: 1.3 }}
-                >
-                  {error.message}
-                </div>
-              </foreignObject>
-            )
-          }
-        })() : element.textHtml ? (
+        {element.pptxTextDocument ? (
+          (() => {
+            try {
+              return (
+                <g
+                  dangerouslySetInnerHTML={{
+                    __html: shapeLabel.shapeLabelSvgString(
+                      { ...element, pptxGeometry: geometry },
+                      { fontRuntime, theme: element.pptxTextTheme }
+                    ),
+                  }}
+                />
+              )
+            } catch (error) {
+              return (
+                <foreignObject x={0} y={0} width={viewportWidth} height={viewportHeight}>
+                  <div
+                    xmlns="http://www.w3.org/1999/xhtml"
+                    role="alert"
+                    data-component-id={error.componentId || element.pptxTextDocument.componentId}
+                    data-render-error={error.code}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      overflow: 'hidden',
+                      fontSize: 12,
+                      lineHeight: 1.3,
+                    }}
+                  >
+                    {error.message}
+                  </div>
+                </foreignObject>
+              )
+            }
+          })()
+        ) : element.textHtml ? (
           <foreignObject x={0} y={0} width={w} height={h}>
             <div
               xmlns="http://www.w3.org/1999/xhtml"

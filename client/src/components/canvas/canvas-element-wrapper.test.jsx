@@ -658,4 +658,19 @@ describe('CanvasElement presentation actions', () => {
     expect(clickEvent.defaultPrevented).toBe(true)
     expect(handlers.onClick).toHaveBeenCalledTimes(1)
   })
+
+  it('renders an alert fallback instead of crashing when pptxPicture is malformed', () => {
+    renderCanvasElement({
+      id: 'bad-picture',
+      type: 'image',
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 150,
+      src: '/uploads/bad.png',
+      pptxPicture: { invalid: true, srcRect: { l: 'not-a-number' } },
+    })
+    const alert = screen.getByRole('alert')
+    expect(alert.getAttribute('data-render-error')).toBeTruthy()
+  })
 })

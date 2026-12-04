@@ -1,14 +1,25 @@
+import { memo } from 'react'
 import renderTree from 'revealjs-shared/src/pptx-semantic-render-tree.js'
 import { semanticElement } from '../../utils/pptx-semantic-geometry-bridge'
-import { semanticInstance, replaceSemanticRecords } from 'revealjs-shared/src/pptx-semantic-records.js'
+import {
+  semanticInstance,
+  replaceSemanticRecords,
+} from 'revealjs-shared/src/pptx-semantic-records.js'
 
-export default function CanvasSemanticInstanceTree({ document, slide, preview, fieldContext, renderElement }) {
+const CanvasSemanticInstanceTree = memo(function CanvasSemanticInstanceTree({
+  document,
+  slide,
+  preview,
+  fieldContext,
+  renderElement,
+}) {
   if (!document)
     return (slide.elements || [])
       .filter((e) => !e.hidden)
       .slice()
       .sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0))
       .map(renderElement)
+  let renderDoc = document
   let tree
   try {
     let previewPatch = null
@@ -34,17 +45,18 @@ export default function CanvasSemanticInstanceTree({ document, slide, preview, f
         }
       }
     }
-    const renderDoc = previewPatch ? replaceSemanticRecords(document, { instances: previewPatch }) : document
-    tree = renderTree.semanticRenderTree(
-      renderDoc, slide, fieldContext
-    )
+    renderDoc = previewPatch
+      ? replaceSemanticRecords(document, { instances: previewPatch })
+      : document
+    const buildTree = renderTree.immutableSemanticRenderTree ?? renderTree.semanticRenderTree
+    tree = buildTree(renderDoc, slide, fieldContext)
   } catch (error) {
     return <div role="alert">Cannot render semantic slide: {error.message}</div>
   }
   const render = (node) => {
     if (node.hidden) return null
     if (!node.instanceId) return renderElement(node.element)
-    const element = semanticElement(document, node.instanceId, node.element)
+    const element = semanticElement(renderDoc, node.instanceId, node.element)
     return (
       <div
         key={node.instanceId}
@@ -67,4 +79,6 @@ export default function CanvasSemanticInstanceTree({ document, slide, preview, f
     )
   }
   return tree.map(render)
-}
+})
+
+export default CanvasSemanticInstanceTree

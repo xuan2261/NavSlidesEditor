@@ -58,7 +58,9 @@ export function EditorPageHeader({ c }) {
             onPresent={() => presentInWindow(c.presentation)}
             onPresentCurrent={c.startSlideshowCurrent}
             pptxFidelity={c.pptxFidelity}
+            pptxConflict={c.pptxExportConflict}
             pptxBusy={c.pptxFidelityLoading}
+            onClearPptxConflict={c.clearPptxExportConflict}
             onReloadPptxFidelity={c.reloadPptxFidelity}
             pptxActions={{
               downloadOriginal: c.onDownloadPptxOriginal,

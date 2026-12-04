@@ -6,7 +6,15 @@ import geometryStyles from 'revealjs-shared/src/pptx-geometry-style-resolution.j
 import timing from 'revealjs-shared/src/pptx-timing-document.js'
 import { clonePresetElements } from 'revealjs-shared/src/education/presets/clone.js'
 import { semanticCompatibility } from './pptx-semantic-geometry-bridge.js'
-import { semanticInstance, semanticDefinition, semanticStyle, semanticInstances, semanticDefinitions, semanticStyles, replaceSemanticRecords } from 'revealjs-shared/src/pptx-semantic-records.js'
+import {
+  semanticInstance,
+  semanticDefinition,
+  semanticStyle,
+  semanticInstances,
+  semanticDefinitions,
+  semanticStyles,
+  replaceSemanticRecords,
+} from 'revealjs-shared/src/pptx-semantic-records.js'
 
 const fail = (message) => {
   throw new TypeError(message)
@@ -30,8 +38,7 @@ function ancestors(document, instance) {
     id = semanticInstance(document, id)?.parentInstanceId
   ) {
     const inst = semanticInstance(document, id)
-    if (!active(inst) || result.includes(id))
-      fail('Invalid external ancestor context')
+    if (!active(inst) || result.includes(id)) fail('Invalid external ancestor context')
     result.push(id)
   }
   return result
@@ -45,11 +52,18 @@ function selection(document, slide, ids) {
       fail('Invalid semantic selection root')
   }
   const roots = ids
-    .filter((id) => !ancestors(document, semanticInstance(document, id)).some((p) => ids.includes(p)))
-    .sort((a, b) => semanticInstance(document, a).paintIndex - semanticInstance(document, b).paintIndex)
+    .filter(
+      (id) => !ancestors(document, semanticInstance(document, id)).some((p) => ids.includes(p))
+    )
+    .sort(
+      (a, b) => semanticInstance(document, a).paintIndex - semanticInstance(document, b).paintIndex
+    )
   const closure = []
   for (const [, i] of semanticInstances(document)) {
-    if (active(i) && (roots.includes(i.id) || ancestors(document, i).some((p) => roots.includes(p)))) {
+    if (
+      active(i) &&
+      (roots.includes(i.id) || ancestors(document, i).some((p) => roots.includes(p)))
+    ) {
       closure.push(i)
     }
   }
@@ -155,9 +169,11 @@ export function pasteSemanticClipboard({ presentation, slideId, clipboard, paste
   )
   if (!equal(roots, clipboard.rootInstanceIds)) fail('Invalid overlapping semantic clipboard roots')
   for (const field of ['definitions', 'styles']) {
-    const generator = field === 'definitions' ? semanticDefinitions(document) : semanticStyles(document)
+    const generator =
+      field === 'definitions' ? semanticDefinitions(document) : semanticStyles(document)
     for (const [id, value] of generator) {
-      const liveRecord = field === 'definitions' ? semanticDefinition(live, id) : semanticStyle(live, id)
+      const liveRecord =
+        field === 'definitions' ? semanticDefinition(live, id) : semanticStyle(live, id)
       if (
         (field === 'definitions' ? value.origin !== 'project' : value.origin === 'source') &&
         !equal(value, liveRecord)
@@ -193,7 +209,10 @@ export function pasteSemanticClipboard({ presentation, slideId, clipboard, paste
       patchDefinitions[nextId] = { ...definition, id: nextId }
       definitionMap.set(definition.id, nextId)
     }
-    if (document.schemaVersion === 2 && definition.origin !== 'project') {
+    if (
+      (document.schemaVersion === 2 || document.schemaVersion === 3) &&
+      definition.origin !== 'project'
+    ) {
       const liveInst = semanticInstance(live, id)
       if (
         liveInst &&
@@ -230,7 +249,8 @@ export function pasteSemanticClipboard({ presentation, slideId, clipboard, paste
         if (
           frame &&
           !ids.includes(frame.ownerInstanceId) &&
-          (!active(semanticInstance(live, id)) || !equal(frame, geometryStyles.geometryFillFrame(live, id)))
+          (!active(semanticInstance(live, id)) ||
+            !equal(frame, geometryStyles.geometryFillFrame(live, id)))
         )
           fail('External ancestor paint context changed')
       }
@@ -249,16 +269,10 @@ export function pasteSemanticClipboard({ presentation, slideId, clipboard, paste
         !ids.includes(id) ||
         semanticDefinition(document, semanticInstance(document, id)?.definitionId)?.kind === 'group'
     ) ||
-    ids.some(
-      (id) => {
-        const def = semanticDefinition(document, semanticInstance(document, id)?.definitionId)
-        return (
-          def?.kind !== 'group' &&
-          !def?.content?.excludedObjects?.length &&
-          !links.includes(id)
-        )
-      }
-    )
+    ids.some((id) => {
+      const def = semanticDefinition(document, semanticInstance(document, id)?.definitionId)
+      return def?.kind !== 'group' && !def?.content?.excludedObjects?.length && !links.includes(id)
+    })
   )
     fail('Invalid clipboard semantic leaf linkage')
   const sameScope = slideId === clipboard.source.slideId
@@ -296,12 +310,10 @@ export function pasteSemanticClipboard({ presentation, slideId, clipboard, paste
         if (!equal(semanticInstance(document, parent), semanticInstance(live, parent)))
           fail('External ancestor context changed')
       if (
-        ancestry.some(
-          (parent) => {
-            const p = semanticInstance(live, parent)
-            return p?.overrides?.locked || p?.locked
-          }
-        )
+        ancestry.some((parent) => {
+          const p = semanticInstance(live, parent)
+          return p?.overrides?.locked || p?.locked
+        })
       )
         fail('External ancestor is locked')
       const delta = groups.pointerDeltaInParent(document, id, {
@@ -331,7 +343,8 @@ export function pasteSemanticClipboard({ presentation, slideId, clipboard, paste
         !sameScope ||
         !active(semanticInstance(live, target)) ||
         ['definitionId', 'slideId', 'sourceBinding', 'relationshipChain'].some(
-          (key) => !equal(semanticInstance(document, target)?.[key], semanticInstance(live, target)?.[key])
+          (key) =>
+            !equal(semanticInstance(document, target)?.[key], semanticInstance(live, target)?.[key])
         )
       )
         fail('Unresolved external connector target or changed ownership')
@@ -362,8 +375,25 @@ export function pasteSemanticClipboard({ presentation, slideId, clipboard, paste
     }
     patchInstances[i.id] = i
   }
-  const nextDoc = replaceSemanticRecords(live, {
-    definitions: Object.keys(patchDefinitions).length ? patchDefinitions : undefined,
+  let targetDoc = live
+  let encodedDefinitions = Object.keys(patchDefinitions).length ? patchDefinitions : undefined
+  if (live.schemaVersion === 3) {
+    const existingIdentities = Array.isArray(live.sourceIdentities) ? live.sourceIdentities : []
+    const newIds = [...Object.keys(patchDefinitions), ...Object.keys(patchInstances)]
+    const nextIdentities = [...existingIdentities, ...newIds]
+    targetDoc = { ...live, sourceIdentities: nextIdentities }
+    if (encodedDefinitions) {
+      const defEntries = Object.entries(patchDefinitions)
+      encodedDefinitions = Object.fromEntries(
+        defEntries.map(([id, def], offset) => [
+          id,
+          { ...def, id: existingIdentities.length + offset },
+        ])
+      )
+    }
+  }
+  const nextDoc = replaceSemanticRecords(targetDoc, {
+    definitions: encodedDefinitions,
     instances: patchInstances,
   })
   const nextDocument = core.normalizePptxSemanticDocument(nextDoc)
@@ -377,9 +407,10 @@ export function pasteSemanticClipboard({ presentation, slideId, clipboard, paste
       s.id === slideId
         ? semanticCompatibility(
             nextDocument,
-            timing.pinDuplicatedTimingTargets(
-              live, s, nextDocument, { ...s, elements: [...(s.elements || []), ...elements] }
-            ),
+            timing.pinDuplicatedTimingTargets(live, s, nextDocument, {
+              ...s,
+              elements: [...(s.elements || []), ...elements],
+            }),
             live
           )
         : { ...s, ...(s.children ? { children: replace(s.children) } : {}) }

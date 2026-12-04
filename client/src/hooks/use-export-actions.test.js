@@ -223,7 +223,9 @@ describe('useExportActions', () => {
     rerender({ deck: imported })
     rerender({ deck: { ...imported, updatedAt: 'later' } })
     expect(serialize).toHaveBeenCalledTimes(1)
-    h.downloadPptxOriginal.mockRejectedValueOnce(Object.assign(new Error('missing'), { status: 404 }))
+    h.downloadPptxOriginal.mockRejectedValueOnce(
+      Object.assign(new Error('missing'), { status: 404 })
+    )
     await act(async () => result.current.onExportPPTX())
     expect(serialize).toHaveBeenCalledTimes(2)
     expect(h.downloadPptxOriginal).toHaveBeenCalledWith('p1', 1)
@@ -251,19 +253,22 @@ describe('useExportActions', () => {
     expect(h.exportToPptx).toHaveBeenCalledWith(imported, { teacherReveal: false })
   })
 
-  it.each([false, true])('detects in-place edits without a dirty flag (rerender: %s)', async (renderAgain) => {
-    const imported = {
-      ...presentation,
-      pptxOriginal: { id: 'original-1', sha256: 'a'.repeat(64) },
-      slides: [{ id: 's1', elements: [{ id: 'e1', content: 'source' }] }],
+  it.each([false, true])(
+    'detects in-place edits without a dirty flag (rerender: %s)',
+    async (renderAgain) => {
+      const imported = {
+        ...presentation,
+        pptxOriginal: { id: 'original-1', sha256: 'a'.repeat(64) },
+        slides: [{ id: 's1', elements: [{ id: 'e1', content: 'source' }] }],
+      }
+      const { result, rerender } = renderHook(() => useExportActions(imported))
+      imported.slides[0].elements[0].content = 'in-place edit'
+      if (renderAgain) rerender()
+      await act(async () => result.current.onExportPPTX())
+      expect(h.downloadPptxOriginal).not.toHaveBeenCalled()
+      expect(h.exportToPptx).toHaveBeenCalledWith(imported, { teacherReveal: false })
     }
-    const { result, rerender } = renderHook(() => useExportActions(imported))
-    imported.slides[0].elements[0].content = 'in-place edit'
-    if (renderAgain) rerender()
-    await act(async () => result.current.onExportPPTX())
-    expect(h.downloadPptxOriginal).not.toHaveBeenCalled()
-    expect(h.exportToPptx).toHaveBeenCalledWith(imported, { teacherReveal: false })
-  })
+  )
 
   it('never downloads original bytes when the server marks the presentation dirty', async () => {
     const serverDirty = {
@@ -510,6 +515,51 @@ describe('useExportActions', () => {
     )
   })
 
+  it('captures 409 conflict on validated edited export and clears it via clearPptxExportConflict or subsequent success', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const conflictErr = Object.assign(new Error('Source generation changed'), {
+      status: 409,
+      code: 'STALE_GENERATION',
+      currentGeneration: 5,
+    })
+    h.downloadValidatedEditedPptx.mockRejectedValueOnce(conflictErr)
+    const onValidatedExport = vi.fn()
+    const { result } = renderHook(() =>
+      useExportActions(presentation, {
+        flushPendingSave: h.flushPendingSave,
+        beginExport: h.beginExport,
+        endExport: h.endExport,
+        onValidatedExport,
+      })
+    )
+
+    await act(async () => result.current.onExportValidatedEditedRevision())
+
+    expect(result.current.pptxExportConflict).toEqual({
+      presentationId: 'p1',
+      status: 409,
+      code: 'STALE_GENERATION',
+      message: 'Source generation changed',
+      currentGeneration: 5,
+    })
+    expect(onValidatedExport).not.toHaveBeenCalled()
+
+    act(() => result.current.clearPptxExportConflict())
+    expect(result.current.pptxExportConflict).toBeNull()
+
+    // Successful export clears conflict and invokes onValidatedExport
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:ok')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const original = document.createElement.bind(document)
+    vi.spyOn(document, 'createElement').mockImplementation((tag) => {
+      const element = original(tag)
+      if (tag === 'a') element.click = vi.fn()
+      return element
+    })
+    await act(async () => result.current.onExportValidatedEditedRevision())
+    expect(result.current.pptxExportConflict).toBeNull()
+    expect(onValidatedExport).toHaveBeenCalledTimes(1)
+  })
 
   it('exposes onOpenProject as a function', () => {
     const { result } = renderHook(() => useExportActions(presentation))

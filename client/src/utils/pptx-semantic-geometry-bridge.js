@@ -9,7 +9,12 @@ import { assertCanonicalTextEdit } from 'revealjs-shared/src/pptx-text-operation
 import pictureOperations from 'revealjs-shared/src/pptx-picture-operations.js'
 import mediaOperations from 'revealjs-shared/src/pptx-media-operations.js'
 import mediaDocument from 'revealjs-shared/src/pptx-media-document.js'
-import { semanticInstance, semanticDefinition, semanticInstances, replaceSemanticRecords } from 'revealjs-shared/src/pptx-semantic-records.js'
+import {
+  semanticInstance,
+  semanticDefinition,
+  semanticInstances,
+  replaceSemanticRecords,
+} from 'revealjs-shared/src/pptx-semantic-records.js'
 
 const { instanceWorldTransform, moveSemanticInstance, transformSemanticInstance } = groups
 const { multiply, invert, transformPoint } = affine
@@ -86,11 +91,13 @@ export function semanticCompatibility(document, slide, previous) {
       if (!id) return element
       const instance = semanticInstance(document, id)
       if (instance?.lineage?.tombstone) return element
-      const painted = mediaDocument.mediaCompatibilityElement(document,
+      const painted = mediaDocument.mediaCompatibilityElement(
+        document,
         pictureOperations.pictureCompatibilityElement(
           document,
           geometryStyles.geometryCompatibilityElement(document, element)
-        ))
+        )
+      )
       const local = semanticElement(document, id, painted)
       const world = instanceWorldTransform(document, id)
       if (semanticInstance(previous, id) && !semanticInstance(previous, id).lineage?.tombstone) {
@@ -179,7 +186,10 @@ export function semanticPointerUpdates(document, element, drag, dx, dy, mouse, s
       .map((item) => ({
         id: item.id,
         semanticWorldOperation: operation,
-        semanticLocalTransform: semanticInstance(transformSemanticInstance(document, item.pptxInstanceId, operation), item.pptxInstanceId)?.localTransform,
+        semanticLocalTransform: semanticInstance(
+          transformSemanticInstance(document, item.pptxInstanceId, operation),
+          item.pptxInstanceId
+        )?.localTransform,
       }))
   }
   return {
@@ -190,14 +200,19 @@ export function semanticPointerUpdates(document, element, drag, dx, dy, mouse, s
 
 export function applySemanticGeometry(document, slide, updates) {
   // A selection command is atomic when one source-bound media owner is locked.
-  if (updates.some(({ id, ...patch }) => {
-    const element = slide.elements?.find((entry) => entry.id === id)
-    const instanceId = element?.pptxInstanceId || id
-    const instance = semanticInstance(document, instanceId)
-    return semanticDefinition(document, instance?.definitionId)?.content?.mediaDocument &&
-      mediaDocument.MEDIA_PLAYBACK_FIELDS.some((key) => Object.hasOwn(patch, key)) &&
-      !mediaOperations.mediaOperationAvailable(document, instanceId)
-  })) return document
+  if (
+    updates.some(({ id, ...patch }) => {
+      const element = slide.elements?.find((entry) => entry.id === id)
+      const instanceId = element?.pptxInstanceId || id
+      const instance = semanticInstance(document, instanceId)
+      return (
+        semanticDefinition(document, instance?.definitionId)?.content?.mediaDocument &&
+        mediaDocument.MEDIA_PLAYBACK_FIELDS.some((key) => Object.hasOwn(patch, key)) &&
+        !mediaOperations.mediaOperationAvailable(document, instanceId)
+      )
+    })
+  )
+    return document
   let next = document
   for (const { id, ...update } of updates) {
     const element = slide.elements?.find((e) => e.id === id)
@@ -208,11 +223,18 @@ export function applySemanticGeometry(document, slide, updates) {
     let instance = semanticInstance(next, instanceId)
     const mediaSource = semanticDefinition(next, instance?.definitionId)?.content?.mediaDocument
     if (mediaSource) {
-      const playback = Object.fromEntries(mediaDocument.MEDIA_PLAYBACK_FIELDS
-        .filter((key) => Object.hasOwn(update, key)).map((key) => [key, update[key]]))
+      const playback = Object.fromEntries(
+        mediaDocument.MEDIA_PLAYBACK_FIELDS.filter((key) => Object.hasOwn(update, key)).map(
+          (key) => [key, update[key]]
+        )
+      )
       if (Object.keys(playback).length) {
-        next = mediaOperations.editMediaPlaybackOccurrence(next, instanceId,
-          mediaSource.embeddedComponentId, playback)
+        next = mediaOperations.editMediaPlaybackOccurrence(
+          next,
+          instanceId,
+          mediaSource.embeddedComponentId,
+          playback
+        )
         instance = semanticInstance(next, instanceId)
       }
     }
@@ -233,8 +255,7 @@ export function applySemanticGeometry(document, slide, updates) {
     const textSource = semanticDefinition(next, instance?.definitionId)?.content?.textDocument
     if (
       Object.hasOwn(update, 'semanticTextDocument') ||
-      (textSource &&
-        ['text', 'textHtml', 'content'].some((field) => Object.hasOwn(update, field)))
+      (textSource && ['text', 'textHtml', 'content'].some((field) => Object.hasOwn(update, field)))
     ) {
       if (
         !textSource ||
@@ -242,7 +263,12 @@ export function applySemanticGeometry(document, slide, updates) {
         !Object.hasOwn(update, 'semanticTextDocument')
       )
         throw new TypeError('Use a source-bound canonical document for native text')
-      const textDocument = assertCanonicalTextEdit(next, slide, element, update.semanticTextDocument)
+      const textDocument = assertCanonicalTextEdit(
+        next,
+        slide,
+        element,
+        update.semanticTextDocument
+      )
       next = replaceSemanticRecords(next, {
         instances: {
           [instanceId]: {
@@ -302,7 +328,7 @@ export function applySemanticGeometry(document, slide, updates) {
         })
       }
       let componentOverride = { geometryDocument: geometry }
-      if (next.schemaVersion === 2) {
+      if (next.schemaVersion === 2 || next.schemaVersion === 3) {
         const style = { ...previous.geometryStyle }
         if (Object.hasOwn(update, 'fill')) style.fill = geometry.style.fill
         if (Object.hasOwn(update, 'stroke') || Object.hasOwn(update, 'strokeWidth')) {

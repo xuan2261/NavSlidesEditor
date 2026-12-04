@@ -124,8 +124,10 @@ export default function RibbonHeaderBar({
   onPresent,
   onPresentCurrent,
   pptxFidelity,
+  pptxConflict,
   pptxActions,
   pptxBusy,
+  onClearPptxConflict,
   onReloadPptxFidelity,
 }) {
   const activeTab = useUIStore((s) => s.activeTab)
@@ -155,8 +157,10 @@ export default function RibbonHeaderBar({
           onSync={onSync}
           onHistory={onHistory}
           pptxFidelity={pptxFidelity}
+          pptxConflict={pptxConflict}
           pptxActions={pptxActions}
           pptxBusy={pptxBusy}
+          onClearPptxConflict={onClearPptxConflict}
           onReloadPptxFidelity={onReloadPptxFidelity}
         />
         <TabBar activeTab={effectiveTab} />

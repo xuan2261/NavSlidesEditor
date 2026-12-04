@@ -57,9 +57,15 @@ function downloadBlob(blob, filename) {
  */
 export function useExportActions(
   presentation,
-  { beginExport, endExport, flushPendingSave, onAggregateGeneration } = {}
+  { beginExport, endExport, flushPendingSave, onAggregateGeneration, onValidatedExport } = {}
 ) {
   const [staticExportTeacherReveal, onStaticExportTeacherRevealChange] = useState(false)
+  const [pptxExportConflictState, setPptxExportConflictState] = useState(null)
+  const clearPptxExportConflict = useCallback(() => setPptxExportConflictState(null), [])
+  const pptxExportConflict =
+    pptxExportConflictState && pptxExportConflictState.presentationId === presentation?.id
+      ? pptxExportConflictState
+      : null
   const outputControllerRef = useRef(null)
   useEffect(() => () => outputControllerRef.current?.abort(), [presentation?.id])
   const startOutput = useCallback(() => {
@@ -250,6 +256,7 @@ export function useExportActions(
       }
       const key = globalThis.crypto?.randomUUID?.() || `export-${presentation.id}-${generation}`
       const bytes = await api.downloadValidatedEditedPptx(presentation.id, generation, key)
+      setPptxExportConflictState(null)
       if (Number.isSafeInteger(bytes?.aggregateGeneration)) {
         const store = usePresentationStore.getState()
         if (!store.presentation || store.presentation.id === presentation.id) {
@@ -259,18 +266,37 @@ export function useExportActions(
           onAggregateGeneration(bytes.aggregateGeneration, presentation.id)
         }
       }
+      if (typeof onValidatedExport === 'function') {
+        onValidatedExport()
+      }
       const filename = `${(presentation.title || 'presentation').replace(
         /[^a-z0-9._-]+/gi,
         '_'
       )}.pptx`
       downloadBlob(bytes, filename)
     } catch (err) {
+      if (err?.status === 409 && presentation?.id) {
+        setPptxExportConflictState({
+          presentationId: presentation.id,
+          status: 409,
+          code: err.code || err.reason || 'CONFLICT',
+          message: err.message,
+          currentGeneration: err.currentGeneration,
+        })
+      }
       console.error('Validated edited PPTX export failed:', err)
       showError('Validated edited PPTX export failed: ' + err.message)
     } finally {
       if (exportToken !== null && typeof endExport === 'function') endExport(exportToken)
     }
-  }, [beginExport, endExport, flushPendingSave, onAggregateGeneration, presentation])
+  }, [
+    beginExport,
+    endExport,
+    flushPendingSave,
+    onAggregateGeneration,
+    onValidatedExport,
+    presentation,
+  ])
 
   const onExportHTML = useCallback(async () => {
     const signal = startOutput()
@@ -382,5 +408,7 @@ export function useExportActions(
     onStaticExportTeacherRevealChange,
     onExportProject,
     onOpenProject,
+    pptxExportConflict,
+    clearPptxExportConflict,
   }
 }

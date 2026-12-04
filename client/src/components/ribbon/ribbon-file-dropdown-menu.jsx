@@ -62,15 +62,27 @@ export default function FileDropdown({
   onSync,
   onHistory,
   pptxFidelity,
+  pptxConflict,
   pptxActions,
   pptxBusy,
+  onClearPptxConflict,
   onReloadPptxFidelity,
 }) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef(null)
-  const fidelityActions = Object.fromEntries(Object.entries(pptxActions || {}).map(([key, action]) => [
-    key, (...args) => { closeMenu(); return action(...args) },
-  ]))
+  const fidelityActions = Object.fromEntries(
+    Object.entries(pptxActions || {}).map(([key, action]) => [
+      key,
+      (...args) => {
+        closeMenu()
+        return action(...args)
+      },
+    ])
+  )
+  const handleReloadPptxFidelity = useCallback(() => {
+    onClearPptxConflict?.()
+    onReloadPptxFidelity?.()
+  }, [onClearPptxConflict, onReloadPptxFidelity])
   const itemRefs = useRef([])
   const menuItems = MENU_GROUPS.flatMap((group) => group.items)
 
@@ -230,8 +242,9 @@ export default function FileDropdown({
               <PptxFidelityPanel
                 contract={pptxFidelity}
                 actions={fidelityActions}
+                conflict={pptxConflict}
                 busy={pptxBusy}
-                onReload={onReloadPptxFidelity}
+                onReload={handleReloadPptxFidelity}
               />
             </div>
           )}

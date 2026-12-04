@@ -184,8 +184,7 @@ export const api = {
       if (!response.ok) await handleResponse(response)
       return response.blob()
     }),
-  getPptxFidelity: (id) =>
-    fetch(`${BASE}/presentations/${id}/pptx-fidelity`).then(handleResponse),
+  getPptxFidelity: (id) => fetch(`${BASE}/presentations/${id}/pptx-fidelity`).then(handleResponse),
   downloadValidatedEditedPptx: (id, generation, idempotencyKey) =>
     fetch(`${BASE}/presentations/${id}/pptx-edited`, {
       method: 'POST',
@@ -198,6 +197,8 @@ export const api = {
         const body = await r.json().catch(() => ({ error: `HTTP ${r.status}` }))
         const err = new Error(body.error || `Request failed (${r.status})`)
         err.status = r.status
+        err.reason = body.reason
+        err.currentGeneration = body.currentGeneration
         applyTypedErrorFields(err, body)
         throw err
       }
@@ -224,7 +225,9 @@ export const api = {
     if (presentationId) fd.append('presentationId', presentationId)
     if (purpose) fd.append('purpose', purpose)
     fd.append('file', file)
-    return fetch('/api/upload', { method: 'POST', body: fd, ...(signal ? { signal } : {}) }).then(handleResponse)
+    return fetch('/api/upload', { method: 'POST', body: fd, ...(signal ? { signal } : {}) }).then(
+      handleResponse
+    )
   },
   preflightProjectImport: (file, opts = {}) => {
     const fd = new FormData()
@@ -278,23 +281,36 @@ export const api = {
     for (let attempt = 0; ; attempt += 1) {
       assertAdmissionDeadline(deadlineAt, signal)
       try {
-        return await fetchWithDeadline(`${BASE}/pptx/import`, {
-          method: 'POST',
-          body: fd,
-          signal,
-        }, deadlineAt, handleResponse)
+        return await fetchWithDeadline(
+          `${BASE}/pptx/import`,
+          {
+            method: 'POST',
+            body: fd,
+            signal,
+          },
+          deadlineAt,
+          handleResponse
+        )
       } catch (err) {
         if (deadlineAt != null && Date.now() >= deadlineAt && !signal?.aborted) {
           throw createAdmissionDeadlineError()
         }
-        if (!retryOnBusy || err.status !== 429 || err.message !== 'import-in-progress' || attempt >= maxBusyRetries) {
+        if (
+          !retryOnBusy ||
+          err.status !== 429 ||
+          err.message !== 'import-in-progress' ||
+          attempt >= maxBusyRetries
+        ) {
           throw err
         }
         onBusyRetry?.(attempt + 1)
         const retryDelay = getBusyRetryDelayMs(err.retryAfterRaw, busyRetryDelayMs)
         const remaining = deadlineAt == null ? null : Math.max(0, deadlineAt - Date.now())
         if (remaining != null && remaining <= 0) throw createAdmissionDeadlineError()
-        await sleepWithSignal(remaining == null ? retryDelay : Math.min(retryDelay, remaining), signal)
+        await sleepWithSignal(
+          remaining == null ? retryDelay : Math.min(retryDelay, remaining),
+          signal
+        )
         assertAdmissionDeadline(deadlineAt, signal)
       }
     }
