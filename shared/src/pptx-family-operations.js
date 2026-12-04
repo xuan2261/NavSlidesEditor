@@ -14,6 +14,7 @@ const { materializeOmmlFrame } = require('./pptx-omml-source-style')
 const { applySvgOperation } = require('./pptx-svg-operations')
 const { normalizeSvgDocument } = require('./pptx-svg-document')
 const { semanticSvgMarkup } = require('./pptx-svg-render')
+const { semanticDefinition, semanticInstance, semanticStyle } = require('./pptx-semantic-records')
 const FAMILIES = {
   table: ['tableDocument', 'table', applyTableOperation, normalizeTableDocument],
   chart: ['chartDocument', 'chart', applyChartOperation, normalizeChartDocument],
@@ -58,7 +59,8 @@ function replay(definition, journal) {
   const tableIdentities = family === 'table' ? new Map() : null
   for (const command of journal.commands) {
     effective = reducer(effective, command)
-    if (family === 'table') assertTableOccurrenceIdentity(definition.content[field], effective, tableIdentities)
+    if (family === 'table')
+      assertTableOccurrenceIdentity(definition.content[field], effective, tableIdentities)
   }
   return effective
 }
@@ -104,8 +106,8 @@ function tableCompatibilityData(table) {
   )
 }
 function familyCompatibilityElement(document, element) {
-  const instance = document.instances[element.pptxInstanceId]
-  const definition = document.definitions[instance?.definitionId]
+  const instance = semanticInstance(document, element.pptxInstanceId)
+  const definition = semanticDefinition(document, instance?.definitionId)
   const descriptor = familyDescriptor(definition)
   if (!descriptor) return element
   const effective = materializeFamilyDocument(definition, instance)
@@ -128,8 +130,12 @@ function familyCompatibilityElement(document, element) {
     }
   delete result.mathFrame
   delete result.pptxTextContext
-  const payload = document.styles[instance.textSourceBinding?.contextId]?.payload
-  const context = payload && expandTextContext(payload, { styles: document.styles })
+  const payload = semanticStyle(document, instance.textSourceBinding?.contextId)?.payload
+  const context =
+    payload &&
+    (payload.schemaVersion === 1
+      ? payload
+      : expandTextContext(payload, { styles: document.styles }))
   if (context) result.pptxTextContext = context
   if (descriptor[0] === 'omml' && definition.content.mathFrame)
     result.mathFrame = materializeOmmlFrame(definition.content.mathFrame, context)

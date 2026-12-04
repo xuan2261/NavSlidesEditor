@@ -35,6 +35,12 @@ const {
   INHERITANCE_EDIT,
   applyInheritancePresentationOperation,
 } = require('./pptx-inheritance-operations')
+const {
+  semanticDefinition,
+  semanticInstance,
+  semanticStyle,
+  replaceSemanticRecords,
+} = require('./pptx-semantic-records.js')
 
 function applyPresentationProjectionOperation(input, operation) {
   const descriptor = operation && Object.getOwnPropertyDescriptor(operation, 'type')
@@ -70,10 +76,11 @@ function applyPresentationProjectionOperation(input, operation) {
     !getProjectionCapabilities(document, operation.instanceId).operations.includes(operation.type)
   )
     throw new TypeError('Projection operation is not available')
-  const instance = document.instances[operation.instanceId]
-  const definition = document.definitions[instance.definitionId]
+  const instance = semanticInstance(document, operation.instanceId)
+  const definition = semanticDefinition(document, instance.definitionId)
+  const linkedSchema = document.schemaVersion === 2 || document.schemaVersion === 3
   if (operation.type === GROUP_FILL_EDIT) {
-    const declaration = document.styles[definition.content.geometrySource.styleId].payload
+    const declaration = semanticStyle(document, definition.content.geometrySource.styleId).payload
     if (operation.componentId !== declaration.paintComponentId)
       throw new TypeError('Group fill operation targets a different source paint component')
     const command = operation.command
@@ -142,10 +149,9 @@ function applyPresentationProjectionOperation(input, operation) {
     if (!matched) throw new TypeError('Missing group fill slide')
     return normalizeSemanticPresentation({
       ...presentation,
-      pptxSemantic: {
-        ...document,
-        instances: { ...document.instances, [instance.id]: { ...instance, overrides } },
-      },
+      pptxSemantic: replaceSemanticRecords(document, {
+        instances: { [instance.id]: { ...instance, overrides } },
+      }),
     })
   }
   if (
@@ -168,7 +174,7 @@ function applyPresentationProjectionOperation(input, operation) {
     const geometry = materializeGeometry(document, instance.id)
     const command = operation.command
     const commandType = command && Object.getOwnPropertyDescriptor(command, 'type')?.value
-    if (commandType === 'extent' && document.schemaVersion !== 2)
+    if (commandType === 'extent' && !linkedSchema)
       throw new TypeError('Native extent editing requires a linked source context')
     if (['connector-detach', 'connector-attach'].includes(commandType)) {
       const fields =
@@ -200,11 +206,11 @@ function applyPresentationProjectionOperation(input, operation) {
             endpoint.pointIndex
           ]
         )
-        if (document.schemaVersion === 2) delete frozen.style
+        if (linkedSchema) delete frozen.style
         componentOverride = { ...previous, geometryDocument: normalizeGeometryDocument(frozen) }
         connectorBindings = { ...connectorBindings, [command.end]: null }
       } else {
-        componentOverride = document.schemaVersion === 2 ? previous : { geometryDocument: geometry }
+        componentOverride = linkedSchema ? previous : { geometryDocument: geometry }
         connectorBindings = {
           ...connectorBindings,
           [command.end]: {
@@ -235,7 +241,7 @@ function applyPresentationProjectionOperation(input, operation) {
         ...previous,
         geometryStyle: { ...previous.geometryStyle, stroke },
       }
-    } else if (commandType === 'effects' && document.schemaVersion === 2) {
+    } else if (commandType === 'effects' && linkedSchema) {
       const intent = cloneTextData(command)
       if (Object.keys(intent).length !== 2 || !Object.hasOwn(intent, 'effects'))
         throw new TypeError('Invalid whole-effects command')
@@ -247,7 +253,7 @@ function applyPresentationProjectionOperation(input, operation) {
         },
       }
     } else if (
-      document.schemaVersion === 2 &&
+      linkedSchema &&
       ['outer-shadow', 'inner-shadow', 'glow', 'soft-edge', 'blur'].includes(commandType)
     ) {
       const intent = cloneTextData(command)
@@ -272,7 +278,7 @@ function applyPresentationProjectionOperation(input, operation) {
           effects: { kind: 'list', effects: intent[field] === null ? [] : [intent[field]] },
         },
       }
-    } else if (commandType === 'fill-gradient-patch' && document.schemaVersion === 2) {
+    } else if (commandType === 'fill-gradient-patch' && linkedSchema) {
       if (
         Object.getPrototypeOf(command) !== Object.prototype ||
         Reflect.ownKeys(command).length !== 2 ||
@@ -339,23 +345,23 @@ function applyPresentationProjectionOperation(input, operation) {
       }
     }
   }
-  const next = normalizePptxSemanticDocument({
-    ...document,
-    instances: {
-      ...document.instances,
-      [instance.id]: {
-        ...instance,
-        ...(connectorBindings ? { connectorBindings } : {}),
-        overrides: {
-          ...instance.overrides,
-          components: {
-            ...instance.overrides.components,
-            [operation.componentId]: componentOverride,
+  const next = normalizePptxSemanticDocument(
+    replaceSemanticRecords(document, {
+      instances: {
+        [instance.id]: {
+          ...instance,
+          ...(connectorBindings ? { connectorBindings } : {}),
+          overrides: {
+            ...instance.overrides,
+            components: {
+              ...instance.overrides.components,
+              [operation.componentId]: componentOverride,
+            },
           },
         },
       },
-    },
-  })
+    })
+  )
   let matched = false
   function updateSlides(slides, ancestorLocked = false) {
     return slides.map((slide) => {
