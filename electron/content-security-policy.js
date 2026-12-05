@@ -2,7 +2,7 @@
 // Dynamic evaluation remains disabled; local assets and embedded media are allowed.
 const DESKTOP_CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' blob: https:",
+  "script-src 'self' 'unsafe-inline' blob:",
   "style-src 'self' 'unsafe-inline' https:",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data: https:",
@@ -15,7 +15,9 @@ const DESKTOP_CSP = [
 ].join('; ')
 
 function withDesktopCsp(responseHeaders = {}) {
-  if (Object.keys(responseHeaders).some((name) => name.toLowerCase() === 'content-security-policy')) {
+  if (
+    Object.keys(responseHeaders).some((name) => name.toLowerCase() === 'content-security-policy')
+  ) {
     return responseHeaders
   }
   return { ...responseHeaders, 'Content-Security-Policy': [DESKTOP_CSP] }

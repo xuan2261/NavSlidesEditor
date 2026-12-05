@@ -12,6 +12,7 @@ const {
   normalizeBaseUrl,
   resolveVendorPath,
 } = require('./server-raster-vendor-route.js')
+const { withRasterSlot } = require('./server-raster-pool.js')
 const {
   generatePrintHTML,
   getPptxElementExportStrategy,
@@ -138,76 +139,89 @@ function getCacheKey(presentation, baseUrl, rasterTypes, teacherReveal) {
 }
 
 async function captureRasters(html, targets, { resolution, scale, baseUrl }) {
-  let browser
-  const rasters = {}
-  try {
+  return withRasterSlot(async ({ signal, remainingMs, registerCleanup }) => {
+    let browser
+    const rasters = {}
     try {
-      browser = await chromium.launch(getLaunchOptions())
-    } catch (error) {
-      throw new Error(
-        `Failed to launch Chromium for PPTX rasterization. Run "npx playwright install chromium" ` +
-          `(or set NAVSLIDES_CHROMIUM_PATH to a Chromium binary). Original error: ${error.message}`
-      )
-    }
-    const context = await browser.newContext({
-      viewport: { width: resolution.width, height: resolution.height },
-      deviceScaleFactor: scale,
-    })
-    const page = await context.newPage()
-    await loadRasterHTML(page, html, baseUrl)
-    await page.waitForFunction('window.__navslidesExportReady === true', null, { timeout: 15000 })
-    await page.evaluate('document.fonts && document.fonts.ready ? document.fonts.ready : true')
-    await page.waitForTimeout(150)
-
-    for (const target of targets) {
+      if (signal.aborted) throw signal.reason || new Error('Raster capture aborted')
       try {
-        const slidePage = page.locator('.slide-page').nth(target.slideIndex)
-        const element = slidePage.locator(`[data-export-element-id="${target.id}"]`).first()
-        await element.waitFor({ state: 'visible', timeout: 4000 })
-        // Rotation is reapplied by the PPTX image object, not baked twice.
-        await element.evaluate((node, image) => {
-          node.style.transform = 'none'
-          if (image) node.style.opacity = '1'
-        }, target.type === 'image')
-        if (target.type === 'line') {
-          rasters[target.id] = await captureCurvedLine(element, target.geometry, scale)
-          continue
-        }
-        if (target.type === 'game') {
-          await element.evaluate(async (node) => {
-            await Promise.all(
-              [...node.querySelectorAll('img')].map(async (image) => {
-                try {
-                  await image.decode()
-                } catch {
-                  throw new Error(`Authored game media failed to load: ${image.alt || image.src}`)
-                }
-                if (!image.naturalWidth)
-                  throw new Error('Authored game image has no decoded pixels')
-              })
-            )
-          })
-        }
-        const buffer = await element.screenshot({
-          type: 'png',
-          animations: 'disabled',
-          omitBackground: true,
-        })
-        rasters[target.id] = `data:image/png;base64,${buffer.toString('base64')}`
+        browser = await chromium.launch(getLaunchOptions())
       } catch (error) {
-        if (target.type === 'game' || target.type === 'line')
-          throw new Error(`Failed to capture ${target.type} "${target.id}": ${error.message}`, {
-            cause: error,
-          })
-        // Other targets remain unresolved for their existing export policy.
+        throw new Error(
+          `Failed to launch Chromium for PPTX rasterization. Run "npx playwright install chromium" ` +
+            `(or set NAVSLIDES_CHROMIUM_PATH to a Chromium binary). Original error: ${error.message}`
+        )
       }
-    }
+      registerCleanup(() => browser?.close?.().catch?.(() => {}))
+      if (signal.aborted) throw signal.reason || new Error('Raster capture aborted')
+      const context = await browser.newContext({
+        viewport: { width: resolution.width, height: resolution.height },
+        deviceScaleFactor: scale,
+      })
+      const page = await context.newPage()
+      await loadRasterHTML(page, html, baseUrl)
+      if (signal.aborted) throw signal.reason || new Error('Raster capture aborted')
+      await page.waitForFunction('window.__navslidesExportReady === true', null, {
+        timeout: Math.max(1, Math.min(15000, remainingMs())),
+      })
+      await page.evaluate('document.fonts && document.fonts.ready ? document.fonts.ready : true')
+      await page.waitForTimeout(150)
 
-    await context.close()
-  } finally {
-    if (browser) await browser.close()
-  }
-  return rasters
+      for (const target of targets) {
+        if (signal.aborted) throw signal.reason || new Error('Raster capture aborted')
+        try {
+          const slidePage = page.locator('.slide-page').nth(target.slideIndex)
+          const element = slidePage.locator(`[data-export-element-id="${target.id}"]`).first()
+          await element.waitFor({
+            state: 'visible',
+            timeout: Math.max(1, Math.min(4000, remainingMs())),
+          })
+          // Rotation is reapplied by the PPTX image object, not baked twice.
+          await element.evaluate((node, image) => {
+            node.style.transform = 'none'
+            if (image) node.style.opacity = '1'
+          }, target.type === 'image')
+          if (target.type === 'line') {
+            rasters[target.id] = await captureCurvedLine(element, target.geometry, scale)
+            continue
+          }
+          if (target.type === 'game') {
+            await element.evaluate(async (node) => {
+              await Promise.all(
+                [...node.querySelectorAll('img')].map(async (image) => {
+                  try {
+                    await image.decode()
+                  } catch {
+                    throw new Error(`Authored game media failed to load: ${image.alt || image.src}`)
+                  }
+                  if (!image.naturalWidth)
+                    throw new Error('Authored game image has no decoded pixels')
+                })
+              )
+            })
+          }
+          const buffer = await element.screenshot({
+            type: 'png',
+            animations: 'disabled',
+            omitBackground: true,
+          })
+          rasters[target.id] = `data:image/png;base64,${buffer.toString('base64')}`
+        } catch (error) {
+          if (signal.aborted) throw signal.reason || error
+          if (target.type === 'game' || target.type === 'line')
+            throw new Error(`Failed to capture ${target.type} "${target.id}": ${error.message}`, {
+              cause: error,
+            })
+          // Other targets remain unresolved for their existing export policy.
+        }
+      }
+
+      await context.close()
+    } finally {
+      if (browser) await browser.close().catch(() => {})
+    }
+    return rasters
+  })
 }
 
 // `cache` is an optional per-export Map for memoization. It defaults to a fresh

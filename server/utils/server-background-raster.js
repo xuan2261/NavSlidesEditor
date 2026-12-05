@@ -3,6 +3,7 @@ const { chromium } = require('playwright')
 const { generatePrintHTML, normalizePresentationNotes } = require('revealjs-shared')
 const { getServerRasters } = require('./server-raster')
 const { loadRasterHTML } = require('./server-raster-vendor-route.js')
+const { withRasterSlot } = require('./server-raster-pool.js')
 
 const DEFAULT_WIDTH = 960
 const DEFAULT_HEIGHT = 540
@@ -39,38 +40,51 @@ async function rasterizeBackground(background, resolution, { baseUrl = '' } = {}
   })
 
   const scale = Math.min(4, Math.max(1, SCREENSHOT_SCALE || 2))
-  let browser
 
-  try {
-    browser = await chromium.launch({
-      headless: true,
-      executablePath: process.env.NAVSLIDES_CHROMIUM_PATH || undefined,
-      args: ['--no-sandbox', '--disable-dev-shm-usage'],
-    })
+  return withRasterSlot(async ({ signal, remainingMs, registerCleanup }) => {
+    let browser
 
-    const context = await browser.newContext({
-      viewport: { width: slideResolution.width, height: slideResolution.height },
-      deviceScaleFactor: scale,
-    })
-    const page = await context.newPage()
-    await loadRasterHTML(page, html, baseUrl)
-    await page.waitForFunction('window.__navslidesExportReady === true', null, { timeout: 15000 })
-    await page.evaluate('document.fonts && document.fonts.ready ? document.fonts.ready : true')
-    await page.waitForTimeout(120)
+    try {
+      if (signal.aborted) throw signal.reason || new Error('Background raster aborted')
+      browser = await chromium.launch({
+        headless: true,
+        executablePath: process.env.NAVSLIDES_CHROMIUM_PATH || undefined,
+        args: ['--no-sandbox', '--disable-dev-shm-usage'],
+      })
+      registerCleanup(() => browser?.close?.().catch?.(() => {}))
+      if (signal.aborted) throw signal.reason || new Error('Background raster aborted')
 
-    const slidePage = page.locator('.slide-page').first()
-    await slidePage.waitFor({ state: 'visible', timeout: 3000 })
-    const buffer = await slidePage.screenshot({
-      type: 'png',
-      animations: 'disabled',
-      omitBackground: false,
-    })
+      const context = await browser.newContext({
+        viewport: { width: slideResolution.width, height: slideResolution.height },
+        deviceScaleFactor: scale,
+      })
+      const page = await context.newPage()
+      await loadRasterHTML(page, html, baseUrl)
+      if (signal.aborted) throw signal.reason || new Error('Background raster aborted')
+      await page.waitForFunction('window.__navslidesExportReady === true', null, {
+        timeout: Math.max(1, Math.min(15000, remainingMs())),
+      })
+      await page.evaluate('document.fonts && document.fonts.ready ? document.fonts.ready : true')
+      await page.waitForTimeout(120)
+      if (signal.aborted) throw signal.reason || new Error('Background raster aborted')
 
-    await context.close()
-    return `data:image/png;base64,${buffer.toString('base64')}`
-  } finally {
-    if (browser) await browser.close()
-  }
+      const slidePage = page.locator('.slide-page').first()
+      await slidePage.waitFor({
+        state: 'visible',
+        timeout: Math.max(1, Math.min(3000, remainingMs())),
+      })
+      const buffer = await slidePage.screenshot({
+        type: 'png',
+        animations: 'disabled',
+        omitBackground: false,
+      })
+
+      await context.close()
+      return `data:image/png;base64,${buffer.toString('base64')}`
+    } finally {
+      if (browser) await browser.close().catch(() => {})
+    }
+  })
 }
 
 async function rasterizeStaticVisualElement(

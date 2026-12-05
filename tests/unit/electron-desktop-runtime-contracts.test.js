@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import navigationPolicy from '../../electron/navigation-policy.js'
 import desktopCsp from '../../electron/content-security-policy.js'
@@ -5,6 +7,7 @@ import desktopCsp from '../../electron/content-security-policy.js'
 const { isTrustedAppUrl, isExternalHttpUrl } = navigationPolicy
 const APP_ORIGIN = 'http://127.0.0.1:3002'
 const { DESKTOP_CSP, withDesktopCsp } = desktopCsp
+const root = resolve(__dirname, '..', '..')
 
 describe('Electron desktop runtime & packaging contracts', () => {
   it('permits Reveal presentation tabs launched via F5 and Shift+F5', () => {
@@ -43,10 +46,14 @@ describe('Electron desktop runtime & packaging contracts', () => {
     expect(isExternalHttpUrl(`${APP_ORIGIN}/editor/deck-123`, APP_ORIGIN)).toBe(false)
   })
 
-  it('applies a desktop-only policy that permits inline Reveal and packaged assets without eval', () => {
+  it('applies a desktop-only policy that permits inline Reveal and packaged assets without eval or remote scripts', () => {
     const headers = withDesktopCsp({ 'Content-Type': ['text/html'] })
+    const scriptSrc = DESKTOP_CSP.split(';')
+      .map((directive) => directive.trim())
+      .find((directive) => directive.startsWith('script-src '))
     expect(headers['Content-Security-Policy']).toEqual([DESKTOP_CSP])
-    expect(DESKTOP_CSP).toContain("script-src 'self' 'unsafe-inline' blob:")
+    expect(scriptSrc).toBe("script-src 'self' 'unsafe-inline' blob:")
+    expect(scriptSrc).not.toContain('https:')
     expect(DESKTOP_CSP).toContain("style-src 'self' 'unsafe-inline'")
     expect(DESKTOP_CSP).toContain("img-src 'self' data: blob:")
     expect(DESKTOP_CSP).toContain("font-src 'self' data:")
@@ -55,5 +62,11 @@ describe('Electron desktop runtime & packaging contracts', () => {
 
     const uploadHeaders = { 'content-security-policy': ["sandbox; default-src 'none'"] }
     expect(withDesktopCsp(uploadHeaders)).toBe(uploadHeaders)
+  })
+
+  it('registers explicit permission request and check handlers on the default Electron session', () => {
+    const mainSource = readFileSync(resolve(root, 'electron', 'main.js'), 'utf8')
+    expect(mainSource).toContain('setPermissionRequestHandler(')
+    expect(mainSource).toContain('setPermissionCheckHandler(')
   })
 })

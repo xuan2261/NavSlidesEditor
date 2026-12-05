@@ -59,14 +59,15 @@ function resolveVendorPath(url) {
 function canPassThroughRequest(url, baseUrl) {
   const raw = String(url || '')
   if (raw === 'about:blank' || raw.startsWith('data:') || raw.startsWith('blob:')) return true
-  if (!baseUrl) return false
+  if (!baseUrl || /%2e|%2f|%5c|\\/i.test(raw)) return false
   try {
     const request = new URL(raw),
       base = new URL(normalizeBaseUrl(baseUrl))
     return (
       ['http:', 'https:'].includes(base.protocol) &&
       base.origin !== RASTER_ORIGIN &&
-      request.origin === base.origin
+      request.origin === base.origin &&
+      request.pathname.startsWith('/uploads/')
     )
   } catch {
     return false
@@ -93,7 +94,9 @@ function vendorFilePath(vendorPath) {
 async function installVendorRoute(page, baseUrl) {
   const normalizedBaseUrl = normalizeBaseUrl(baseUrl)
   await page.route('**/*', async (route) => {
-    const requestUrl = route.request().url()
+    const request = route.request()
+    const requestUrl = request.url()
+    const method = typeof request.method === 'function' ? request.method() : 'GET'
     if (!normalizedBaseUrl && requestUrl === `${RASTER_ORIGIN}/`) {
       await route.fulfill({
         status: 200,
@@ -104,8 +107,14 @@ async function installVendorRoute(page, baseUrl) {
     }
     const vendorPath = resolveVendorPath(requestUrl)
     if (!vendorPath) {
-      if (canPassThroughRequest(requestUrl, normalizedBaseUrl)) await route.continue()
-      else await route.abort('blockedbyclient')
+      if (
+        ['GET', 'HEAD'].includes(method.toUpperCase()) &&
+        canPassThroughRequest(requestUrl, normalizedBaseUrl)
+      ) {
+        await route.continue()
+      } else {
+        await route.abort('blockedbyclient')
+      }
       return
     }
     const filePath = vendorFilePath(vendorPath)
