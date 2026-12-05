@@ -197,6 +197,7 @@ async function exportToPptxClient(presentation, rasterOverrides = {}, options = 
         designTokens: slideTokens,
         options,
         effectiveSlideId,
+        pptxSemantic: presentation?.pptxSemantic,
       })
     }
 

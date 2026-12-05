@@ -29,8 +29,11 @@ vi.mock('../../utils/editor-draft-store', () => ({
 function draftRecord({ snapshot, isTemplate, attemptId }) {
   return {
     key: `${isTemplate ? 'template' : 'presentation'}:${snapshot.id}`,
-    id: snapshot.id, isTemplate, snapshot,
-    idempotencyKey: snapshot.idempotencyKey || null, attemptId,
+    id: snapshot.id,
+    isTemplate,
+    snapshot,
+    idempotencyKey: snapshot.idempotencyKey || null,
+    attemptId,
   }
 }
 
@@ -84,9 +87,7 @@ describe('useEditorSaveController route ownership', () => {
       return Promise.resolve(true)
     })
 
-    const { result } = renderHook(() =>
-      useEditorSaveController({ isTemplate: false })
-    )
+    const { result } = renderHook(() => useEditorSaveController({ isTemplate: false }))
     let exportToken
     act(() => {
       exportToken = result.current.beginExport()
@@ -124,18 +125,19 @@ describe('useEditorSaveController route ownership', () => {
       title: 'Edit during export',
       aggregateGeneration: 3,
     })
-    expect(writeEditorDraft).toHaveBeenLastCalledWith(expect.objectContaining({
-      snapshot: expect.objectContaining({
-        title: 'Edit during export',
-        aggregateGeneration: 3,
+    expect(writeEditorDraft).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        snapshot: expect.objectContaining({
+          title: 'Edit during export',
+          aggregateGeneration: 3,
+        }),
       }),
-    }), { acknowledgeLocalPublication: true })
+      { acknowledgeLocalPublication: true }
+    )
   })
 
   it('rejects a concurrent validated export token without releasing the active barrier', () => {
-    const { result } = renderHook(() =>
-      useEditorSaveController({ isTemplate: false })
-    )
+    const { result } = renderHook(() => useEditorSaveController({ isTemplate: false }))
 
     let firstToken
     let secondToken
@@ -151,9 +153,7 @@ describe('useEditorSaveController route ownership', () => {
   })
 
   it('cancels a waiting export flush when the route is reset', async () => {
-    const { result } = renderHook(() =>
-      useEditorSaveController({ isTemplate: false })
-    )
+    const { result } = renderHook(() => useEditorSaveController({ isTemplate: false }))
     act(() => {
       result.current.beginExport()
       result.current.scheduleSave(snapshot('Route-bound edit'), 0)
@@ -181,9 +181,7 @@ describe('useEditorSaveController route ownership', () => {
       .mockResolvedValueOnce({ aggregateGeneration: 3 })
     usePresentationStore.setState({ saveConflict: null })
 
-    const { result } = renderHook(() =>
-      useEditorSaveController({ isTemplate: false })
-    )
+    const { result } = renderHook(() => useEditorSaveController({ isTemplate: false }))
 
     act(() => result.current.scheduleSave(snapshot('Old A'), 0))
     await settle()
@@ -210,23 +208,30 @@ describe('useEditorSaveController route ownership', () => {
 
   it('records the snapshot before an in-flight request can outlive teardown', async () => {
     let acknowledgePublication
-    writeEditorDraft.mockImplementationOnce(() => new Promise((resolve) => {
-      acknowledgePublication = resolve
-    }))
-    let rejectRequest
-    api.updatePresentation.mockImplementationOnce(() => new Promise((_, reject) => {
-      rejectRequest = reject
-    }))
-
-    const { result } = renderHook(() =>
-      useEditorSaveController({ isTemplate: false })
+    writeEditorDraft.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          acknowledgePublication = resolve
+        })
     )
+    let rejectRequest
+    api.updatePresentation.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          rejectRequest = reject
+        })
+    )
+
+    const { result } = renderHook(() => useEditorSaveController({ isTemplate: false }))
     act(() => result.current.scheduleSave(snapshot('Pending'), 0))
     await settle()
 
-    expect(writeEditorDraft).toHaveBeenCalledWith(expect.objectContaining({
-      snapshot: expect.objectContaining({ title: 'Pending' }),
-    }), { acknowledgeLocalPublication: true })
+    expect(writeEditorDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        snapshot: expect.objectContaining({ title: 'Pending' }),
+      }),
+      { acknowledgeLocalPublication: true }
+    )
     expect(writeEditorDraft).toHaveBeenCalledTimes(1)
     expect(api.updatePresentation).not.toHaveBeenCalled()
     acknowledgePublication(true)
@@ -243,9 +248,7 @@ describe('useEditorSaveController route ownership', () => {
   it('clears only the committed draft identity after a successful request', async () => {
     api.updatePresentation.mockResolvedValueOnce({ aggregateGeneration: 2 })
 
-    const { result } = renderHook(() =>
-      useEditorSaveController({ isTemplate: false })
-    )
+    const { result } = renderHook(() => useEditorSaveController({ isTemplate: false }))
     act(() => result.current.scheduleSave(snapshot('Committed'), 0))
     await settle()
 
@@ -264,9 +267,7 @@ describe('useEditorSaveController route ownership', () => {
     })
     api.updatePresentation.mockRejectedValueOnce(stale)
 
-    const { result } = renderHook(() =>
-      useEditorSaveController({ isTemplate: false })
-    )
+    const { result } = renderHook(() => useEditorSaveController({ isTemplate: false }))
     act(() => result.current.scheduleSave(snapshot('Conflict'), 0))
     await settle()
     act(() => result.current.scheduleSave(snapshot('Queued successor'), 1500))
@@ -292,9 +293,7 @@ describe('useEditorSaveController route ownership', () => {
       .mockImplementationOnce(() => requestA)
       .mockResolvedValueOnce({ aggregateGeneration: 2 })
 
-    const { result } = renderHook(() =>
-      useEditorSaveController({ isTemplate: false })
-    )
+    const { result } = renderHook(() => useEditorSaveController({ isTemplate: false }))
 
     act(() => result.current.scheduleSave(snapshot('Deck A'), 0))
     await settle()
@@ -325,9 +324,7 @@ describe('useEditorSaveController route ownership', () => {
       .mockImplementationOnce(() => requestA)
       .mockResolvedValueOnce({ aggregateGeneration: 2 })
 
-    const { result } = renderHook(() =>
-      useEditorSaveController({ isTemplate: false })
-    )
+    const { result } = renderHook(() => useEditorSaveController({ isTemplate: false }))
     act(() => result.current.scheduleSave(snapshot('Deck A'), 0))
     await settle()
 
@@ -352,14 +349,16 @@ describe('useEditorSaveController route ownership', () => {
       .mockResolvedValueOnce({ aggregateGeneration: 2 })
       .mockResolvedValueOnce({ aggregateGeneration: 3 })
 
-    const { result } = renderHook(() =>
-      useEditorSaveController({ isTemplate: false })
+    const { result } = renderHook(() => useEditorSaveController({ isTemplate: false }))
+    act(() =>
+      result.current.scheduleSave({ ...snapshot('Recovered'), idempotencyKey: 'recovery-key' }, 0, {
+        preserveIdempotencyKey: true,
+      })
     )
-    act(() => result.current.scheduleSave({ ...snapshot('Recovered'), idempotencyKey: 'recovery-key' }, 0, {
-      preserveIdempotencyKey: true,
-    }))
     await settle()
-    act(() => result.current.scheduleSave({ ...snapshot('Edited'), idempotencyKey: 'recovery-key' }, 0))
+    act(() =>
+      result.current.scheduleSave({ ...snapshot('Edited'), idempotencyKey: 'recovery-key' }, 0)
+    )
     await settle()
 
     expect(api.updatePresentation).toHaveBeenCalledTimes(2)
@@ -373,9 +372,7 @@ describe('useEditorSaveController route ownership', () => {
       .mockResolvedValueOnce({ aggregateGeneration: 2 })
       .mockResolvedValueOnce({ aggregateGeneration: 3 })
 
-    const { result } = renderHook(() =>
-      useEditorSaveController({ isTemplate: false })
-    )
+    const { result } = renderHook(() => useEditorSaveController({ isTemplate: false }))
     act(() => result.current.scheduleSave(snapshot('Will Fail'), 0))
     await settle()
     expect(result.current.saveStatus).toBe('error')
@@ -392,26 +389,49 @@ describe('useEditorSaveController route ownership', () => {
 
   it('keeps a queued successor visibly saving and recoverable after the older response', async () => {
     const drafts = await vi.importActual('../../utils/editor-draft-store')
-    createEditorDraft.mockImplementationOnce(drafts.createEditorDraft).mockImplementationOnce(drafts.createEditorDraft)
-    writeEditorDraft.mockImplementationOnce(drafts.writeEditorDraft).mockImplementationOnce(drafts.writeEditorDraft)
-    clearEditorDraft.mockImplementationOnce(drafts.clearEditorDraft).mockImplementationOnce(drafts.clearEditorDraft)
+    createEditorDraft
+      .mockImplementationOnce(drafts.createEditorDraft)
+      .mockImplementationOnce(drafts.createEditorDraft)
+    writeEditorDraft
+      .mockImplementationOnce(drafts.writeEditorDraft)
+      .mockImplementationOnce(drafts.writeEditorDraft)
+    clearEditorDraft
+      .mockImplementationOnce(drafts.clearEditorDraft)
+      .mockImplementationOnce(drafts.clearEditorDraft)
     let resolveA
     let resolveB
     let committed
     api.updatePresentation
-      .mockImplementationOnce(() => new Promise((resolve) => { resolveA = resolve }))
-      .mockImplementationOnce((_id, body) => new Promise((resolve) => {
-        resolveB = () => { committed = JSON.parse(JSON.stringify(body)); resolve({ aggregateGeneration: 3 }) }
-      }))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveA = resolve
+          })
+      )
+      .mockImplementationOnce(
+        (_id, body) =>
+          new Promise((resolve) => {
+            resolveB = () => {
+              committed = JSON.parse(JSON.stringify(body))
+              resolve({ aggregateGeneration: 3 })
+            }
+          })
+      )
     const { result } = renderHook(() => useEditorSaveController({ isTemplate: false }))
     act(() => result.current.scheduleSave(snapshot('A'), 0))
     await settle()
     act(() => result.current.scheduleSave(snapshot('Newer B'), 1500))
-    await act(async () => { resolveA({ aggregateGeneration: 2 }); await Promise.resolve() })
+    await act(async () => {
+      resolveA({ aggregateGeneration: 2 })
+      await Promise.resolve()
+    })
     expect((await drafts.readEditorDraft('deck-1')).snapshot.title).toBe('Newer B')
     expect(result.current.saveStatus).toBe('saving')
     expect(result.current.saving).toBe(true)
-    await act(async () => { resolveB(); await result.current.flushAndWait() })
+    await act(async () => {
+      resolveB()
+      await result.current.flushAndWait()
+    })
     expect(committed).toMatchObject({ title: 'Newer B', aggregateGeneration: 2 })
     expect(await drafts.readEditorDraft('deck-1')).toBeNull()
     expect(result.current.saving).toBe(false)
@@ -422,7 +442,12 @@ describe('useEditorSaveController route ownership', () => {
     let resolveOld
     let committed
     api.updatePresentation
-      .mockImplementationOnce(() => new Promise((resolve) => { resolveOld = resolve }))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveOld = resolve
+          })
+      )
       .mockImplementationOnce((_id, body) => {
         committed = JSON.parse(JSON.stringify(body))
         return Promise.resolve({ aggregateGeneration: 8 })
@@ -432,7 +457,9 @@ describe('useEditorSaveController route ownership', () => {
     await settle()
     act(() => {
       result.current.resetForRoute()
-      usePresentationStore.setState({ presentation: { ...snapshot('Reopened route'), aggregateGeneration: 7 } })
+      usePresentationStore.setState({
+        presentation: { ...snapshot('Reopened route'), aggregateGeneration: 7 },
+      })
       result.current.adoptGeneration(7)
       result.current.scheduleSave({ ...snapshot('Reopened edit'), aggregateGeneration: 7 }, 0)
     })
@@ -440,9 +467,108 @@ describe('useEditorSaveController route ownership', () => {
       resolveOld({ aggregateGeneration: 99 })
       await result.current.flushAndWait()
     })
-    expect(committed).toMatchObject({ id: 'deck-1', title: 'Reopened edit', aggregateGeneration: 7 })
+    expect(committed).toMatchObject({
+      id: 'deck-1',
+      title: 'Reopened edit',
+      aggregateGeneration: 7,
+    })
     expect(usePresentationStore.getState().presentation.aggregateGeneration).toBe(8)
     expect(usePresentationStore.getState().saveConflict).toBeNull()
     expect(result.current.saveStatus).toBe('saved')
+  })
+
+  it('uses latest isTemplate=false closure when /editor/B queues behind in-flight /template/A PUT', async () => {
+    let resolveTemplateA
+    api.updateTemplate.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveTemplateA = resolve
+        })
+    )
+    api.updatePresentation.mockResolvedValueOnce({ aggregateGeneration: 2 })
+
+    const { result, rerender } = renderHook(
+      ({ isTemplate }) => useEditorSaveController({ isTemplate }),
+      { initialProps: { isTemplate: true } }
+    )
+
+    act(() => {
+      result.current.scheduleSave({ ...snapshot('Template A'), id: 'template-A' }, 0)
+    })
+    await settle()
+    expect(api.updateTemplate).toHaveBeenCalledTimes(1)
+    expect(api.updateTemplate.mock.calls[0][0]).toBe('template-A')
+
+    rerender({ isTemplate: false })
+    act(() => {
+      result.current.resetForRoute()
+      result.current.scheduleSave(
+        { ...snapshot('Deck B'), id: 'deck-B', aggregateGeneration: 1 },
+        0
+      )
+    })
+    await settle()
+    expect(api.updatePresentation).not.toHaveBeenCalled()
+
+    await act(async () => {
+      resolveTemplateA({ id: 'template-A' })
+      await result.current.flushAndWait()
+    })
+
+    expect(api.updateTemplate).toHaveBeenCalledTimes(1)
+    expect(api.updatePresentation).toHaveBeenCalledTimes(1)
+    expect(api.updatePresentation.mock.calls[0][0]).toBe('deck-B')
+    expect(api.updatePresentation.mock.calls[0][1]).toMatchObject({
+      id: 'deck-B',
+      title: 'Deck B',
+    })
+  })
+
+  it('uses latest isTemplate=false closure when /editor/B queues behind in-flight /template/A flush transport', async () => {
+    const { flushPendingSave } = await import('../use-editor-save-queue')
+    let resolveFetchA
+    const fetchMock = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveFetchA = resolve
+        })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    flushPendingSave.mockImplementationOnce((snap, { sendAsync }) => {
+      sendAsync(`/api/templates/${snap.id}`, JSON.stringify(snap))
+      return true
+    })
+    api.updatePresentation.mockResolvedValueOnce({ aggregateGeneration: 2 })
+
+    const { result, rerender } = renderHook(
+      ({ isTemplate }) => useEditorSaveController({ isTemplate }),
+      { initialProps: { isTemplate: true } }
+    )
+
+    act(() => {
+      result.current.scheduleSave({ ...snapshot('Template A'), id: 'template-A' }, 1500)
+      result.current.resetForRoute()
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/templates/template-A')
+
+    rerender({ isTemplate: false })
+    act(() => {
+      result.current.scheduleSave(
+        { ...snapshot('Deck B'), id: 'deck-B', aggregateGeneration: 1 },
+        0
+      )
+    })
+    await settle()
+    expect(api.updatePresentation).not.toHaveBeenCalled()
+
+    await act(async () => {
+      resolveFetchA({ ok: true, json: async () => ({ id: 'template-A' }) })
+      await result.current.flushAndWait()
+    })
+
+    expect(api.updateTemplate).not.toHaveBeenCalled()
+    expect(api.updatePresentation).toHaveBeenCalledTimes(1)
+    expect(api.updatePresentation.mock.calls[0][0]).toBe('deck-B')
   })
 })

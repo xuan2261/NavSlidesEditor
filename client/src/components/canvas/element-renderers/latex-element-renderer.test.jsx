@@ -11,7 +11,9 @@ describe('latex element renderer', () => {
 
   it('uses local vendor runtimes and escapes LaTeX/TikZ script-breakout content', () => {
     const latexHtml = generateLatexIframeHtml('</script><script>evil()</script>')
-    const tikzHtml = generateLatexIframeHtml('\\begin{tikzpicture}</script><script>evil()</script>\\end{tikzpicture}')
+    const tikzHtml = generateLatexIframeHtml(
+      '\\begin{tikzpicture}</script><script>evil()</script>\\end{tikzpicture}'
+    )
 
     for (const html of [latexHtml, tikzHtml]) {
       expect(html).toContain('/vendor/katex/dist/katex.min.css')
@@ -24,5 +26,19 @@ describe('latex element renderer', () => {
     expect(tikzHtml).toContain('/vendor/tikzjax/tikzjax.js')
     expect(tikzHtml).not.toContain('tikzjax.com')
     expect(tikzHtml).toContain('\\u003c/script>')
+  })
+
+  it('sanitizes textColor and fontSize and includes restrictive CSP meta tag', () => {
+    const html = generateLatexIframeHtml('x^2', {
+      textColor: 'red;}</style><script>alert(1)</script>',
+      fontSize: '18px;}</style><img src=x onerror=alert(2)>',
+    })
+
+    expect(html).toContain('color: #ffffff; font-size: 16px;')
+    expect(html).not.toContain('alert(1)')
+    expect(html).not.toContain('alert(2)')
+    expect(html).toContain('http-equiv="Content-Security-Policy"')
+    expect(html).toContain("default-src 'none'")
+    expect(html).toContain("connect-src 'none'")
   })
 })

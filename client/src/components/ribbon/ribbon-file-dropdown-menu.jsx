@@ -62,6 +62,7 @@ export default function FileDropdown({
   onSync,
   onHistory,
   pptxFidelity,
+  fidelityError,
   pptxConflict,
   pptxActions,
   pptxBusy,
@@ -178,7 +179,11 @@ export default function FileDropdown({
           anchorRef={triggerRef}
           onClose={closeMenu}
           className={`bg-card border border-border rounded-lg shadow-xl py-1 ${
-            pptxFidelity ? 'w-[min(520px,calc(100vw-16px))]' : 'w-[220px]'
+            pptxFidelity
+              ? 'w-[min(520px,calc(100vw-16px))]'
+              : fidelityError
+                ? 'w-[280px]'
+                : 'w-[220px]'
           }`}
           role="menu"
           ariaLabel="File menu"
@@ -237,7 +242,7 @@ export default function FileDropdown({
               <div className="mx-2 my-0.5 border-t border-border" />
             </div>
           ))}
-          {pptxFidelity && (
+          {pptxFidelity ? (
             <div className="p-2">
               <PptxFidelityPanel
                 contract={pptxFidelity}
@@ -247,7 +252,27 @@ export default function FileDropdown({
                 onReload={handleReloadPptxFidelity}
               />
             </div>
-          )}
+          ) : fidelityError ? (
+            <div className="p-2">
+              <aside
+                data-testid="pptx-fidelity-error"
+                role="alert"
+                className="space-y-2 rounded-lg border border-danger/40 bg-secondary p-3 text-xs text-text-primary"
+              >
+                <p className="font-medium">Unable to load PPTX fidelity</p>
+                <p className="text-text-secondary">{fidelityError}</p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="text-xs"
+                  disabled={pptxBusy}
+                  onClick={handleReloadPptxFidelity}
+                >
+                  Retry
+                </Button>
+              </aside>
+            </div>
+          ) : null}
         </RibbonFloatingOverlay>
       )}
     </div>

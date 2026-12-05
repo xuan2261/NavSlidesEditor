@@ -172,7 +172,7 @@ export default function SlideCanvas({
   const scaleRef = useRef(scale)
   const smartGuidesRef = useRef(smartGuidesEnabled)
   const rubberBandRef = useRef(null) // { startX, startY, currentX, currentY }
-  const [_rubberBand, setRubberBand] = useState(null) // render state
+  const [rubberBand, setRubberBand] = useState(null) // render state
   const [iconPaths, setIconPaths] = useState(_iconPathsCache || {})
   const commitCropRef = useRef(null)
 
@@ -574,14 +574,14 @@ export default function SlideCanvas({
           ))}
 
           {/* Rubber-band selection */}
-          {rubberBandRef.current && (
+          {rubberBand && (
             <div
               style={{
                 position: 'absolute',
-                left: Math.min(rubberBandRef.current.startX, rubberBandRef.current.currentX),
-                top: Math.min(rubberBandRef.current.startY, rubberBandRef.current.currentY),
-                width: Math.abs(rubberBandRef.current.currentX - rubberBandRef.current.startX),
-                height: Math.abs(rubberBandRef.current.currentY - rubberBandRef.current.startY),
+                left: Math.min(rubberBand.startX, rubberBand.currentX),
+                top: Math.min(rubberBand.startY, rubberBand.currentY),
+                width: Math.abs(rubberBand.currentX - rubberBand.startX),
+                height: Math.abs(rubberBand.currentY - rubberBand.startY),
                 border: '1.5px dashed #6366f1',
                 background: 'rgba(99, 102, 241, 0.08)',
                 zIndex: 998,

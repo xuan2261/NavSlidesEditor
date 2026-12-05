@@ -44,4 +44,23 @@ describe('chart element renderer', () => {
       spy.mockRestore()
     }
   })
+
+  it('allowlists chartType, serializes via JSON, and sets a restrictive CSP meta tag', () => {
+    const { container } = render(
+      <ChartRenderer
+        element={{
+          chartType: "bar',data:{}});alert(1);//</script><script>evil()</script>",
+          chartData: { labels: ['A'], datasets: [{ label: 'S1', data: [1] }] },
+        }}
+      />
+    )
+
+    const srcDoc = container.querySelector('iframe').getAttribute('srcdoc')
+    expect(srcDoc).toContain('type:"bar"')
+    expect(srcDoc).not.toContain('alert(1)')
+    expect(srcDoc).not.toContain('evil()')
+    expect(srcDoc).toContain('http-equiv="Content-Security-Policy"')
+    expect(srcDoc).toContain("default-src 'none'")
+    expect(srcDoc).toContain("connect-src 'none'")
+  })
 })

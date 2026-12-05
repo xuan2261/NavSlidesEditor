@@ -124,6 +124,7 @@ export default function RibbonHeaderBar({
   onPresent,
   onPresentCurrent,
   pptxFidelity,
+  fidelityError,
   pptxConflict,
   pptxActions,
   pptxBusy,
@@ -157,6 +158,7 @@ export default function RibbonHeaderBar({
           onSync={onSync}
           onHistory={onHistory}
           pptxFidelity={pptxFidelity}
+          fidelityError={fidelityError}
           pptxConflict={pptxConflict}
           pptxActions={pptxActions}
           pptxBusy={pptxBusy}

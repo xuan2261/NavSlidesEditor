@@ -221,4 +221,23 @@ describe('FileDropdown', () => {
     expect(onClearPptxConflict).toHaveBeenCalledOnce()
     expect(onReloadPptxFidelity).toHaveBeenCalledOnce()
   })
+
+  it('renders a compact retry alert when fidelityError is set and pptxFidelity is absent', () => {
+    const onReloadPptxFidelity = vi.fn()
+    render(
+      <FileDropdown
+        pptxFidelity={null}
+        fidelityError="Network error loading fidelity"
+        onReloadPptxFidelity={onReloadPptxFidelity}
+      />
+    )
+
+    fireEvent.mouseDown(screen.getByLabelText('File menu'))
+    const alert = screen.getByTestId('pptx-fidelity-error')
+    expect(alert.getAttribute('role')).toBe('alert')
+    expect(alert.textContent).toContain('Network error loading fidelity')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(onReloadPptxFidelity).toHaveBeenCalledOnce()
+  })
 })

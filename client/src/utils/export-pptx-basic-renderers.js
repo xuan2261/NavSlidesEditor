@@ -23,6 +23,7 @@ import {
 } from './export-pptx-core'
 import { buildTicks, parseDatePos } from 'revealjs-shared/src/timeline-utils.js'
 import { resolveChartAuthoringOptions } from 'revealjs-shared/src/chart-authoring-options.js'
+import { extractSemanticTextRuns } from './export-pptx-semantic-text'
 
 function effectiveFontSize(element) {
   const fit = Number(element?._pptxImportMeta?.fitFontSizePx)
@@ -33,7 +34,7 @@ function resolvePptxColor(value, elementType, field, tokens, fallbackValue) {
   return resolveColorForTokens(value, elementType, field, tokens) || fallbackValue
 }
 
-export function addTextElement(slide, element, bounds, designTokens) {
+export function addTextElement(slide, element, bounds, designTokens, pptxSemantic) {
   const fontSize = effectiveFontSize(element)
   const textColor = resolvePptxColor(
     element.textColor,
@@ -42,12 +43,20 @@ export function addTextElement(slide, element, bounds, designTokens) {
     designTokens,
     '#ffffff'
   )
-  const runs = htmlToPptTextRuns(element.content || '', {
+  let runs = htmlToPptTextRuns(element.content || '', {
     align: element.textAlign,
     color: textColor,
     fontFace: element.fontFamily,
     fontSize,
   })
+  if (!runs.length && (element.pptxTextDocument || (element.pptxInstanceId && pptxSemantic))) {
+    runs = extractSemanticTextRuns(element, pptxSemantic, {
+      align: element.textAlign,
+      color: textColor,
+      fontFace: element.fontFamily,
+      fontSizePt: toPptFontSize(fontSize),
+    })
+  }
   if (!runs.length) return
 
   const baseColor = normalizeCssColor(textColor, DEFAULT_TEXT_COLOR)
@@ -73,7 +82,15 @@ export function addImageElement(slide, element, bounds, resolution, layout) {
   if (borderOverlay) slide.addShape('rect', borderOverlay)
 }
 
-export function addShapeElement(slide, element, bounds, designTokens, resolution, layout) {
+export function addShapeElement(
+  slide,
+  element,
+  bounds,
+  designTokens,
+  resolution,
+  layout,
+  pptxSemantic
+) {
   const shapeType = getShapeType(element.shape)
   // pptxgenjs draws a solid fill; for an imported gradient shape (fill is the
   // 'gradient' sentinel) use the first stop color so the export keeps the
@@ -116,7 +133,11 @@ export function addShapeElement(slide, element, bounds, designTokens, resolution
 
   slide.addShape(shapeType || 'rect', shapeOptions)
 
-  if (element.text || element.textHtml) {
+  const hasSemanticText =
+    !element.text &&
+    !element.textHtml &&
+    Boolean(element.pptxTextDocument || (element.pptxInstanceId && pptxSemantic))
+  if (element.text || element.textHtml || hasSemanticText) {
     const fontSize = effectiveFontSize(element)
     const resolvedTextColor = resolvePptxColor(
       element.textColor,
@@ -137,7 +158,7 @@ export function addShapeElement(slide, element, bounds, designTokens, resolution
       fit: 'shrink',
       rotate: element.rotation || 0,
     }
-    const runs = element.textHtml
+    let runs = element.textHtml
       ? htmlToPptTextRuns(element.textHtml, {
           align: element.textAlign || 'center',
           color: resolvedTextColor,
@@ -145,6 +166,14 @@ export function addShapeElement(slide, element, bounds, designTokens, resolution
           fontSize,
         })
       : []
+    if (!runs.length && hasSemanticText) {
+      runs = extractSemanticTextRuns(element, pptxSemantic, {
+        align: element.textAlign || 'center',
+        color: resolvedTextColor,
+        fontFace: element.fontFamily,
+        fontSizePt: toPptFontSize(fontSize),
+      })
+    }
     if (runs.length || element.text) slide.addText(runs.length ? runs : element.text, textOptions)
   }
 }

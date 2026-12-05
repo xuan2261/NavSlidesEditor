@@ -1,6 +1,6 @@
 import React from 'react'
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import PptxImportReportPanel from './pptx-import-report-panel'
 
 describe('PptxImportReportPanel', () => {
@@ -58,9 +58,7 @@ describe('PptxImportReportPanel', () => {
         unsupportedFeatureCount: 0,
         omittedCount: 0,
       },
-      diagnostics: [
-        { type: 'emf-converted-to-png', slideIndex: 0 },
-      ],
+      diagnostics: [{ type: 'emf-converted-to-png', slideIndex: 0 }],
     }
 
     render(
@@ -83,5 +81,26 @@ describe('PptxImportReportPanel', () => {
     expect(summary.textContent).toContain('emf-converted-to-png (1)')
     expect(summary.textContent).toContain('raster PNG preview')
     expect(summary.textContent).not.toContain('native vector editable')
+  })
+
+  it('renders an accessible dismiss button when onDismiss is provided', () => {
+    const onDismiss = vi.fn()
+    render(
+      <PptxImportReportPanel
+        presentation={{
+          id: 'p4',
+          _pptxImportReport: {
+            schemaVersion: 1,
+            summary: { warningCount: 1, byType: { 'media-missing': 1 }, omittedCount: 0 },
+          },
+        }}
+        onDismiss={onDismiss}
+      />
+    )
+
+    const btn = screen.getByTestId('pptx-import-report-dismiss')
+    expect(btn.getAttribute('aria-label')).toBe('Dismiss import diagnostics')
+    fireEvent.click(btn)
+    expect(onDismiss).toHaveBeenCalledTimes(1)
   })
 })

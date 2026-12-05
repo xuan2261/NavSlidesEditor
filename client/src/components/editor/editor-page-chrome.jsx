@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import RibbonHeaderBar from '../ribbon/ribbon-header-bar'
 import QuickAccessToolbar from '../QuickAccessToolbar'
 import EditorModals from '../EditorModals'
@@ -10,6 +11,12 @@ import { presentInWindow } from '../../utils/generateHTML'
 import { showNotice } from '../../utils/app-feedback'
 
 export function EditorPageHeader({ c }) {
+  const [dismissedReportForId, setDismissedReportForId] = useState(null)
+  const reportPresentationKey = c.presentation?.id ?? '__active__'
+  const showImportReport =
+    Boolean(c.presentation?._pptxImportReport || c.presentation?.pptxSourceAvailable) &&
+    dismissedReportForId !== reportPresentationKey
+
   return (
     <>
       <EditorHeader
@@ -58,6 +65,7 @@ export function EditorPageHeader({ c }) {
             onPresent={() => presentInWindow(c.presentation)}
             onPresentCurrent={c.startSlideshowCurrent}
             pptxFidelity={c.pptxFidelity}
+            fidelityError={c.fidelityError}
             pptxConflict={c.pptxExportConflict}
             pptxBusy={c.pptxFidelityLoading}
             onClearPptxConflict={c.clearPptxExportConflict}
@@ -70,9 +78,10 @@ export function EditorPageHeader({ c }) {
           />
         }
       />
-      {c.presentation?._pptxImportReport || c.presentation?.pptxSourceAvailable ? (
+      {showImportReport ? (
         <PptxImportReportPanel
           presentation={c.presentation}
+          onDismiss={() => setDismissedReportForId(reportPresentationKey)}
           className="max-h-32 shrink-0 overflow-auto border-b border-border bg-card px-4 py-2"
         />
       ) : null}

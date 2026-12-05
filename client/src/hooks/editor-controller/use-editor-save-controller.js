@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushPendingSave } from '../use-editor-save-queue'
 import { usePresentationStore } from '../../stores/presentation-store'
 import { normalizePresentationNotes } from '../../utils/slide-notes'
@@ -52,6 +52,7 @@ export function useEditorSaveController({ isTemplate, onGenerationAdopted }) {
   const exportInFlightRef = useRef(null)
   const idleWaitersRef = useRef([])
   const mountedRef = useRef(true)
+  const processQueueRef = useRef(null)
   const draftSessionIdRef = useRef(
     globalThis.crypto?.randomUUID?.() ||
       `draft-${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -152,10 +153,14 @@ export function useEditorSaveController({ isTemplate, onGenerationAdopted }) {
       successor?.routeEpoch === routeEpochRef.current &&
       !usePresentationStore.getState().saveConflict
     ) {
-      void processQueue()
+      void processQueueRef.current?.()
     }
     notifyIdle(ok)
   }, [notifyIdle, persist])
+
+  useLayoutEffect(() => {
+    processQueueRef.current = processQueue
+  }, [processQueue])
 
   const scheduleSave = useCallback(
     (snapshot, delayMs = 1500, { preserveIdempotencyKey = false } = {}) => {
@@ -275,7 +280,7 @@ export function useEditorSaveController({ isTemplate, onGenerationAdopted }) {
           queueRef.current?.routeEpoch === routeEpochRef.current &&
           !usePresentationStore.getState().saveConflict
         ) {
-          void processQueue()
+          void processQueueRef.current?.()
         }
         notifyIdle()
       }
@@ -344,7 +349,7 @@ export function useEditorSaveController({ isTemplate, onGenerationAdopted }) {
       if (queueRef.current && isOversizeSnapshot(queueRef.current.snapshot)) return false
       return true
     },
-    [clearResetTimer, isTemplate, notifyIdle, onGenerationAdopted, processQueue]
+    [clearResetTimer, isTemplate, notifyIdle, onGenerationAdopted]
   )
 
   const flushAndWait = useCallback(async () => {
