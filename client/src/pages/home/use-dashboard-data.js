@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../utils/api'
 import { showError } from '../../utils/app-feedback'
-import { getDesignTokensForRevealTheme } from 'revealjs-shared'
+import { getDesignTokensForRevealTheme } from 'revealjs-shared/src/theme-presets.js'
 import { PRESET_THEMES } from './home-page-presets'
 
 export function useDashboardData({ onOpen }) {

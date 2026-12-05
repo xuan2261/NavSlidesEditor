@@ -84,6 +84,7 @@ export default defineConfig({
       'revealjs-shared/src/chart-authoring-options.js',
       'revealjs-shared/src/svg-paint-overrides.js',
       'revealjs-shared/src/rich-text-style-sanitizer.js',
+      'revealjs-shared/src/theme-presets.js',
     ],
   },
   build: {
