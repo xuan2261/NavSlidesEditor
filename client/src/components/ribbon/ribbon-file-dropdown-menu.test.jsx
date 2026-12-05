@@ -170,12 +170,20 @@ describe('FileDropdown', () => {
   })
 
   it('dismisses the File menu and restores trigger focus before a pending Original download finishes', () => {
-    render(<FileDropdown pptxFidelity={{
-      fidelity: { status: 'source-backed', editabilityTier: 'structural-mvp' },
-      exports: { original: { available: true }, validatedEdited: { available: false }, reconstructed: { available: true } },
-      officeCli: { available: true },
-    }}
-      pptxActions={{ downloadOriginal: () => new Promise(() => {}) }} />)
+    render(
+      <FileDropdown
+        pptxFidelity={{
+          fidelity: { status: 'source-backed', editabilityTier: 'structural-mvp' },
+          exports: {
+            original: { available: true },
+            validatedEdited: { available: false },
+            reconstructed: { available: true },
+          },
+          officeCli: { available: true },
+        }}
+        pptxActions={{ downloadOriginal: () => new Promise(() => {}) }}
+      />
+    )
     const trigger = screen.getByRole('button', { name: 'File menu' })
     fireEvent.mouseDown(trigger)
     fireEvent.click(screen.getByRole('button', { name: 'Download Original' }))
@@ -183,5 +191,34 @@ describe('FileDropdown', () => {
     expect(document.activeElement).toBe(trigger)
     fireEvent.mouseDown(trigger)
     expect(screen.getByRole('menuitem', { name: 'Export Project' })).toBeTruthy()
+  })
+
+  it('surfaces FidelityRecoveryPanel on pptxConflict and clears + reloads when Reload and review is clicked', () => {
+    const onClearPptxConflict = vi.fn()
+    const onReloadPptxFidelity = vi.fn()
+    render(
+      <FileDropdown
+        pptxFidelity={{
+          fidelity: { status: 'source-backed', editabilityTier: 'structural-mvp' },
+          exports: {
+            original: { available: true },
+            validatedEdited: { available: true },
+            reconstructed: { available: true },
+          },
+          officeCli: { available: true },
+        }}
+        pptxConflict={{ status: 409, code: 'STALE_GENERATION', message: 'Revision changed' }}
+        onClearPptxConflict={onClearPptxConflict}
+        onReloadPptxFidelity={onReloadPptxFidelity}
+        pptxActions={{}}
+      />
+    )
+    fireEvent.mouseDown(screen.getByLabelText('File menu'))
+    expect(screen.getByRole('alert').textContent).toContain('Revision conflict')
+    expect(screen.getByRole('alert').textContent).toContain('Nothing was overwritten')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reload and review' }))
+    expect(onClearPptxConflict).toHaveBeenCalledOnce()
+    expect(onReloadPptxFidelity).toHaveBeenCalledOnce()
   })
 })

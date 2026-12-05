@@ -3,10 +3,25 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import QRCode from 'qrcode'
 import { build } from 'esbuild'
 import { chromium } from 'playwright'
-import { renderElementFallbackDataUri } from './export-pptx-raster'
+import { buildChartSrcdoc, renderElementFallbackDataUri } from './export-pptx-raster'
 
 describe('export-pptx-raster', () => {
   afterEach(() => vi.restoreAllMocks())
+
+  it('allowlists chartType and escapes < in buildChartSrcdoc JSON payloads', () => {
+    const srcdoc = buildChartSrcdoc({
+      chartType: 'bar</script><script>alert(1)</script>',
+      chartData: {
+        labels: ['</script><script>alert(2)</script>'],
+        datasets: [{ label: '</script><img onerror=alert(3)>', data: [10] }],
+      },
+    })
+
+    expect(srcdoc).toContain('type:"bar"')
+    expect(srcdoc).not.toContain('</script><script>')
+    expect(srcdoc).not.toContain('</script><img')
+    expect(srcdoc).toContain('\\u003c/script>')
+  })
 
   it('returns no QR raster when QR generation rejects so the caller can insert a placeholder', async () => {
     vi.spyOn(QRCode, 'toDataURL').mockRejectedValueOnce(new Error('QR payload is too large'))
@@ -52,6 +67,34 @@ describe('export-pptx-raster', () => {
         const poster = await window.PptxCapture.resolveClientPptxPoster(
           'data:image/svg+xml;base64,' + btoa(svg.replace('<rect ', '<rect fill="#2563eb" '))
         )
+        const capturedSources = []
+        const origSrcDesc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src')
+        Object.defineProperty(HTMLImageElement.prototype, 'src', {
+          configurable: true,
+          get() {
+            return origSrcDesc.get.call(this)
+          },
+          set(val) {
+            capturedSources.push(String(val))
+            origSrcDesc.set.call(this, val)
+          },
+        })
+        let markdown
+        try {
+          markdown = await window.PptxCapture.renderElementFallbackDataUri({
+            type: 'markdown',
+            width: 200,
+            height: 80,
+            content:
+              '# Safe\n\n[Link](javascript:alert(1))\n\n<script>window.compromised=true</script><img src="x" onerror="window.compromised=true"/>',
+          })
+        } finally {
+          Object.defineProperty(HTMLImageElement.prototype, 'src', origSrcDesc)
+        }
+        const markdownSvgUri = capturedSources.find((src) =>
+          src.startsWith('data:image/svg+xml;base64,')
+        )
+        const markdownSvg = markdownSvgUri ? atob(markdownSvgUri.split(',')[1]) : ''
         window.parentProbe = 'protected'
         const html = await window.PptxCapture.renderElementFallbackDataUri({
           type: 'html',
@@ -84,6 +127,8 @@ describe('export-pptx-raster', () => {
         return {
           painted: await pixels(painted),
           poster: await pixels(poster),
+          markdownOk: typeof markdown === 'string' && markdown.startsWith('data:image/png;base64,'),
+          markdownSvg,
           html: await pixels(html),
           parentProbe: window.parentProbe,
           compromised: window.compromised === true,
@@ -92,6 +137,11 @@ describe('export-pptx-raster', () => {
       expect(observed.painted).toMatchObject({ width: 480, height: 320 })
       expect(observed.painted.blue).toBeGreaterThan(10000)
       expect(observed.poster.blue).toBeGreaterThan(10000)
+      expect(observed.markdownOk).toBe(true)
+      expect(observed.markdownSvg).toContain('<h1>Safe</h1>')
+      expect(observed.markdownSvg).not.toContain('<script')
+      expect(observed.markdownSvg).not.toContain('onerror=')
+      expect(observed.markdownSvg).not.toContain('javascript:')
       expect(observed.html.blue).toBeGreaterThan(10000)
       expect(observed.parentProbe).toBe('protected')
       expect(observed.compromised).toBe(false)

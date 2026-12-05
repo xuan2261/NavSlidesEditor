@@ -189,10 +189,12 @@ async function drainPackageCompatibilityOutbox({ signal } = {}) {
       } catch (error) {
         if (signal?.aborted) throw error
         for (const write of candidateWrites) {
+          signal?.throwIfAborted()
           try {
             const currentStore = await getReadablePackageStore()
             const didApply = await withPresentations(
               (presentations) => {
+                signal?.throwIfAborted()
                 if (!isCapturedWriteCurrent(currentStore, write)) return false
                 applyCompatibilityWrites(presentations, [write])
                 return true
@@ -202,6 +204,7 @@ async function drainPackageCompatibilityOutbox({ signal } = {}) {
             if (didApply) applied.push(write)
             else obsolete.push(write)
           } catch (innerError) {
+            if (signal?.aborted) throw innerError
             poisoned.push({
               write: structuredClone(write),
               id: write?.id,

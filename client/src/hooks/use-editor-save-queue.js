@@ -24,16 +24,19 @@ export function saveUrlFor(id, isTemplate) {
 // dispatched. The caller is responsible for nulling its queue reference before
 // invoking this so a double trigger (unmount + tab-close) sends at most once.
 //
-// `sendKeepalive(url, body)` and `sendSync(url, body)` are injected so the
-// decision logic (URL routing + size-based transport selection) is unit
-// testable without a real network or DOM.
+// `sendKeepalive(url, body)`, `sendSync(url, body)`, and `sendAsync(url, body)`
+// are injected so the decision logic (URL routing + size-based transport
+// selection) is unit testable without a real network or DOM.
 function utf8ByteLength(value) {
   if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(value).byteLength
   if (typeof Blob !== 'undefined') return new Blob([value]).size
   return value.length
 }
 
-export function flushPendingSave(snapshot, { isTemplate, sendKeepalive, sendSync } = {}) {
+export function flushPendingSave(
+  snapshot,
+  { isTemplate, sendKeepalive, sendSync, sendAsync } = {}
+) {
   if (!snapshot?.id) return false
 
   const body = JSON.stringify(snapshot)
@@ -43,6 +46,10 @@ export function flushPendingSave(snapshot, { isTemplate, sendKeepalive, sendSync
   if (oversize) {
     if (typeof sendSync === 'function') {
       sendSync(url, body)
+      return true
+    }
+    if (typeof sendAsync === 'function') {
+      sendAsync(url, body)
       return true
     }
     return false

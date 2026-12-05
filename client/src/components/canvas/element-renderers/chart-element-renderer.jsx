@@ -20,6 +20,8 @@ export function ChartRenderer({ element, chartDocument, isSelected, isDragging, 
       <NativeChartRenderer
         chartDocument={canonicalChart}
         theme={element.pptxTextContext?.theme}
+        width={element.width}
+        height={element.height}
         {...{ isSelected, isDragging }}
       />
     )

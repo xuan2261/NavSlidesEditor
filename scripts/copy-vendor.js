@@ -37,46 +37,69 @@ const localSpecs = [
 ]
 
 const chalkboardImages = [
-  'blackboard.png',
-  'whiteboard.png',
-  'sponge.png',
-  'boardmarker-black.png',
-  'boardmarker-blue.png',
-  'boardmarker-green.png',
-  'boardmarker-orange.png',
-  'boardmarker-purple.png',
-  'boardmarker-red.png',
-  'boardmarker-yellow.png',
-  'chalk-white.png',
-  'chalk-blue.png',
-  'chalk-red.png',
-  'chalk-green.png',
-  'chalk-orange.png',
-  'chalk-purple.png',
-  'chalk-yellow.png',
+  ['blackboard.png', 'a29572c59cb29034525dfd7962d134984bd05bf1f68375eeea1bc5858b641d05'],
+  ['whiteboard.png', '843b8ee837b0600704f810374864c2427bf58eea87f0c69aa20dc5806a2c17d3'],
+  ['sponge.png', '5433ff456b5de3de20659d4ffb8d6132ad22198050247240cace95ffae68992b'],
+  ['boardmarker-black.png', '44438a0230ec371aa945dcf8819c635472ccf4a91c757bae8b3605aa3756160b'],
+  ['boardmarker-blue.png', '27b1f757dc5ea53458991fe2bfbef7c66db5b7915599aefa547fed2d106c6f21'],
+  ['boardmarker-green.png', 'ce2cc7c6d98df77ffbcd56bafe3416b2d03183aa76778869001c9cc087b4cca9'],
+  ['boardmarker-orange.png', '71495797092fe029a70c686d83e2c2eda9a186c5d7d49b7cb1d3c545228960a7'],
+  ['boardmarker-purple.png', '0641fd613549e956f9d95699ecbf56d6c557b5d93aa5201df1cbb643d7296a75'],
+  ['boardmarker-red.png', 'f56f656ac5d1ae18e281ddd01c89d4d6a418b81d599a1e456853688f1d0af998'],
+  ['boardmarker-yellow.png', 'b650a374ca94ee2759fc4d1b9692f54a418d8faceee6663731fc7f4873c363ee'],
+  ['chalk-white.png', '6378a85ebb52e555d0e62b5eeca06722215d46e0a9c86650603cfbdee6bd0b99'],
+  ['chalk-blue.png', '63cddc729fbbaad11f79118959f9e0ccc735121afce34d357047abc7a3b83ab5'],
+  ['chalk-red.png', 'bd0d2e4471757207768cda07589bc3cdc4fb438086e3ae187fb0f1f14ab7e05f'],
+  ['chalk-green.png', 'dbc274f5d8c97f3d22a434167fc7316a0de24ae6caa834023cf303b93fac2656'],
+  ['chalk-orange.png', '32d61a0304af75d17631b9d5648a5774ad20ef6e80d92525a6b2dc06fcbb499f'],
+  ['chalk-purple.png', 'ed347b7356ddd84e2b118ed4bc5eb7e17fa2d622ca09907847f4e2a6b9d89a60'],
+  ['chalk-yellow.png', '69383f686134a2b6fcbc1c6d2fc466b3c38ced6b98454ff3832e638d2000d2d1'],
 ]
 
-const remoteItems = [
-  ['https://cdn.jsdelivr.net/npm/reveal.js-menu@2.1.0/menu.js', 'reveal-plugins/menu/menu.js'],
-  ['https://cdn.jsdelivr.net/npm/reveal.js-menu@2.1.0/menu.css', 'reveal-plugins/menu/menu.css'],
+const remoteSpecs = [
   [
-    'https://cdn.jsdelivr.net/npm/reveal.js-plugins@4.6.0/chalkboard/plugin.js',
+    'reveal.js-menu@2.1.0/menu.js',
+    'reveal-plugins/menu/menu.js',
+    '975e1d92515c5b99966abeb0ffd29a5b47d655eadfde662bed6b74fab5f31400',
+  ],
+  [
+    'reveal.js-menu@2.1.0/menu.css',
+    'reveal-plugins/menu/menu.css',
+    'd1f53c1ca2da4e38337da57d0a04aa6ec37c8a5037ce8eb32b533aae58142ddf',
+  ],
+  [
+    'reveal.js-plugins@4.6.0/chalkboard/plugin.js',
     'reveal-plugins/chalkboard/plugin.js',
+    'd5bf7561a8403d88e71c9a5926b24d5b9d40b9dbb3c05af5421078030fc42f5b',
   ],
   [
-    'https://cdn.jsdelivr.net/npm/reveal.js-plugins@4.6.0/customcontrols/plugin.js',
+    'reveal.js-plugins@4.6.0/customcontrols/plugin.js',
     'reveal-plugins/customcontrols/plugin.js',
+    '6abed8a29653e85cb1d214111f96bbad4d9776320ea3f627135d06c0c1590724',
   ],
   [
-    'https://cdn.jsdelivr.net/npm/reveal.js-plugins@4.6.0/customcontrols/style.css',
+    'reveal.js-plugins@4.6.0/customcontrols/style.css',
     'reveal-plugins/customcontrols/style.css',
+    '9f8f88a5bf34ffd7636c8f5a30de7e6a469c22627c396e1773d7ec0d7ef58ff0',
   ],
-  ['https://cdn.jsdelivr.net/npm/mermaid@11.12.2/dist/mermaid.min.js', 'mermaid/mermaid.min.js'],
-  ...chalkboardImages.map((image) => [
-    `https://cdn.jsdelivr.net/npm/reveal.js-plugins@4.6.0/chalkboard/img/${image}`,
+  [
+    'mermaid@11.12.2/dist/mermaid.min.js',
+    'mermaid/mermaid.min.js',
+    'd0830a6c05546e9edb8fe20a8f545f3e0dc7c4c3134d584bad9c13a99d7a71e0',
+  ],
+  ...chalkboardImages.map(([image, sha256]) => [
+    `reveal.js-plugins@4.6.0/chalkboard/img/${image}`,
     `reveal-plugins/chalkboard/img/${image}`,
+    sha256,
   ]),
-].map(([url, destination]) => ({ url, destination }))
+]
+
+const remoteItems = remoteSpecs.map(([npmPath, destination, sha256]) => ({
+  url: `https://cdn.jsdelivr.net/npm/${npmPath}`,
+  fallbackUrls: [`https://unpkg.com/${npmPath}`],
+  destination,
+  sha256,
+}))
 
 async function buildQrCodeBundle(output) {
   await build({
@@ -121,7 +144,9 @@ async function main() {
       destination: 'qrcode/qrcode.min.js',
     })
     localItems.push(...(await buildEducationRuntime(path.join(generatedDir, 'education'))))
-    localItems.push(...(await buildPptxSemanticOutputRuntime(path.join(generatedDir, 'semantic-output'))))
+    localItems.push(
+      ...(await buildPptxSemanticOutputRuntime(path.join(generatedDir, 'semantic-output')))
+    )
 
     const manifest = await publishVendorAssets({
       rootDir,
@@ -136,7 +161,11 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error.message)
-  process.exitCode = 1
-})
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(error.message)
+    process.exitCode = 1
+  })
+}
+
+module.exports = { remoteItems }

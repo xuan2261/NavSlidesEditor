@@ -3,7 +3,12 @@ import { pushHistory } from '../../utils/history-stack'
 import { reconcileSelectionAfterHistory } from '../../utils/history-selection-reconciler'
 import { resolveHistoryAuthoringSlide } from '../../utils/history-authoring-slide'
 import semantic from 'revealjs-shared/src/pptx-semantic-presentation.js'
-import { semanticInstances, semanticInstance, semanticDefinition, replaceSemanticRecords } from 'revealjs-shared/src/pptx-semantic-records.js'
+import {
+  semanticInstances,
+  semanticInstance,
+  semanticDefinition,
+  replaceSemanticRecords,
+} from 'revealjs-shared/src/pptx-semantic-records.js'
 
 import { cloneHistorySnapshot } from './editor-history-snapshot'
 
@@ -27,9 +32,14 @@ export function useEditorHistoryController({
   const redoStackRef = useRef([])
   const pendingSnapshotRef = useRef(null)
   const applyingUndoRef = useRef(false)
+  const metadataSyncRef = useRef(null)
   const seededRef = useRef(false)
   const [hasChanges, setHasChanges] = useState(false)
   const [availability, setAvailability] = useState({ canUndo: false, canRedo: false })
+
+  const markMetadataSync = useCallback((nextPresentation) => {
+    metadataSyncRef.current = nextPresentation
+  }, [])
 
   const publishHistoryState = useCallback(() => {
     if (window.__E2E__) window.__NAVSLIDES_E2E_HISTORY_LENGTH = historyRef.current.length
@@ -41,7 +51,10 @@ export function useEditorHistoryController({
 
   const commitPendingSnapshot = useCallback(() => {
     if (pendingSnapshotRef.current === null) return
-    historyRef.current = pushHistory(historyRef.current, cloneHistorySnapshot(pendingSnapshotRef.current))
+    historyRef.current = pushHistory(
+      historyRef.current,
+      cloneHistorySnapshot(pendingSnapshotRef.current)
+    )
     pendingSnapshotRef.current = null
   }, [])
 
@@ -70,6 +83,10 @@ export function useEditorHistoryController({
     }
     if (applyingUndoRef.current) {
       applyingUndoRef.current = false
+      return
+    }
+    if (metadataSyncRef.current === presentation) {
+      metadataSyncRef.current = null
       return
     }
     pendingSnapshotRef.current = presentation
@@ -133,6 +150,13 @@ export function useEditorHistoryController({
       // Public consumers may mutate shell fields even when no semantic child
       // exists. Never publish a shell retained by undo/redo.
       let restored = cloneHistorySnapshot(state)
+      if (
+        Number.isSafeInteger(presentation?.aggregateGeneration) &&
+        (!Number.isSafeInteger(restored.aggregateGeneration) ||
+          presentation.aggregateGeneration > restored.aggregateGeneration)
+      ) {
+        restored = { ...restored, aggregateGeneration: presentation.aggregateGeneration }
+      }
       if (state.pptxSemantic && presentation?.pptxSemantic) {
         let patchInstances = null
         let patchDefinitions = null
@@ -141,8 +165,14 @@ export function useEditorHistoryController({
         for (const [id, instance] of semanticInstances(presentation.pptxSemantic)) {
           if (semanticInstance(state.pptxSemantic, id)) continue
           patchDefinitions ??= {}
-          if (!semanticDefinition(state.pptxSemantic, instance.definitionId) && !patchDefinitions[instance.definitionId]) {
-            patchDefinitions[instance.definitionId] = semanticDefinition(presentation.pptxSemantic, instance.definitionId)
+          if (
+            !semanticDefinition(state.pptxSemantic, instance.definitionId) &&
+            !patchDefinitions[instance.definitionId]
+          ) {
+            patchDefinitions[instance.definitionId] = semanticDefinition(
+              presentation.pptxSemantic,
+              instance.definitionId
+            )
           }
           patchInstances ??= {}
           patchInstances[id] = {
@@ -212,6 +242,7 @@ export function useEditorHistoryController({
     handleRedo,
     handleUndo,
     hasChanges,
+    markMetadataSync,
     seedHistory,
   }
 }

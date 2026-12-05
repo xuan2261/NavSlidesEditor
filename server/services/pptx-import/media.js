@@ -124,7 +124,9 @@ async function persistImageBuffer(buffer, hintedMime, uploadsDir = UPLOADS_DIR, 
 }
 
 async function persistZipMediaRef(mediaIndex, ref, uploadsDir = UPLOADS_DIR, options = {}) {
-  const normalized = String(ref || '').replace(/\\/g, '/').replace(/^\/+/, '')
+  const normalized = String(ref || '')
+    .replace(/\\/g, '/')
+    .replace(/^\/+/, '')
   const entry = mediaIndex.files.get(normalized)
   if (!entry) return { url: null, warning: { code: 'media-ref-missing', ref: normalized } }
   options.signal?.throwIfAborted?.()
@@ -133,7 +135,9 @@ async function persistZipMediaRef(mediaIndex, ref, uploadsDir = UPLOADS_DIR, opt
 }
 
 async function persistMediaBlob(mediaIndex, ref, uploadsDir = UPLOADS_DIR, options = {}) {
-  const normalized = String(ref || '').replace(/\\/g, '/').replace(/^\/+/, '')
+  const normalized = String(ref || '')
+    .replace(/\\/g, '/')
+    .replace(/^\/+/, '')
   const entry = mediaIndex.files.get(normalized)
   if (!entry) return { url: null, warning: { code: 'media-ref-missing', ref: normalized } }
   options.signal?.throwIfAborted?.()
@@ -147,7 +151,9 @@ async function persistMediaBlob(mediaIndex, ref, uploadsDir = UPLOADS_DIR, optio
   }
 
   const { fileTypeFromBuffer } = await import('file-type')
-  const detected = await fileTypeFromBuffer(Uint8Array.from(buffer))
+  const detected = await fileTypeFromBuffer(
+    new Uint8Array(buffer.buffer, buffer.byteOffset, Math.min(buffer.byteLength, 4100))
+  )
   let detectedExt = detected?.ext
   if (detectedExt === 'jpg' && ext === 'jpeg') detectedExt = 'jpeg'
   if (detectedExt === 'ogx' && ext === 'ogg') detectedExt = 'ogg'

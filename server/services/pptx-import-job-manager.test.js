@@ -38,7 +38,11 @@ describe('pptx import job manager', () => {
 
     manager.attachSseClient(jobId, a)
     manager.attachSseClient(jobId, b)
-    manager.emitProgress(jobId, { stage: 'mapping', percent: 42, message: 'Processing slide 1 of 2' })
+    manager.emitProgress(jobId, {
+      stage: 'mapping',
+      percent: 42,
+      message: 'Processing slide 1 of 2',
+    })
     manager.completeJob(jobId, { presentation: { slides: [] } })
 
     expect(a.chunks.join('')).toContain('event: progress')
@@ -130,5 +134,54 @@ describe('pptx import job manager', () => {
 
     manager.settleOperation(jobId)
     expect(manager.createJob()).toMatch(/^[0-9a-f-]{36}$/i)
+  })
+
+  it('detaches ended, destroyed, or throwing SSE clients without aborting broadcast to healthy clients', () => {
+    const jobId = manager.createJob()
+    const throwing = {
+      write() {
+        throw new Error('EPIPE')
+      },
+      end() {
+        throw new Error('stream closed')
+      },
+    }
+    const ended = {
+      writableEnded: true,
+      write: vi.fn(),
+    }
+    const destroyed = {
+      destroyed: true,
+      write: vi.fn(),
+    }
+    const healthy = responseSink()
+
+    manager.attachSseClient(jobId, throwing)
+    manager.attachSseClient(jobId, ended)
+    manager.attachSseClient(jobId, destroyed)
+    manager.attachSseClient(jobId, healthy)
+
+    expect(ended.write).not.toHaveBeenCalled()
+    expect(destroyed.write).not.toHaveBeenCalled()
+    expect(manager.getJob(jobId).sseClients.size).toBe(1)
+
+    manager.emitProgress(jobId, { stage: 'mapping', percent: 55, message: 'Still healthy' })
+    manager.completeJob(jobId, { presentation: { slides: [] } })
+
+    expect(healthy.chunks.join('')).toContain('Still healthy')
+    expect(healthy.chunks.join('')).toContain('event: done')
+    expect(healthy.ended).toBe(true)
+  })
+
+  it('clears cancel handler reference on terminal completion so import closures can be garbage collected', () => {
+    const doneId = manager.createJob()
+    manager.registerCancelHandler(doneId, vi.fn())
+    manager.completeJob(doneId, { presentationId: 'p1' })
+    expect(manager.getJob(doneId).cancel).toBeNull()
+
+    const failId = manager.createJob()
+    manager.registerCancelHandler(failId, vi.fn())
+    manager.failJob(failId, 'boom')
+    expect(manager.getJob(failId).cancel).toBeNull()
   })
 })

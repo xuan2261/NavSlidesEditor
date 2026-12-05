@@ -1,12 +1,24 @@
 import {
-  captureOwnedDraft, capturedDraftBytes, compactDraft, checkpointNeeded, checkpointRecord,
-  acceptCheckpoint, expandDraft, draftMetadata, fullDraftEnvelope,
+  captureOwnedDraft,
+  capturedDraftBytes,
+  compactDraft,
+  checkpointNeeded,
+  checkpointRecord,
+  acceptCheckpoint,
+  expandDraft,
+  draftMetadata,
+  fullDraftEnvelope,
+  activeDraftCheckpointKeys,
+  releaseDraftSemanticBase,
 } from './editor-draft-semantic-envelope'
 
 const DB_NAME = 'navslides-editor-drafts'
 const STORE_NAME = 'drafts'
 const DB_VERSION = 1
 const LOCAL_PREFIX = 'navslides-editor-draft:'
+const CHECKPOINT_PREFIX = 'semantic-checkpoint:'
+export const CHECKPOINT_GC_GRACE_MS = 10 * 60 * 1000
+export const MAX_UNREFERENCED_CHECKPOINTS = 20
 
 export function editorDraftKey(id, isTemplate = false) {
   return `${isTemplate ? 'template' : 'presentation'}:${id || ''}`
@@ -70,17 +82,25 @@ function matchesIdentity(current, identity) {
     !identity.idempotencyKey &&
     identity.attemptId !== undefined &&
     current.attemptId !== identity.attemptId
-  ) return false
+  )
+    return false
   return true
 }
 
 function canClear(current, identity) {
-  if (current && identity && typeof identity === 'object' &&
-      (identity.attemptId !== undefined || /:\d+$/.test(identity.draftId || '')) &&
-      draftAttempt(current) > draftAttempt(identity)) return false
+  if (
+    current &&
+    identity &&
+    typeof identity === 'object' &&
+    (identity.attemptId !== undefined || /:\d+$/.test(identity.draftId || '')) &&
+    draftAttempt(current) > draftAttempt(identity)
+  )
+    return false
   if (matchesIdentity(current, identity)) return true
   return Boolean(
-    identity && typeof identity === 'object' && identity.updatedAt &&
+    identity &&
+    typeof identity === 'object' &&
+    identity.updatedAt &&
     compareDrafts(current, identity) <= 0
   )
 }
@@ -119,7 +139,10 @@ function openDatabase() {
     request.onupgradeneeded = () => {
       // An open request cannot be cancelled while blocked. If it resumes after
       // rejection, abort the upgrade and close any eventual connection.
-      if (failed) { request.transaction?.abort(); return }
+      if (failed) {
+        request.transaction?.abort()
+        return
+      }
       request.result.createObjectStore(STORE_NAME, { keyPath: 'key' })
     }
     request.onsuccess = () => {
@@ -152,10 +175,163 @@ function runTransaction(mode, operation) {
       // Request success does not imply commit: the transaction can still abort.
       transaction.oncomplete = () => resolve(request.result)
       request.onerror = () => reject(request.error || new Error('Draft storage request failed'))
-      transaction.onerror = () => reject(transaction.error || new Error('Draft storage transaction failed'))
-      transaction.onabort = () => reject(transaction.error || new Error('Draft storage transaction aborted'))
+      transaction.onerror = () =>
+        reject(transaction.error || new Error('Draft storage transaction failed'))
+      transaction.onabort = () =>
+        reject(transaction.error || new Error('Draft storage transaction aborted'))
     }).finally(() => database.close())
   })
+}
+
+function isCheckpointRecord(record) {
+  return Boolean(
+    record && typeof record.key === 'string' && record.key.startsWith(CHECKPOINT_PREFIX)
+  )
+}
+
+function checkpointCreatedAt(record) {
+  return Number.isFinite(record?.createdAt) ? record.createdAt : 0
+}
+
+function collectReferencedCheckpoints(allRecords, protectKeys = [], excludeHeadKey = null) {
+  const referenced = new Set(activeDraftCheckpointKeys())
+  for (const key of protectKeys) {
+    if (typeof key === 'string' && key) referenced.add(key)
+  }
+  for (const record of allRecords) {
+    if (!record || isCheckpointRecord(record) || record.key === excludeHeadKey) continue
+    if (typeof record.semanticBaseline === 'string') referenced.add(record.semanticBaseline)
+    const meta = draftMetadata(record)
+    if (typeof meta?.semanticBaseline === 'string') referenced.add(meta.semanticBaseline)
+  }
+  try {
+    if (typeof localStorage !== 'undefined') {
+      for (let i = 0; i < localStorage.length; i++) {
+        const storageKey = localStorage.key(i)
+        if (!storageKey || !storageKey.startsWith(LOCAL_PREFIX)) continue
+        const raw = localStorage.getItem(storageKey)
+        if (!raw) continue
+        const parsed = JSON.parse(raw)
+        if (typeof parsed?.semanticBaseline === 'string') referenced.add(parsed.semanticBaseline)
+        const meta = draftMetadata(parsed)
+        if (typeof meta?.semanticBaseline === 'string') referenced.add(meta.semanticBaseline)
+      }
+    }
+  } catch {
+    // Ignore storage enumeration failures; IndexedDB and in-memory references still protect heads.
+  }
+  return referenced
+}
+
+function pruneCheckpointsInStore(
+  store,
+  {
+    now = Date.now(),
+    graceMs = CHECKPOINT_GC_GRACE_MS,
+    maxUnreferenced = MAX_UNREFERENCED_CHECKPOINTS,
+    protectKeys = [],
+    excludeHeadKey = null,
+    onPruned,
+  } = {}
+) {
+  if (typeof store?.getAll !== 'function' || typeof store?.delete !== 'function') {
+    onPruned?.(0)
+    return
+  }
+  let allRequest
+  try {
+    allRequest = store.getAll()
+  } catch {
+    onPruned?.(0)
+    return
+  }
+  allRequest.onerror = (event) => {
+    event?.preventDefault?.()
+    onPruned?.(0)
+  }
+  allRequest.onsuccess = () => {
+    let pruned = 0
+    try {
+      const allRecords = Array.isArray(allRequest.result) ? allRequest.result : []
+      const referenced = collectReferencedCheckpoints(allRecords, protectKeys, excludeHeadKey)
+      const unreferenced = allRecords
+        .filter((record) => isCheckpointRecord(record) && !referenced.has(record.key))
+        .sort((left, right) => {
+          const ageDiff = checkpointCreatedAt(left) - checkpointCreatedAt(right)
+          return ageDiff !== 0 ? ageDiff : left.key.localeCompare(right.key)
+        })
+      const toDelete = new Set()
+      for (const record of unreferenced) {
+        if (now - checkpointCreatedAt(record) >= graceMs) toDelete.add(record.key)
+      }
+      const remaining = unreferenced.filter((record) => !toDelete.has(record.key))
+      const overflow = remaining.length - Math.max(0, maxUnreferenced)
+      for (let i = 0; i < overflow; i++) {
+        toDelete.add(remaining[i].key)
+      }
+      for (const key of toDelete) {
+        store.delete(key)
+        pruned += 1
+      }
+    } catch {
+      // Opportunistic GC must never fail draft persistence or cleanup.
+    }
+    onPruned?.(pruned)
+  }
+}
+
+function putCheckpointAndPrune(checkpoint, gcOptions) {
+  return openDatabase().then((database) => {
+    if (!database) throw new Error('Draft storage unavailable')
+    return new Promise((resolve, reject) => {
+      const transaction = database.transaction(STORE_NAME, 'readwrite')
+      const store = transaction.objectStore(STORE_NAME)
+      let request
+      try {
+        request = store.put(checkpoint)
+      } catch (error) {
+        reject(error)
+        return
+      }
+      request.onerror = () => reject(request.error || new Error('Draft storage request failed'))
+      pruneCheckpointsInStore(store, { ...gcOptions, protectKeys: [checkpoint.key] })
+      transaction.oncomplete = () => resolve(request.result)
+      transaction.onerror = () =>
+        reject(transaction.error || new Error('Draft storage transaction failed'))
+      transaction.onabort = () =>
+        reject(transaction.error || new Error('Draft storage transaction aborted'))
+    }).finally(() => database.close())
+  })
+}
+
+export function pruneEditorDraftCheckpoints({
+  now = Date.now(),
+  graceMs = CHECKPOINT_GC_GRACE_MS,
+  maxUnreferenced = MAX_UNREFERENCED_CHECKPOINTS,
+} = {}) {
+  return openDatabase()
+    .then((database) => {
+      if (!database) return 0
+      return new Promise((resolve, reject) => {
+        const transaction = database.transaction(STORE_NAME, 'readwrite')
+        const store = transaction.objectStore(STORE_NAME)
+        let prunedCount = 0
+        pruneCheckpointsInStore(store, {
+          now,
+          graceMs,
+          maxUnreferenced,
+          onPruned: (count) => {
+            prunedCount = count
+          },
+        })
+        transaction.oncomplete = () => resolve(prunedCount)
+        transaction.onerror = () =>
+          reject(transaction.error || new Error('Draft storage transaction failed'))
+        transaction.onabort = () =>
+          reject(transaction.error || new Error('Draft storage transaction aborted'))
+      }).finally(() => database.close())
+    })
+    .catch(() => 0)
 }
 
 function removeIndexedDbIfAllowed(key, identity) {
@@ -170,13 +346,16 @@ function removeIndexedDbIfAllowed(key, identity) {
         const current = request.result
         if (canClear(current, identity)) {
           removed = Boolean(current)
-          store.delete(key)
+          if (current) store.delete(key)
+          pruneCheckpointsInStore(store, { excludeHeadKey: key })
         }
       }
       request.onerror = () => reject(request.error || new Error('Draft storage request failed'))
       transaction.oncomplete = () => resolve(removed)
-      transaction.onerror = () => reject(transaction.error || new Error('Draft storage transaction failed'))
-      transaction.onabort = () => reject(transaction.error || new Error('Draft storage transaction aborted'))
+      transaction.onerror = () =>
+        reject(transaction.error || new Error('Draft storage transaction failed'))
+      transaction.onabort = () =>
+        reject(transaction.error || new Error('Draft storage transaction aborted'))
     }).finally(() => database.close())
   })
 }
@@ -201,8 +380,10 @@ function putIndexedDbIfNotNewer(record) {
       }
       request.onerror = () => reject(request.error || new Error('Draft storage request failed'))
       transaction.oncomplete = () => resolve(written)
-      transaction.onerror = () => reject(transaction.error || new Error('Draft storage transaction failed'))
-      transaction.onabort = () => reject(transaction.error || new Error('Draft storage transaction aborted'))
+      transaction.onerror = () =>
+        reject(transaction.error || new Error('Draft storage transaction failed'))
+      transaction.onabort = () =>
+        reject(transaction.error || new Error('Draft storage transaction aborted'))
     }).finally(() => database.close())
   })
 }
@@ -224,8 +405,10 @@ function removeOlderIndexedDb(record) {
       }
       request.onerror = () => reject(request.error || new Error('Draft storage request failed'))
       transaction.oncomplete = () => resolve(removed)
-      transaction.onerror = () => reject(transaction.error || new Error('Draft storage transaction failed'))
-      transaction.onabort = () => reject(transaction.error || new Error('Draft storage transaction aborted'))
+      transaction.onerror = () =>
+        reject(transaction.error || new Error('Draft storage transaction failed'))
+      transaction.onabort = () =>
+        reject(transaction.error || new Error('Draft storage transaction aborted'))
     }).finally(() => database.close())
   })
 }
@@ -233,7 +416,11 @@ function removeOlderIndexedDb(record) {
 // Preparation never publishes or removes a draft HEAD, and never joins the
 // durability queue: edits while it is pending still publish full snapshots.
 const preparations = new Map()
-export async function prepareEditorDraftBaseline(snapshot, isTemplate = false, isCurrent = () => true) {
+export async function prepareEditorDraftBaseline(
+  snapshot,
+  isTemplate = false,
+  isCurrent = () => true
+) {
   const key = editorDraftKey(snapshot?.id, isTemplate)
   const token = {}
   preparations.set(key, token)
@@ -245,7 +432,7 @@ export async function prepareEditorDraftBaseline(snapshot, isTemplate = false, i
     const captured = captureOwnedDraft({ key, snapshot })
     if (!captured.semantic || !checkpointNeeded(captured)) return false
     const checkpoint = checkpointRecord(captured)
-    await runTransaction('readwrite', (store) => store.put(checkpoint))
+    await putCheckpointAndPrune(checkpoint)
     if (preparations.get(key) !== token || !isCurrent()) return false
     acceptCheckpoint(captured, checkpoint.key)
     return true
@@ -259,41 +446,67 @@ export async function prepareEditorDraftBaseline(snapshot, isTemplate = false, i
 let writeChain = Promise.resolve()
 
 export function writeEditorDraft(input, { acknowledgeLocalPublication = false } = {}) {
-  if (!input?.key || !input.snapshot?.id ||
-      !['presentation', 'template'].some(kind => input.key === `${kind}:${input.snapshot.id}`)) return Promise.resolve(false)
+  if (
+    !input?.key ||
+    !input.snapshot?.id ||
+    !['presentation', 'template'].some((kind) => input.key === `${kind}:${input.snapshot.id}`)
+  )
+    return Promise.resolve(false)
   let captured
-  try { captured = captureOwnedDraft(input) } catch { return Promise.resolve(false) }
+  try {
+    captured = captureOwnedDraft(input)
+  } catch {
+    return Promise.resolve(false)
+  }
   const compactHead = typeof indexedDB !== 'undefined' && compactDraft(captured)
   const record = compactHead || fullDraftEnvelope(captured.record)
   // Capture and synchronous publication precede scheduling. A compact head only
   // references an immutable checkpoint whose transaction has already committed.
   const localWritten = writeLocal(record, capturedDraftBytes(captured, compactHead))
   let acknowledge
-  const durablePublication = new Promise((resolve) => { acknowledge = resolve })
+  const durablePublication = new Promise((resolve) => {
+    acknowledge = resolve
+  })
   if (localWritten) acknowledge(true)
-  writeChain = writeChain.catch(() => false).then(async () => {
-    if (localWritten) {
-      try { await removeOlderIndexedDb(record) } catch { /* Local head is durable. */ }
-    } else {
-      try {
-        if (!await putIndexedDbIfNotNewer(record)) { acknowledge(false); return false }
-        removeLocalIfOlder(record)
-        acknowledge(true)
-      } catch { acknowledge(false); return false }
-    }
-    try {
-      // Compaction already proved this head references a committed baseline.
-      // Full fallbacks still need checkpoint eligibility checked.
-      if (!compactHead && checkpointNeeded(captured)) {
-        const checkpoint = checkpointRecord(captured)
-        await runTransaction('readwrite', (store) => store.put(checkpoint))
-        acceptCheckpoint(captured, checkpoint.key)
+  writeChain = writeChain
+    .catch(() => false)
+    .then(async () => {
+      if (localWritten) {
+        try {
+          await removeOlderIndexedDb(record)
+        } catch {
+          /* Local head is durable. */
+        }
+      } else {
+        try {
+          if (!(await putIndexedDbIfNotNewer(record))) {
+            acknowledge(false)
+            return false
+          }
+          removeLocalIfOlder(record)
+          acknowledge(true)
+        } catch {
+          acknowledge(false)
+          return false
+        }
       }
-    } catch { /* Keep the independently durable full head; retry next write. */ }
-    // Retain immutable checkpoints: other tabs or pending heads may reference
-    // them. Neither clear nor head cleanup may garbage-collect these records.
-    return true
-  }).catch(() => { acknowledge(false); return false })
+      try {
+        // Compaction already proved this head references a committed baseline.
+        // Full fallbacks still need checkpoint eligibility checked.
+        if (!compactHead && checkpointNeeded(captured)) {
+          const checkpoint = checkpointRecord(captured)
+          await putCheckpointAndPrune(checkpoint)
+          acceptCheckpoint(captured, checkpoint.key)
+        }
+      } catch {
+        /* Keep the independently durable full head; retry next write. */
+      }
+      return true
+    })
+    .catch(() => {
+      acknowledge(false)
+      return false
+    })
   // Local publication is already independently recoverable. Optional IDB
   // cleanup/checkpoint work must not delay remote dispatch; fallback-only
   // writes still acknowledge exclusively after the transaction commits.
@@ -305,33 +518,45 @@ export async function readEditorDraft(id, isTemplate = false) {
   const localEnvelope = readLocal(key)
   const load = (checkpointKey) => runTransaction('readonly', (store) => store.get(checkpointKey))
   let indexedEnvelope = null
-  try { indexedEnvelope = await runTransaction('readonly', (store) => store.get(key)) } catch { /* Local fallback. */ }
+  try {
+    indexedEnvelope = await runTransaction('readonly', (store) => store.get(key))
+  } catch {
+    /* Local fallback. */
+  }
   // Ordering depends only on envelope metadata. Expand the preferred head first;
   // an invalid or unavailable checkpoint must still fall back to the other head.
-  const indexedFirst = indexedEnvelope && (!localEnvelope || compareDrafts(localEnvelope, indexedEnvelope) < 0)
-  const candidates = indexedFirst ? [indexedEnvelope, localEnvelope] : [localEnvelope, indexedEnvelope]
+  const indexedFirst =
+    indexedEnvelope && (!localEnvelope || compareDrafts(localEnvelope, indexedEnvelope) < 0)
+  const candidates = indexedFirst
+    ? [indexedEnvelope, localEnvelope]
+    : [localEnvelope, indexedEnvelope]
   for (const candidate of candidates) {
     try {
       const expanded = await expandDraft(candidate, load, key)
       if (!expanded) continue
       if (candidate === indexedEnvelope) removeLocalIfOlder(expanded)
       return expanded
-    } catch { /* Missing or invalid baseline fails closed; try the other head. */ }
+    } catch {
+      /* Missing or invalid baseline fails closed; try the other head. */
+    }
   }
   return null
 }
 
 export function clearEditorDraft(id, isTemplate = false, identity) {
   const key = editorDraftKey(id, isTemplate)
+  if (identity === undefined) releaseDraftSemanticBase(key)
   const removedLocal = removeLocal(key, identity)
-  writeChain = writeChain.catch(() => false).then(async () => {
-    try {
-      const removedIndexed = await removeIndexedDbIfAllowed(key, identity)
-      return removedIndexed || removedLocal
-    } catch {
-      return removedLocal
-    }
-  })
+  writeChain = writeChain
+    .catch(() => false)
+    .then(async () => {
+      try {
+        const removedIndexed = await removeIndexedDbIfAllowed(key, identity)
+        return removedIndexed || removedLocal
+      } catch {
+        return removedLocal
+      }
+    })
   return writeChain
 }
 

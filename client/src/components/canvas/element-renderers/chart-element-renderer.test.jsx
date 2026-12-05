@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import chartRender from 'revealjs-shared/src/pptx-chart-render.js'
 import { ChartRenderer } from './chart-element-renderer'
 
 describe('chart element renderer', () => {
@@ -19,5 +20,28 @@ describe('chart element renderer', () => {
     const srcDoc = container.querySelector('iframe').getAttribute('srcdoc')
     expect(srcDoc).not.toContain('</script><script>evil()')
     expect(srcDoc).not.toContain('</script><img')
+  })
+
+  it('passes explicit element width and height through to NativeChartRenderer', () => {
+    const spy = vi
+      .spyOn(chartRender, 'projectChartRender')
+      .mockReturnValue({ supported: true, svg: '<svg data-testid="chart-svg"></svg>' })
+    try {
+      render(
+        <ChartRenderer
+          element={{
+            width: 520,
+            height: 310,
+            chartDocument: { schemaVersion: 1, componentId: 'chart-1' },
+          }}
+        />
+      )
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({ componentId: 'chart-1' }),
+        expect.objectContaining({ width: 520, height: 310 })
+      )
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

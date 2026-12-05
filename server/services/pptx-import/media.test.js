@@ -15,12 +15,62 @@ const { persistImageBuffer, persistMediaBlob, MAX_MEDIA_SIZE } = media
 const { persistDedupedBuffer } = dedup
 const HASHES_FILE = path.join(DATA_DIR, 'upload-hashes.json')
 
-const validPng = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0, 144, 119, 83, 222, 0, 0, 0, 12, 73, 68, 65, 84, 8, 215, 99, 248, 15, 0, 0, 1, 1, 0, 5, 24, 212, 205, 0, 0, 0, 59, 73, 69, 78, 68, 174, 66, 96, 130])
-const validMp4 = Buffer.from([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0, 0, 2, 0, 0x69, 0x73, 0x6f, 0x6d, 0x69, 0x73, 0x6f, 0x32])
+const validPng = Buffer.from([
+  137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0,
+  0, 144, 119, 83, 222, 0, 0, 0, 12, 73, 68, 65, 84, 8, 215, 99, 248, 15, 0, 0, 1, 1, 0, 5, 24, 212,
+  205, 0, 0, 0, 59, 73, 69, 78, 68, 174, 66, 96, 130,
+])
+const validMp4 = Buffer.from([
+  0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0, 0, 2, 0, 0x69, 0x73, 0x6f, 0x6d,
+  0x69, 0x73, 0x6f, 0x32,
+])
 const validMp3 = Buffer.from([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0, 0xff, 0xfb, 0x90, 0x64])
-const validWav = Buffer.from([...Buffer.from('RIFF'), 0x24, 0, 0, 0, ...Buffer.from('WAVEfmt '), 16, 0, 0, 0, 1, 0, 1, 0, 0x40, 0x1f, 0, 0, 0x80, 0x3e, 0, 0, 2, 0, 16, 0, ...Buffer.from('data'), 0, 0, 0, 0])
-const validOgg = Buffer.concat([Buffer.from('OggS'), Buffer.alloc(24), Buffer.from([1]), Buffer.from([19]), Buffer.from('OpusHead'), Buffer.alloc(20)])
-const validWebm = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01, 0x42, 0xf7, 0x81, 0x01, 0x42, 0xf2, 0x81, 0x04, 0x42, 0xf3, 0x81, 0x08, 0x42, 0x82, 0x84, 0x77, 0x65, 0x62, 0x6d, 0x42, 0x87, 0x81, 0x02, 0x42, 0x85, 0x81, 0x02])
+const validWav = Buffer.from([
+  ...Buffer.from('RIFF'),
+  0x24,
+  0,
+  0,
+  0,
+  ...Buffer.from('WAVEfmt '),
+  16,
+  0,
+  0,
+  0,
+  1,
+  0,
+  1,
+  0,
+  0x40,
+  0x1f,
+  0,
+  0,
+  0x80,
+  0x3e,
+  0,
+  0,
+  2,
+  0,
+  16,
+  0,
+  ...Buffer.from('data'),
+  0,
+  0,
+  0,
+  0,
+])
+const validOgg = Buffer.concat([
+  Buffer.from('OggS'),
+  Buffer.alloc(24),
+  Buffer.from([1]),
+  Buffer.from([19]),
+  Buffer.from('OpusHead'),
+  Buffer.alloc(20),
+])
+const validWebm = Buffer.from([
+  0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01, 0x42, 0xf7, 0x81, 0x01, 0x42, 0xf2, 0x81,
+  0x04, 0x42, 0xf3, 0x81, 0x08, 0x42, 0x82, 0x84, 0x77, 0x65, 0x62, 0x6d, 0x42, 0x87, 0x81, 0x02,
+  0x42, 0x85, 0x81, 0x02,
+])
 
 function mockEntry(buffer) {
   return { async: () => Promise.resolve(buffer) }
@@ -131,8 +181,12 @@ describe('pptx media persistence', () => {
         ]),
       }
       try {
-        const first = await persistMediaBlob(mediaIndex, 'ppt/media/video1.mp4', dir, { mediaBudget })
-        const second = await persistMediaBlob(mediaIndex, 'ppt/media/video2.mp4', dir, { mediaBudget })
+        const first = await persistMediaBlob(mediaIndex, 'ppt/media/video1.mp4', dir, {
+          mediaBudget,
+        })
+        const second = await persistMediaBlob(mediaIndex, 'ppt/media/video2.mp4', dir, {
+          mediaBudget,
+        })
         expect(second.url).toBe(first.url)
         expect(mediaBudget.usedBytes).toBe(validMp4.length)
       } finally {
@@ -149,7 +203,9 @@ describe('pptx media persistence', () => {
       const mediaBudget = budgets.createMediaBudget(validMp4.length - 1)
       const mediaIndex = { files: new Map([['ppt/media/video1.mp4', mockEntry(validMp4)]]) }
       try {
-        const result = await persistMediaBlob(mediaIndex, 'ppt/media/video1.mp4', dir, { mediaBudget })
+        const result = await persistMediaBlob(mediaIndex, 'ppt/media/video1.mp4', dir, {
+          mediaBudget,
+        })
         expect(result.url).toBeNull()
         expect(result.warning).toMatchObject({
           code: 'media-budget-exceeded',
@@ -177,8 +233,12 @@ describe('pptx media persistence', () => {
         ]),
       }
       try {
-        const rejectedExt = await persistMediaBlob(mediaIndex, 'ppt/media/page.html', dir, { mediaBudget })
-        const rejectedMagic = await persistMediaBlob(mediaIndex, 'ppt/media/video1.mp4', dir, { mediaBudget })
+        const rejectedExt = await persistMediaBlob(mediaIndex, 'ppt/media/page.html', dir, {
+          mediaBudget,
+        })
+        const rejectedMagic = await persistMediaBlob(mediaIndex, 'ppt/media/video1.mp4', dir, {
+          mediaBudget,
+        })
         expect(rejectedExt.warning).toMatchObject({ code: 'media-extension-rejected' })
         expect(rejectedMagic.warning).toMatchObject({ code: 'media-magic-mismatch' })
         expect(mediaBudget.usedBytes).toBe(0)
@@ -261,11 +321,14 @@ describe('pptx media persistence', () => {
         const existingFilename = 'existing-image.png'
         await fs.writeFile(path.join(dir, existingFilename), validPng)
         await fs.mkdir(path.dirname(HASHES_FILE), { recursive: true })
-        await fs.writeFile(HASHES_FILE, JSON.stringify({
-          'pptx-import-test': {
-            [sha256(validPng)]: { filename: existingFilename },
-          },
-        }))
+        await fs.writeFile(
+          HASHES_FILE,
+          JSON.stringify({
+            'pptx-import-test': {
+              [sha256(validPng)]: { filename: existingFilename },
+            },
+          })
+        )
 
         const result = await persistImageBuffer(validPng, 'image/png', dir)
         expect(result.url).toBe(`/uploads/${existingFilename}`)
@@ -279,7 +342,9 @@ describe('pptx media persistence', () => {
   it('rejects disallowed media extensions before writing', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pptx-media-ext-'))
     try {
-      const mediaIndex = { files: new Map([['ppt/media/image1.html', mockEntry(Buffer.from('<script>x</script>'))]]) }
+      const mediaIndex = {
+        files: new Map([['ppt/media/image1.html', mockEntry(Buffer.from('<script>x</script>'))]]),
+      }
       const result = await persistMediaBlob(mediaIndex, 'ppt/media/image1.html', dir)
       expect(result.url).toBeNull()
       expect(result.warning).toMatchObject({ code: 'media-extension-rejected', ext: 'html' })
@@ -310,7 +375,9 @@ describe('pptx media persistence', () => {
   it('rejects media when magic bytes do not match the extension', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pptx-media-magic-'))
     try {
-      const mediaIndex = { files: new Map([['ppt/media/video1.mp4', mockEntry(Buffer.from('not an mp4'))]]) }
+      const mediaIndex = {
+        files: new Map([['ppt/media/video1.mp4', mockEntry(Buffer.from('not an mp4'))]]),
+      }
       const result = await persistMediaBlob(mediaIndex, 'ppt/media/video1.mp4', dir)
       expect(result.url).toBeNull()
       expect(result.warning).toMatchObject({ code: 'media-magic-mismatch', claimed: 'mp4' })
@@ -329,6 +396,23 @@ describe('pptx media persistence', () => {
         expect(result.url).toMatch(/^\/uploads\/.+\.mp4$/)
         expect(filename).not.toBe(`${sha256(validMp4)}.mp4`)
         expect(await fs.readFile(path.join(dir, filename))).toEqual(validMp4)
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true })
+      }
+    })
+  })
+
+  it('sniffs media buffers larger than 4100 bytes via bounded header slice without truncation on write', async () => {
+    await withHashFileRestored(async () => {
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pptx-media-mp4-large-'))
+      const largeMp4 = Buffer.concat([validMp4, Buffer.alloc(16 * 1024, 0x42)])
+      try {
+        await fs.mkdir(path.dirname(HASHES_FILE), { recursive: true })
+        await fs.writeFile(HASHES_FILE, '{}')
+        const mediaIndex = { files: new Map([['ppt/media/large.mp4', mockEntry(largeMp4)]]) }
+        const result = await persistMediaBlob(mediaIndex, 'ppt/media/large.mp4', dir)
+        expect(result.url).toMatch(/^\/uploads\/.+\.mp4$/)
+        expect(await fs.readFile(path.join(dir, path.basename(result.url)))).toEqual(largeMp4)
       } finally {
         await fs.rm(dir, { recursive: true, force: true })
       }
@@ -429,9 +513,12 @@ describe('pptx media persistence', () => {
       try {
         await fs.mkdir(path.dirname(HASHES_FILE), { recursive: true })
         await fs.writeFile(path.join(dir, 'existing.png'), validPng)
-        await fs.writeFile(HASHES_FILE, JSON.stringify({
-          existing: { [sha256(validPng)]: { filename: 'existing.png' } },
-        }))
+        await fs.writeFile(
+          HASHES_FILE,
+          JSON.stringify({
+            existing: { [sha256(validPng)]: { filename: 'existing.png' } },
+          })
+        )
         const fresh = Buffer.from(validPng)
         fresh[fresh.length - 1] ^= 1
         await persistDedupedBuffer(validPng, 'png', dir, { transaction })
@@ -485,9 +572,7 @@ describe('pptx media persistence', () => {
         await fs.writeFile(HASHES_FILE, '{}')
         await transaction.rollback()
 
-        await expect(
-          persistDedupedBuffer(validPng, 'png', dir, { transaction })
-        ).rejects.toThrow()
+        await expect(persistDedupedBuffer(validPng, 'png', dir, { transaction })).rejects.toThrow()
         expect(await fs.readdir(dir)).toHaveLength(0)
       } finally {
         await fs.rm(dir, { recursive: true, force: true })
@@ -504,16 +589,22 @@ describe('pptx media persistence', () => {
         const placed = await persistDedupedBuffer(validPng, 'png', dir, { transaction })
         const hashes = JSON.parse(await fs.readFile(HASHES_FILE, 'utf8'))
         const records = Object.values(hashes).flatMap((bucket) => Object.values(bucket))
-        expect(records).toContainEqual(expect.objectContaining({
-          filename: path.basename(placed.url),
-          placementOwner: 'pptx-import:media-owner-a',
-          state: 'pending',
-          sha256: sha256(validPng),
-        }))
+        expect(records).toContainEqual(
+          expect.objectContaining({
+            filename: path.basename(placed.url),
+            placementOwner: 'pptx-import:media-owner-a',
+            state: 'pending',
+            sha256: sha256(validPng),
+          })
+        )
         await transaction.rollback()
         expect(await fs.readdir(dir)).toEqual([])
-        const remaining = Object.values(JSON.parse(await fs.readFile(HASHES_FILE, 'utf8'))).flatMap(Object.values)
-        expect(remaining).not.toContainEqual(expect.objectContaining({ filename: path.basename(placed.url) }))
+        const remaining = Object.values(JSON.parse(await fs.readFile(HASHES_FILE, 'utf8'))).flatMap(
+          Object.values
+        )
+        expect(remaining).not.toContainEqual(
+          expect.objectContaining({ filename: path.basename(placed.url) })
+        )
       } finally {
         await fs.rm(dir, { recursive: true, force: true })
       }
@@ -542,9 +633,13 @@ describe('pptx media persistence', () => {
         expect(fetched.body).toEqual(validPng)
         const hashes = JSON.parse(await fs.readFile(HASHES_FILE, 'utf8'))
         const records = Object.values(hashes).flatMap((bucket) => Object.values(bucket))
-        expect(records).toContainEqual(expect.objectContaining({
-          filename: path.basename(published.url), state: 'committed', presentationId: 'winner-deck',
-        }))
+        expect(records).toContainEqual(
+          expect.objectContaining({
+            filename: path.basename(published.url),
+            state: 'committed',
+            presentationId: 'winner-deck',
+          })
+        )
         expect(records.some((record) => record.state === 'pending')).toBe(false)
       } finally {
         await fs.rm(dir, { recursive: true, force: true })

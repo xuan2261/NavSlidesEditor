@@ -1,5 +1,10 @@
 const { P_URIS, A_URIS, decodeXml } = require('./ooxml-text-run-xml')
-const { createContextSourceFactory, contextFailure } = require('./ooxml-semantic-text-context-source')
+const { resolveTarget } = require('./package-store/raw-zip')
+const {
+  createContextSourceFactory,
+  contextFailure,
+  clonePlain,
+} = require('./ooxml-semantic-text-context-source')
 const {
   matchPlaceholder,
   shapeLayers,
@@ -9,21 +14,151 @@ const {
 } = require('./ooxml-semantic-text-context-layers')
 const { readContextTheme } = require('./ooxml-semantic-text-context-theme')
 const { isEquationEntry, standaloneEquationTopology } = require('./ooxml-semantic-text-equation')
+const { createCooperativeYielder, samePath } = require('./verified-xml-tree')
 const C_URIS = new Set([
   'http://schemas.openxmlformats.org/drawingml/2006/chart',
   'http://purl.oclc.org/ooxml/drawingml/chart',
 ])
 
+function withReceiptRecorder(part, index, recorded) {
+  return {
+    ...part,
+    receipt: (n, id) => {
+      recorded.push([index, n, id])
+      return part.receipt(n, id)
+    },
+  }
+}
+
+function replayReceipts(parts, recorded) {
+  for (let i = 0; i < recorded.length; i++) {
+    const [index, node, id] = recorded[i]
+    parts[index].receipt(node, id)
+  }
+}
+
+function cachedReadContextTheme(themePart, hosts) {
+  const slide = hosts[0]
+  const layout = hosts[1]
+  const master = hosts[2]
+  const cache = slide.derivedCache?.themeCache
+  const cacheKey = `${themePart.partUri}|${layout.partUri}|${master.partUri}`
+  const existing = cache?.get(cacheKey)
+  if (
+    existing &&
+    existing.themeRoot === themePart.root &&
+    existing.layoutRoot === layout.root &&
+    existing.masterRoot === master.root
+  ) {
+    replayReceipts([themePart, ...hosts], existing.receipts)
+    return clonePlain(existing.value)
+  }
+  const recorded = []
+  const wrappedTheme = withReceiptRecorder(themePart, 0, recorded)
+  const wrappedHosts = hosts.map((host, i) => withReceiptRecorder(host, i + 1, recorded))
+  const computed = readContextTheme(wrappedTheme, wrappedHosts)
+  if (cache) {
+    cache.set(cacheKey, {
+      themeRoot: themePart.root,
+      layoutRoot: layout.root,
+      masterRoot: master.root,
+      receipts: recorded,
+      value: clonePlain(computed),
+    })
+  }
+  return computed
+}
+
+function cachedDeclarations(part, node, kind, extra = {}) {
+  if (!node) return { paragraph: [], run: [] }
+  const cache = part.derivedCache?.declarationsCache
+  const cacheKey = `${kind}|${part.paths.get(node)?.join('.') || ''}|${extra.category || ''}`
+  const existing = cache?.get(cacheKey)
+  if (existing && existing.node === node) {
+    replayReceipts([part], existing.receipts)
+    return clonePlain(existing.value)
+  }
+  const recorded = []
+  const wrapped = withReceiptRecorder(part, 0, recorded)
+  const computed = declarations(wrapped, node, kind, extra)
+  if (cache) {
+    cache.set(cacheKey, {
+      node,
+      receipts: recorded,
+      value: clonePlain(computed),
+    })
+  }
+  return computed
+}
+
+function cachedInheritedShape(part, definition, prefix) {
+  const cache = part.derivedCache?.inheritedShapeCache
+  const cacheKey = `${prefix}|${definition.id}`
+  const existing = cache?.get(cacheKey)
+  if (existing) {
+    replayReceipts([part], existing.receipts)
+    return clonePlain(existing.value)
+  }
+  const recorded = []
+  const wrapped = withReceiptRecorder(part, 0, recorded)
+  const layers = shapeLayers(wrapped, definition, prefix)
+  const kind = prefix === 'layout' ? 'layoutParagraph' : 'masterParagraph'
+  const levelEntries = new Map()
+  for (let index = 0; index < layers.paragraphs.length; index++) {
+    const pNode = layers.paragraphs[index]
+    const pPr = pNode.children.find((c) => c.local === 'pPr')
+    const lvlAttr = pPr?.attrs?.find((a) => a.name === 'lvl')?.value
+    const explicitLevel =
+      lvlAttr !== undefined && /^\d+$/.test(lvlAttr) && Number(lvlAttr) >= 0 && Number(lvlAttr) <= 8
+        ? Number(lvlAttr)
+        : undefined
+    const level = explicitLevel !== undefined ? explicitLevel : 0
+    const directP = paragraphDeclaration(wrapped, pNode, kind, {
+      placeholder: layers.ph,
+      level,
+    })
+    if (levelEntries.has(level)) part.fail(pNode, 'ambiguous inherited paragraph level')
+    levelEntries.set(level, directP)
+  }
+  const sortedLevels = [...levelEntries.keys()].sort((a, b) => a - b)
+  const paragraphEntries = []
+  const runEntries = []
+  for (const lvl of sortedLevels) {
+    const directP = levelEntries.get(lvl)
+    paragraphEntries.push(directP.paragraph)
+    runEntries.push(directP.run)
+  }
+  const value = {
+    ph: layers.ph,
+    body: layers.body,
+    lists: layers.lists,
+    fontReference: layers.fontReference,
+    paragraphEntries,
+    runEntries,
+  }
+  if (cache) {
+    cache.set(cacheKey, {
+      receipts: recorded,
+      value: clonePlain(value),
+    })
+  }
+  return value
+}
+
 async function readSemanticTextStyleContext({ zip, inventory, occurrenceId }) {
   const factory = createContextSourceFactory(zip, inventory)
-  return readContext(factory.inventory, factory.createSource(), occurrenceId)
+  return readContext(factory.inventory, factory.createSource(), occurrenceId, factory.indexes)
 }
-async function readContext(inventory, graph, occurrenceId) {
-  const occurrences = inventory.occurrences.filter((o) => o.id === occurrenceId)
+async function readContext(inventory, graph, occurrenceId, indexes) {
+  const occurrences = indexes
+    ? indexes.occurrencesById.get(occurrenceId) || []
+    : inventory.occurrences.filter((o) => o.id === occurrenceId)
   const occurrence = occurrences[0]
   if (occurrences.length !== 1)
     contextFailure('ppt/presentation.xml', null, [], 'missing/ambiguous occurrence')
-  const definitions = inventory.definitions.filter((d) => d.id === occurrence.definitionId)
+  const definitions = indexes
+    ? indexes.definitionsById.get(occurrence.definitionId) || []
+    : inventory.definitions.filter((d) => d.id === occurrence.definitionId)
   const definition = definitions[0]
   if (definitions.length !== 1 || !['shape', 'graphic-frame'].includes(definition.kind))
     contextFailure(occurrence.slidePartUri, null, [], 'occurrence must bind one native text owner')
@@ -32,30 +167,54 @@ async function readContext(inventory, graph, occurrenceId) {
     presentation.fail(presentation.root, 'presentation root')
   const slideList = presentation.one(presentation.root, 'sldIdLst', P_URIS)
   const presentationRels = slideList?.children?.length ? await graph.relations(presentation) : []
-  const slideRelations = []
-  for (const n of slideList?.children || []) {
-    if (!P_URIS.has(n.uri) || n.local !== 'sldId') presentation.fail(n, 'slide identity')
-    const ids = n.attrs.filter(
-      (a) =>
-        a.name.includes(':') &&
-        a.name.split(':')[1] === 'id' &&
-        graph.R.has(n.namespaces[a.name.split(':')[0]])
-    )
-    if (ids.length !== 1) presentation.fail(n, 'slide relationship identity')
-    const id = decodeXml(ids[0].value)
-    const matches = presentationRels.filter(
-      (r) => r.Id === id && [...graph.R].some((uri) => r.Type === `${uri}/slide`)
-    )
-    if (matches.length !== 1) presentation.fail(n, 'slide relationship binding')
-    slideRelations.push({ id, relation: matches[0] })
+  const presRelRoot = presentationRels[0]?.part?.root || null
+  let slideMatchesByTarget = presentation.derivedCache?.slideRelations
+  if (!slideMatchesByTarget || presentation.derivedCache.slideRelationsRelRoot !== presRelRoot) {
+    const slideRelById = new Map()
+    for (const r of presentationRels) {
+      if ([...graph.R].some((uri) => r.Type === `${uri}/slide`)) {
+        let bucket = slideRelById.get(r.Id)
+        if (!bucket) {
+          bucket = []
+          slideRelById.set(r.Id, bucket)
+        }
+        bucket.push(r)
+      }
+    }
+    slideMatchesByTarget = new Map()
+    for (const n of slideList?.children || []) {
+      if (!P_URIS.has(n.uri) || n.local !== 'sldId') presentation.fail(n, 'slide identity')
+      const ids = n.attrs.filter(
+        (a) =>
+          a.name.includes(':') &&
+          a.name.split(':')[1] === 'id' &&
+          graph.R.has(n.namespaces[a.name.split(':')[0]])
+      )
+      if (ids.length !== 1) presentation.fail(n, 'slide relationship identity')
+      const id = decodeXml(ids[0].value)
+      const matches = slideRelById.get(id) || []
+      if (matches.length !== 1) presentation.fail(n, 'slide relationship binding')
+      const r = matches[0]
+      if (r.TargetMode !== 'External') {
+        const targetUri = resolveTarget(presentation.partUri, r.Target)
+        let list = slideMatchesByTarget.get(targetUri)
+        if (!list) {
+          list = []
+          slideMatchesByTarget.set(targetUri, list)
+        }
+        list.push({ id, relation: r })
+      }
+    }
+    if (presentation.derivedCache) {
+      presentation.derivedCache.slideRelations = slideMatchesByTarget
+      presentation.derivedCache.slideRelationsRelRoot = presRelRoot
+    }
   }
-  const { resolveTarget } = require('./package-store/raw-zip')
-  const matches = slideRelations.filter(
-    ({ relation: r }) =>
-      r.TargetMode !== 'External' &&
-      resolveTarget(presentation.partUri, r.Target) === occurrence.slidePartUri
-  )
-  if (matches.length !== 1 || !inventory.slides.some((s) => s.partUri === occurrence.slidePartUri))
+  const matches = slideMatchesByTarget.get(occurrence.slidePartUri) || []
+  const hasHostSlide = indexes
+    ? indexes.slideParts.has(occurrence.slidePartUri)
+    : inventory.slides.some((s) => s.partUri === occurrence.slidePartUri)
+  if (matches.length !== 1 || !hasHostSlide)
     presentation.fail(presentation.root, 'host slide is not declared')
   const slide = await graph.related(presentation, 'slide', matches[0].id)
   const layout = await graph.related(slide, 'slideLayout')
@@ -72,14 +231,14 @@ async function readContext(inventory, graph, occurrenceId) {
   const chain = [slide.partUri, ...graph.relationships.slice(1).map((r) => r.relationshipId)]
   const expectedChain = chain.slice(0, hosts.indexOf(owner) + 1)
   if (
-    JSON.stringify(expectedChain) !== JSON.stringify(occurrence.relationshipChain) ||
+    !samePath(expectedChain, occurrence.relationshipChain) ||
     occurrence.id !== `${slide.partUri}@${expectedChain.join('>')}#${definition.id}`
   )
     owner.fail(owner.root, 'forged occurrence relationship chain')
   const themePart = await graph.related(master, 'theme')
   if (!A_URIS.has(themePart.root.uri) || themePart.root.local !== 'theme')
     themePart.fail(themePart.root, 'theme root')
-  const themeData = readContextTheme(themePart, hosts)
+  const themeData = cachedReadContextTheme(themePart, hosts)
   if (definition.kind === 'graphic-frame') {
     const frame = owner.nodes.get(definition.id)
     if (!P_URIS.has(frame?.uri) || frame.local !== 'graphicFrame')
@@ -147,10 +306,14 @@ async function readContext(inventory, graph, occurrenceId) {
   }
   const own = shapeLayers(owner, definition)
   const layoutDefinition = owner === slide ? matchPlaceholder(layout, own.ph) : null
-  const inheritedLayout = layoutDefinition ? shapeLayers(layout, layoutDefinition, 'layout') : null
+  const inheritedLayout = layoutDefinition
+    ? cachedInheritedShape(layout, layoutDefinition, 'layout')
+    : null
   const masterDefinition =
     owner !== master ? matchPlaceholder(master, inheritedLayout?.ph || own.ph, true) : null
-  const inheritedMaster = masterDefinition ? shapeLayers(master, masterDefinition, 'master') : null
+  const inheritedMaster = masterDefinition
+    ? cachedInheritedShape(master, masterDefinition, 'master')
+    : null
   const inherited = [inheritedLayout, inheritedMaster].filter(Boolean)
   const shared = { paragraph: [...own.lists.paragraph], run: [...own.lists.run] }
   const body = {
@@ -158,38 +321,8 @@ async function readContext(inventory, graph, occurrenceId) {
     entries: [own.body, ...inherited.map((s) => s.body)],
   }
   for (const s of inherited) {
-    const kind = s === inheritedLayout ? 'layoutParagraph' : 'masterParagraph'
-    const levelEntries = new Map()
-    for (let index = 0; index < s.paragraphs.length; index++) {
-      const pNode = s.paragraphs[index]
-      const pPr = pNode.children.find((c) => c.local === 'pPr')
-      const lvlAttr = pPr?.attrs?.find((a) => a.name === 'lvl')?.value
-      const explicitLevel =
-        lvlAttr !== undefined &&
-        /^\d+$/.test(lvlAttr) &&
-        Number(lvlAttr) >= 0 &&
-        Number(lvlAttr) <= 8
-          ? Number(lvlAttr)
-          : undefined
-      const level = explicitLevel !== undefined ? explicitLevel : 0
-
-      const directP = paragraphDeclaration(s.p, pNode, kind, {
-        placeholder: s.ph,
-        level,
-      })
-
-      if (levelEntries.has(level))
-        s.p.fail(pNode, 'ambiguous inherited paragraph level')
-      levelEntries.set(level, { directP })
-    }
-    const sortedLevels = [...levelEntries.keys()].sort((a, b) => a - b)
-    for (const lvl of sortedLevels) {
-      const { directP } = levelEntries.get(lvl)
-      for (const scope of ['paragraph', 'run'])
-        shared[scope].push(directP[scope])
-    }
-    for (const scope of ['paragraph', 'run'])
-      shared[scope].push(...s.lists[scope])
+    shared.paragraph.push(...s.paragraphEntries, ...s.lists.paragraph)
+    shared.run.push(...s.runEntries, ...s.lists.run)
   }
   for (const s of [own, ...inherited]) if (s.fontReference) shared.run.push(s.fontReference)
   const styles = own.ph ? master.one(master.root, 'txStyles', P_URIS) : null
@@ -208,16 +341,17 @@ async function readContext(inventory, graph, occurrenceId) {
         master.fail(n, 'master text style container')
       seen.add(category)
       if (category !== applicableCategory) continue
-      const layers = declarations(master, n, 'masterTextStyle', { category })
+      const layers = cachedDeclarations(master, n, 'masterTextStyle', { category })
       for (const scope of ['paragraph', 'run']) shared[scope].push(...layers[scope])
     }
   }
-  const defaults = declarations(
+  const defaults = cachedDeclarations(
     presentation,
     presentation.one(presentation.root, 'defaultTextStyle', P_URIS),
     'presentationDefault'
   )
   for (const scope of ['paragraph', 'run']) shared[scope].push(...defaults[scope])
+  const standalone = standaloneEquationTopology(own.node)
   const paragraphs = own.paragraphs.map((paragraph) => {
     const direct = paragraphDeclaration(owner, paragraph, 'paragraph')
     const target = {
@@ -227,16 +361,21 @@ async function readContext(inventory, graph, occurrenceId) {
         : {}),
     }
     const layers = (scope) => ({ target, entries: [direct[scope], ...shared[scope]] })
-    const standalone = standaloneEquationTopology(own.node)
     const runs = paragraph.children
-      .filter((n) => (A_URIS.has(n.uri) && ['r', 'fld', 'br'].includes(n.local)) ||
-        (!standalone && isEquationEntry(n)))
+      .filter(
+        (n) =>
+          (A_URIS.has(n.uri) && ['r', 'fld', 'br'].includes(n.local)) ||
+          (!standalone && isEquationEntry(n))
+      )
       .map((n) => ({
         source: owner.location(n),
-        layers: { target, entries: [
-          ...(!isEquationEntry(n) ? [runDeclaration(owner, n)] : []),
-          ...layers('run').entries,
-        ] },
+        layers: {
+          target,
+          entries: [
+            ...(!isEquationEntry(n) ? [runDeclaration(owner, n)] : []),
+            ...layers('run').entries,
+          ],
+        },
       }))
     return {
       source: owner.location(paragraph),
@@ -246,35 +385,54 @@ async function readContext(inventory, graph, occurrenceId) {
     }
   })
   const fontRequests = themeData.declarations.filter((d) => d.typeface.length > 0)
-  for (const paragraph of paragraphs)
-    for (const layer of [
-      ...paragraph.run.entries,
-      ...paragraph.runs.flatMap((r) => r.layers.entries),
-    ])
-      for (const key of ['fontLatin', 'fontEastAsian', 'fontComplexScript'])
-        if (
-          layer.properties[key] &&
-          !fontRequests.some((r) => r.id === layer.id && r.property === key)
-        )
+  const seenFontRequests = new Set(fontRequests.map((r) => `${r.id}\0${r.property ?? ''}`))
+  for (const paragraph of paragraphs) {
+    const runLayers = paragraph.run.entries
+    for (const layer of runLayers) {
+      for (const key of ['fontLatin', 'fontEastAsian', 'fontComplexScript']) {
+        if (!layer.properties[key]) continue
+        const dedupeKey = `${layer.id}\0${key}`
+        if (seenFontRequests.has(dedupeKey)) continue
+        seenFontRequests.add(dedupeKey)
+        fontRequests.push({
+          id: layer.id,
+          source: layer.source,
+          property: key,
+          ...layer.properties[key],
+        })
+      }
+    }
+    for (const r of paragraph.runs) {
+      for (const layer of r.layers.entries) {
+        for (const key of ['fontLatin', 'fontEastAsian', 'fontComplexScript']) {
+          if (!layer.properties[key]) continue
+          const dedupeKey = `${layer.id}\0${key}`
+          if (seenFontRequests.has(dedupeKey)) continue
+          seenFontRequests.add(dedupeKey)
           fontRequests.push({
             id: layer.id,
             source: layer.source,
             property: key,
             ...layer.properties[key],
           })
+        }
+      }
+    }
+  }
   for (const paragraph of paragraphs)
-    for (const layer of paragraph.paragraph.entries)
-      if (
-        layer.properties.bulletFont &&
-        layer.properties.bulletFont !== 'text' &&
-        !fontRequests.some((r) => r.id === layer.id && r.property === 'bulletFont')
-      )
+    for (const layer of paragraph.paragraph.entries) {
+      if (layer.properties.bulletFont && layer.properties.bulletFont !== 'text') {
+        const dedupeKey = `${layer.id}\0bulletFont`
+        if (seenFontRequests.has(dedupeKey)) continue
+        seenFontRequests.add(dedupeKey)
         fontRequests.push({
           id: layer.id,
           source: layer.source,
           property: 'bulletFont',
           ...layer.properties.bulletFont,
         })
+      }
+    }
   return {
     schemaVersion: 1,
     occurrenceId,
@@ -292,13 +450,19 @@ async function readContext(inventory, graph, occurrenceId) {
     fontRequests,
   }
 }
-async function buildSemanticTextStyleContexts({ zip, inventory, occurrenceIds }) {
+async function buildSemanticTextStyleContexts({ zip, inventory, occurrenceIds, signal }) {
   if (!Array.isArray(occurrenceIds) || new Set(occurrenceIds).size !== occurrenceIds.length)
     contextFailure('ppt/presentation.xml', null, [], 'explicit unique occurrence IDs required')
-  const selected = [...occurrenceIds], factory = createContextSourceFactory(zip, inventory)
+  const selected = [...occurrenceIds],
+    factory = createContextSourceFactory(zip, inventory)
+  const maybeYield = createCooperativeYielder()
   const contexts = []
-  for (const occurrenceId of selected)
-    contexts.push(await readContext(factory.inventory, factory.createSource(), occurrenceId))
+  for (const occurrenceId of selected) {
+    await maybeYield(signal)
+    contexts.push(
+      await readContext(factory.inventory, factory.createSource(), occurrenceId, factory.indexes)
+    )
+  }
   return contexts
 }
 module.exports = { readSemanticTextStyleContext, buildSemanticTextStyleContexts }

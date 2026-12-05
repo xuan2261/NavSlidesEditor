@@ -27,8 +27,11 @@ const { toPresentationEditorDto } = require('../services/pptx-import/package-sto
 const packageLifecycle = require('../services/package-lifecycle-integration')
 const { readAuthoritativePresentation } = require('../services/package-backed-presentation-read')
 const { getServingBaseUrl } = require('../utils/serving-origin')
-const { prepareSemanticOutputResources, assertSemanticOutputArtifact } =
-  require('../services/pptx-import/semantic-output-resources')
+const { resolveUploadFilePath, unlinkUploadFile } = require('../utils/safe-upload-path')
+const {
+  prepareSemanticOutputResources,
+  assertSemanticOutputArtifact,
+} = require('../services/pptx-import/semantic-output-resources')
 const {
   uuidv4,
   isCurrentPresenterBootstrap,
@@ -284,8 +287,8 @@ router.get('/:id/uploads', async (req, res) => {
 // DELETE /api/presentations/:id/uploads/:filename — remove an uploaded file and hash entry
 router.delete('/:id/uploads/:filename', async (req, res) => {
   try {
-    const safeFilename = path.basename(req.params.filename)
-    if (!safeFilename || safeFilename !== req.params.filename) {
+    const safeFilename = req.params.filename
+    if (!resolveUploadFilePath(UPLOADS_DIR, safeFilename)) {
       return res.status(400).json({ error: 'Invalid filename' })
     }
 
@@ -293,11 +296,13 @@ router.delete('/:id/uploads/:filename', async (req, res) => {
     const presentation = presentations.find((p) => p.id === req.params.id)
     if (!presentation) return res.status(404).json({ error: 'Not found' })
 
-    const filePath = path.join(UPLOADS_DIR, safeFilename)
-    await fs.remove(filePath)
+    const removal = await unlinkUploadFile(UPLOADS_DIR, safeFilename)
+    if (!removal.ok) {
+      return res.status(400).json({ error: 'Invalid filename' })
+    }
 
     await withUploadHashes(async (hashes) => {
-      const presHashes = hashes[req.params.id] || {}
+      const presHashes = Object.hasOwn(hashes, req.params.id) ? hashes[req.params.id] : {}
       for (const [hash, info] of Object.entries(presHashes)) {
         if (info?.filename === safeFilename) delete presHashes[hash]
       }

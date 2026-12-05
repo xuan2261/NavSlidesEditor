@@ -40,7 +40,7 @@ vi.mock('../../components/editor/editor-workspace', async (importOriginal) => {
   const EditorWorkspace = original.default
   return {
     ...original,
-    default: (props) => h.historyBoundaryOnly ? null : <EditorWorkspace {...props} />,
+    default: (props) => (h.historyBoundaryOnly ? null : <EditorWorkspace {...props} />),
   }
 })
 
@@ -63,9 +63,7 @@ beforeEach(() => {
   localStorage.clear()
   h.updatePresentation.mockClear()
   h.updatePresentation.mockImplementation(() => Promise.resolve({}))
-  globalThis.fetch = vi.fn(() =>
-    Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
-  )
+  globalThis.fetch = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }))
 })
 
 afterEach(() => {
@@ -110,10 +108,7 @@ describe('EditorPage history characterization', () => {
     await waitFor(() => {
       expect(screen.getByDisplayValue('Redo Target')).toBeTruthy()
     })
-    await waitFor(
-      () => expect(screen.getByTitle('Save (Ctrl+S)')).toBeTruthy(),
-      { timeout: 6000 }
-    )
+    await waitFor(() => expect(screen.getByTitle('Save (Ctrl+S)')).toBeTruthy(), { timeout: 6000 })
   })
 
   it('preserves the current snapshot after two undos and two redos', async () => {
@@ -192,8 +187,18 @@ describe('EditorPage history characterization', () => {
     let rejectB
     let committed = structuredClone(seed)
     h.updatePresentation
-      .mockImplementationOnce(() => new Promise((resolve) => { resolveA = resolve }))
-      .mockImplementationOnce(() => new Promise((_, reject) => { rejectB = reject }))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveA = resolve
+          })
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectB = reject
+          })
+      )
       .mockImplementationOnce((_id, body) => {
         committed = JSON.parse(JSON.stringify(body))
         return Promise.resolve({ aggregateGeneration: 2 })
@@ -206,11 +211,17 @@ describe('EditorPage history characterization', () => {
     fireEvent.change(title, { target: { value: 'Newer B' } })
     await act(() => vi.advanceTimersByTimeAsync(500))
     expect((await readEditorDraft('char-deck')).snapshot.title).toBe('Newer B')
-    await act(async () => { resolveA({ aggregateGeneration: 1 }); await Promise.resolve() })
+    await act(async () => {
+      resolveA({ aggregateGeneration: 1 })
+      await Promise.resolve()
+    })
     expect(title.value).toBe('Newer B')
     expect((await readEditorDraft('char-deck')).snapshot.title).toBe('Newer B')
     expect(screen.queryByLabelText('Saved')).toBeNull()
-    await act(async () => { rejectB(new Error('offline B')); await Promise.resolve() })
+    await act(async () => {
+      rejectB(new Error('offline B'))
+      await Promise.resolve()
+    })
     expect(screen.getByLabelText('Retry')).toBeTruthy()
     expect((await readEditorDraft('char-deck')).snapshot.title).toBe('Newer B')
     fireEvent.click(screen.getByLabelText('Retry'))
@@ -228,7 +239,12 @@ describe('EditorPage history characterization', () => {
   it('does not let a late route load replace the new deck or seed its undo predecessor', async () => {
     let resolveA
     api.getPresentation
-      .mockImplementationOnce(() => new Promise((resolve) => { resolveA = resolve }))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveA = resolve
+          })
+      )
       .mockResolvedValueOnce({ ...structuredClone(seed), id: 'deck-b', title: 'Loaded B' })
     const mounted = renderPage('deck-a')
     mounted.rerender(
@@ -250,9 +266,10 @@ describe('EditorPage history characterization', () => {
     expect(title.value).toBe('Loaded B')
     fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
     await act(() => vi.advanceTimersByTimeAsync(1500))
-    expect((await readEditorDraft('deck-a'))).toBeNull()
-    expect(h.updatePresentation.mock.calls.map(([id, body]) => [id, body.title]))
-      .toEqual([['deck-b', 'Edited B']])
+    expect(await readEditorDraft('deck-a')).toBeNull()
+    expect(h.updatePresentation.mock.calls.map(([id, body]) => [id, body.title])).toEqual([
+      ['deck-b', 'Edited B'],
+    ])
   })
 
   it('[P06-04] coalesces rapid edits within debounce window into a single undo boundary', async () => {
@@ -314,5 +331,36 @@ describe('EditorPage history characterization', () => {
     expect(redoCount).toBe(49)
     expect(title.value).toBe('Edit 55')
     expect(redoButton.disabled).toBe(true)
+  })
+
+  it('syncs aggregateGeneration after save without phantom history or extra autosave and preserves it across undo', async () => {
+    api.getPresentation.mockResolvedValueOnce({ ...structuredClone(seed), aggregateGeneration: 1 })
+    h.updatePresentation
+      .mockResolvedValueOnce({ aggregateGeneration: 2 })
+      .mockResolvedValueOnce({ aggregateGeneration: 3 })
+    renderPage()
+    const title = await screen.findByDisplayValue('Char Deck')
+
+    vi.useFakeTimers()
+    fireEvent.change(title, { target: { value: 'Gen2 Edit' } })
+    await act(() => vi.advanceTimersByTimeAsync(1600))
+    expect(h.updatePresentation).toHaveBeenCalledTimes(1)
+    expect(h.updatePresentation.mock.calls[0][1].aggregateGeneration).toBe(1)
+
+    // Adopting generation 2 must NOT re-trigger autosave or create a phantom undo step.
+    await act(() => vi.advanceTimersByTimeAsync(3000))
+    expect(h.updatePresentation).toHaveBeenCalledTimes(1)
+
+    // Undo restores "Char Deck" in a single step and saves against generation 2 (not stale 1).
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(title.value).toBe('Char Deck')
+    expect(screen.getByRole('button', { name: 'Undo' }).disabled).toBe(true)
+
+    await act(() => vi.advanceTimersByTimeAsync(1600))
+    expect(h.updatePresentation).toHaveBeenCalledTimes(2)
+    expect(h.updatePresentation.mock.calls[1][1]).toMatchObject({
+      title: 'Char Deck',
+      aggregateGeneration: 2,
+    })
   })
 })

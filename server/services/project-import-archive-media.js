@@ -23,10 +23,10 @@ function localMediaFilename(url, origin) {
   } catch {
     throw importError('PROJECT_MEDIA_URL_INVALID', 'Local media URL is invalid')
   }
-  // eslint-disable-next-line no-control-regex
   if (
     !filename ||
     path.basename(filename) !== filename ||
+    // eslint-disable-next-line no-control-regex
     /[/\\:\x00-\x1f\x7f]/u.test(filename) ||
     /[. ]$/u.test(filename) ||
     ['.', '..'].includes(filename)

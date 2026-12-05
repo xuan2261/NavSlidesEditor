@@ -26,8 +26,16 @@ function copySource(source, destination) {
   fs.copyFileSync(source, destination)
 }
 
+const DEFAULT_TIMEOUT_MS = 20000
+const DEFAULT_MAX_ATTEMPTS = 3
+const DEFAULT_RETRY_DELAY_MS = 500
+
+function hashBuffer(buffer) {
+  return crypto.createHash('sha256').update(buffer).digest('hex')
+}
+
 function hashFile(filePath) {
-  return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex')
+  return hashBuffer(fs.readFileSync(filePath))
 }
 
 function collectFiles(root, directory = root) {
@@ -48,11 +56,65 @@ function collectFiles(root, directory = root) {
   return files.sort((left, right) => left.path.localeCompare(right.path))
 }
 
-async function downloadRemote(fetchImpl, item, destination) {
-  const response = await fetchImpl(item.url)
-  if (!response.ok) throw new Error(`HTTP ${response.status} for ${item.url}`)
-  fs.mkdirSync(path.dirname(destination), { recursive: true })
-  fs.writeFileSync(destination, Buffer.from(await response.arrayBuffer()))
+function timeoutSignal(timeoutMs) {
+  if (typeof AbortSignal?.timeout === 'function' && Number.isFinite(timeoutMs) && timeoutMs > 0) {
+    return AbortSignal.timeout(timeoutMs)
+  }
+  return undefined
+}
+
+async function fetchAndVerifyUrl(fetchImpl, url, expectedSha256, timeoutMs) {
+  const signal = timeoutSignal(timeoutMs)
+  const response = signal ? await fetchImpl(url, { signal }) : await fetchImpl(url)
+  if (!response?.ok) throw new Error(`HTTP ${response ? response.status : 'unknown'} for ${url}`)
+  const buffer = Buffer.from(await response.arrayBuffer())
+  if (expectedSha256) {
+    const actual = hashBuffer(buffer)
+    if (actual !== expectedSha256) {
+      throw new Error(`Integrity mismatch for ${url}: expected ${expectedSha256}, got ${actual}`)
+    }
+  }
+  return buffer
+}
+
+async function downloadRemote(fetchImpl, item, destination, options = {}) {
+  const urls = [item.url, ...(Array.isArray(item.fallbackUrls) ? item.fallbackUrls : [])].filter(
+    Boolean
+  )
+  if (urls.length === 0) throw new Error('No download URL provided')
+  const maxAttempts =
+    Number.isInteger(options.maxAttempts) && options.maxAttempts > 0
+      ? options.maxAttempts
+      : DEFAULT_MAX_ATTEMPTS
+  const retryDelayMs =
+    Number.isFinite(options.retryDelayMs) && options.retryDelayMs >= 0
+      ? options.retryDelayMs
+      : DEFAULT_RETRY_DELAY_MS
+  const timeoutMs =
+    Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+      ? options.timeoutMs
+      : DEFAULT_TIMEOUT_MS
+  const expectedSha256 = item.sha256 ? String(item.sha256).trim().toLowerCase() : null
+
+  const urlErrors = []
+  for (const url of urls) {
+    let lastError = null
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        const buffer = await fetchAndVerifyUrl(fetchImpl, url, expectedSha256, timeoutMs)
+        fs.mkdirSync(path.dirname(destination), { recursive: true })
+        fs.writeFileSync(destination, buffer)
+        return { url, attempts: attempt, bytes: buffer.length }
+      } catch (error) {
+        lastError = error
+        if (error.message.startsWith('Integrity mismatch for ') || attempt >= maxAttempts) break
+        if (retryDelayMs > 0)
+          await new Promise((resolve) => setTimeout(resolve, retryDelayMs * attempt))
+      }
+    }
+    if (lastError) urlErrors.push(lastError.message)
+  }
+  throw new Error(urlErrors.join('; ') || `Download failed for ${item.url}`)
 }
 
 async function publishVendorAssets({
@@ -62,6 +124,7 @@ async function publishVendorAssets({
   requiredPaths = [],
   metadata = {},
   fetchImpl = globalThis.fetch,
+  downloadOptions = {},
   logger = console,
 }) {
   const serverDir = path.join(rootDir, 'server')
@@ -90,7 +153,7 @@ async function publishVendorAssets({
     for (const item of remoteItems) {
       try {
         const destination = resolveDestination(stageDir, item.destination)
-        await downloadRemote(fetchImpl, item, destination)
+        await downloadRemote(fetchImpl, item, destination, downloadOptions)
         logger.log(`Fetched vendor asset: ${item.destination}`)
       } catch (error) {
         if (item.required === false) {
@@ -141,4 +204,4 @@ async function publishVendorAssets({
   }
 }
 
-module.exports = { collectFiles, publishVendorAssets }
+module.exports = { collectFiles, downloadRemote, publishVendorAssets }

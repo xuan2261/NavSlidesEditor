@@ -74,12 +74,8 @@ router.post('/raster-elements', async (req, res) => {
 
 // GET /api/presentations/:id/pptx-fidelity — safe capability and export summary.
 router.get('/:id/pptx-fidelity', async (req, res) => {
-  const t0 = Date.now()
-  console.log(`[pptx-fidelity] Start for ${req.params.id} at +${t0}`)
   try {
-    const tResolve0 = Date.now()
     const resolved = await readAuthoritativePresentation(req.params.id)
-    console.log(`[pptx-fidelity] readAuthoritativePresentation took ${Date.now() - tResolve0}ms`)
     if (!resolved) return res.status(404).json({ error: 'Not found' })
     const presentation = resolved.presentation
     const { buildFidelityDto } = require('../services/pptx-import/fidelity-contract')
@@ -103,9 +99,7 @@ router.get('/:id/pptx-fidelity', async (req, res) => {
         verifiedOriginalAvailable = false
       }
     }
-    const tExport0 = Date.now()
     const editedAvailability = await editedExportAvailability(presentation)
-    console.log(`[pptx-fidelity] editedExportAvailability took ${Date.now() - tExport0}ms`)
     const aggregateGeneration = resolved.generation
     const fidelity = buildFidelityDto(presentation, {
       aggregateGeneration,
@@ -129,8 +123,15 @@ router.get('/:id/pptx-fidelity', async (req, res) => {
       }),
     }
     res.json(payload)
-    console.log(`[pptx-fidelity] Total time: ${Date.now() - t0}ms`)
-  } catch {}
+  } catch (err) {
+    logger.error('[pptx-fidelity] failed:', err)
+    if (!res.headersSent) {
+      res.status(err.status || 500).json({
+        error: err.status ? err.message : 'Failed to inspect PPTX fidelity',
+        code: err.code,
+      })
+    }
+  }
 })
 
 // GET /api/presentations/:id/pptx-package-snapshot — return one safe package/R0 identity.

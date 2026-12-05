@@ -395,22 +395,24 @@ hay phát hành. Package desktop Electron được đóng gói riêng, không th
 workspaces; `website` là workspace thứ tư.
 
 <!-- navslides-facts:start -->
-| Fact | Value |
-| --- | --- |
-| version | 1.17.0 |
-| workspaces | server,client,shared,website |
-| node.minimum | 22.22.2 |
-| reveal | 6.0.2 |
-| tiptap | 3.31.4 |
-| elements | 19 |
+
+| Fact         | Value                        |
+| ------------ | ---------------------------- |
+| version      | 1.17.0                       |
+| workspaces   | server,client,shared,website |
+| node.minimum | 22.22.2                      |
+| reveal       | 6.0.2                        |
+| tiptap       | 3.35.1                       |
+| elements     | 19                           |
+
 <!-- navslides-facts:end -->
 
-| Method       | Requirement                                                       |
-| ------------ | ----------------------------------------------------------------- |
-| Desktop app  | Node.js >=22.22.2, >=24.15.0 hoặc >=26 (chỉ dành cho build)       |
-| Docker       | Docker 20.10+ và Docker Compose v2+                               |
-| Node.js      | Node.js >=22.22.2, >=24.15.0 hoặc >=26 và npm                     |
-| Load Testing | [k6](https://k6.io/docs/get-started/installation/)                |
+| Method       | Requirement                                                 |
+| ------------ | ----------------------------------------------------------- |
+| Desktop app  | Node.js >=22.22.2, >=24.15.0 hoặc >=26 (chỉ dành cho build) |
+| Docker       | Docker 20.10+ và Docker Compose v2+                         |
+| Node.js      | Node.js >=22.22.2, >=24.15.0 hoặc >=26 và npm               |
+| Load Testing | [k6](https://k6.io/docs/get-started/installation/)          |
 
 ---
 
@@ -447,24 +449,24 @@ Cài `k6` theo hướng dẫn chính thức nếu muốn chạy load suite local
 
 ## Tech Stack
 
-| Layer                | Technology                                                |
-| -------------------- | --------------------------------------------------------- |
-| Frontend             | React 18, Vite 8                                          |
+| Layer                | Technology                                                 |
+| -------------------- | ---------------------------------------------------------- |
+| Frontend             | React 18, Vite 8                                           |
 | Rich text editor     | TipTap (phiên bản khóa ở [Requirements](#requirements))    |
 | Presentation engine  | reveal.js (phiên bản khóa ở [Requirements](#requirements)) |
-| Math rendering       | KaTeX                                                     |
-| Diagrams             | TikZJax                                                   |
-| Charts               | Chart.js 4                                                |
-| Syntax highlighting  | highlight.js                                              |
-| Markdown             | Built-in converter + marked.js (export)                   |
-| Icons                | Lucide (bộ ui trình chỉnh sửa) + inline SVG (slide icons) |
-| PowerPoint export    | pptxgenjs                                                 |
-| Backend              | Node.js, Express 4                                        |
-| Desktop app          | Electron                                                  |
-| Cloud sync           | rclone                                                    |
-| Testing              | Vitest, Playwright, k6                                    |
-| Linting & Formatting | ESLint, Prettier                                          |
-| Storage              | JSON files + local filesystem                             |
+| Math rendering       | KaTeX                                                      |
+| Diagrams             | TikZJax                                                    |
+| Charts               | Chart.js 4                                                 |
+| Syntax highlighting  | highlight.js                                               |
+| Markdown             | Built-in converter + marked.js (export)                    |
+| Icons                | Lucide (bộ ui trình chỉnh sửa) + inline SVG (slide icons)  |
+| PowerPoint export    | pptxgenjs                                                  |
+| Backend              | Node.js, Express 4                                         |
+| Desktop app          | Electron                                                   |
+| Cloud sync           | rclone                                                     |
+| Testing              | Vitest, Playwright, k6                                     |
+| Linting & Formatting | ESLint, Prettier                                           |
+| Storage              | JSON files + local filesystem                              |
 
 ---
 

@@ -3,11 +3,18 @@ const {
   PptxSemanticValidationError,
 } = require('./pptx-semantic-document.js')
 const { assertProjectionChartBinding } = require('./pptx-projection-capabilities.js')
-const { geometryCompatibilityElement, materializeGeometry } = require('./pptx-geometry-style-resolution.js')
+const {
+  geometryCompatibilityElement,
+  materializeGeometry,
+} = require('./pptx-geometry-style-resolution.js')
 const { familyCompatibilityElement } = require('./pptx-family-operations.js')
 const { pictureCompatibilityElement } = require('./pptx-picture-operations.js')
 const { mediaCompatibilityElement } = require('./pptx-media-document.js')
-const { normalizeSourceTiming, validateTimingDefinition, timingDefinitions } = require('./pptx-timing-document.js')
+const {
+  normalizeSourceTiming,
+  validateTimingDefinition,
+  timingDefinitions,
+} = require('./pptx-timing-document.js')
 const { pictureAsset, occurrencePictureReplacement } = require('./pptx-picture-replacement.js')
 const {
   geometryEffectOverlayCompatibilityElement,
@@ -54,13 +61,19 @@ function normalizePresentationBindings(presentation, context) {
           }
         }
         const replacement = definition.content.pictureDocument
-          ? occurrencePictureReplacement(definition, instance) : null
+          ? occurrencePictureReplacement(definition, instance)
+          : null
         // Partial PUT bodies may omit id; the publication boundary supplies the
         // authoritative route identity before uploaded-byte authorization.
-        if (replacement && presentation.id !== undefined && replacement.presentationId !== presentation.id)
+        if (
+          replacement &&
+          presentation.id !== undefined &&
+          replacement.presentationId !== presentation.id
+        )
           fail('Picture replacement belongs to another presentation')
         const media = definition.content.pictureDocument
-          ? pictureAsset(definition, instance) : instance.overrides.media ?? definition.content.media
+          ? pictureAsset(definition, instance)
+          : (instance.overrides.media ?? definition.content.media)
         if (
           definition.kind === 'image' &&
           media &&
@@ -128,21 +141,27 @@ function validateSemanticPresentationBindings(presentation, context) {
 }
 
 function projectElement(document, element) {
-  const geometry = document.schemaVersion === 2 && element.pptxInstanceId
-    ? materializeGeometry(document, element.pptxInstanceId) : undefined
-  return mediaCompatibilityElement(document, pictureCompatibilityElement(
+  const linkedSchema = document.schemaVersion === 2 || document.schemaVersion === 3
+  const geometry =
+    linkedSchema && element.pptxInstanceId
+      ? materializeGeometry(document, element.pptxInstanceId)
+      : undefined
+  return mediaCompatibilityElement(
     document,
-    familyCompatibilityElement(
+    pictureCompatibilityElement(
       document,
-      document.schemaVersion === 2
-        ? geometryEffectOverlayCompatibilityElement(
-            document,
-            geometryCompatibilityElement(document, element, geometry),
-            geometry
-          )
-        : element
+      familyCompatibilityElement(
+        document,
+        linkedSchema
+          ? geometryEffectOverlayCompatibilityElement(
+              document,
+              geometryCompatibilityElement(document, element, geometry),
+              geometry
+            )
+          : element
+      )
     )
-  ))
+  )
 }
 
 function normalizeSemanticPresentation(presentation) {
@@ -153,7 +172,11 @@ function normalizeSemanticPresentation(presentation) {
     return items.map((slide) => ({
       ...slide,
       ...(slide.sourceTimingDefinitionIds !== undefined
-        ? { sourceTimingDefinitionIds: timingDefinitions(document, slide).map(definition => definition.id) }
+        ? {
+            sourceTimingDefinitionIds: timingDefinitions(document, slide).map(
+              (definition) => definition.id
+            ),
+          }
         : {}),
       ...(slide.sourceTiming !== undefined
         ? { sourceTiming: normalizeSourceTiming(document, slide) }

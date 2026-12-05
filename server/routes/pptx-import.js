@@ -342,11 +342,7 @@ function reconciliationReasonCode(error) {
 
 async function reconcileDurableImportJob(
   job,
-  {
-    deletePresentation,
-    packageRollback,
-    drainCompatibility = drainPackageCompatibilityOutbox,
-  }
+  { deletePresentation, packageRollback, drainCompatibility = drainPackageCompatibilityOutbox }
 ) {
   const presentationId = job?.presentationId
   if (typeof presentationId !== 'string' || !presentationId) {
@@ -422,6 +418,10 @@ function withAbort(promise, signal, cleanupLateResult, trackCleanup) {
   })
 }
 
+function createAbortHandler(controller) {
+  return () => controller.abort()
+}
+
 /**
  * Production imports publish package authority before compatibility presentation
  * visibility and API-job completion. Legacy dependency injection retains the
@@ -454,7 +454,13 @@ async function runImport({
   const cleanupPromises = []
   const trackStage = (promise) => {
     const tracked = Promise.resolve(promise)
-    stagePromises.push(tracked)
+    // Retain only settlement timing, never resolved import payloads.
+    stagePromises.push(
+      tracked.then(
+        () => undefined,
+        () => undefined
+      )
+    )
     return tracked
   }
   let deadlineExceeded = false
@@ -465,7 +471,7 @@ async function runImport({
   deadlineTimer.unref?.()
   activeTempUploads.add(filePath)
   jobManager.holdOperation?.(jobId)
-  jobManager.registerCancelHandler?.(jobId, () => abortController.abort())
+  jobManager.registerCancelHandler?.(jobId, createAbortHandler(abortController))
   const finishAbortedJob = () => {
     if (deadlineExceeded) jobManager.failJob(jobId, 'PPTX import deadline exceeded')
     else jobManager.completeCancellation?.(jobId)
@@ -551,7 +557,9 @@ async function runImport({
           const hasHead =
             typeof store.hasPresentationHead === 'function'
               ? store.hasPresentationHead(publishedPresentationId)
-              : store.getState().heads.some((head) => head.presentationId === publishedPresentationId)
+              : store
+                  .getState()
+                  .heads.some((head) => head.presentationId === publishedPresentationId)
           return (
             job?.kind === 'import' &&
             job.presentationId === publishedPresentationId &&
@@ -793,6 +801,8 @@ async function runImport({
             }
           }
         }
+        stagePromises.length = 0
+        cleanupPromises.length = 0
         activeImportAbortControllers.delete(abortController)
         activeTempUploads.delete(filePath)
         await fs.unlink(filePath).catch(() => {})

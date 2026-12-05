@@ -91,9 +91,15 @@ function mediaPlaybackAttribute(media) {
       endTime: Number(media.endTime) || 0,
       loop: media.loop === true,
       playbackRate: getPlaybackRate(media.playbackRate) || 1,
-      volume: media.volume === undefined ? undefined :
-        typeof media.volume === 'number' && Number.isFinite(media.volume) &&
-        media.volume >= 0 && media.volume <= 1 ? media.volume : 1,
+      volume:
+        media.volume === undefined
+          ? undefined
+          : typeof media.volume === 'number' &&
+              Number.isFinite(media.volume) &&
+              media.volume >= 0 &&
+              media.volume <= 1
+            ? media.volume
+            : 1,
     })
   )}"`
 }
@@ -473,10 +479,23 @@ function suggestedImportedAxisMax(datasets, targetTicks, valueAt) {
   return axisMax
 }
 
+const ALLOWED_CHART_TYPES = new Set([
+  'bar',
+  'line',
+  'pie',
+  'doughnut',
+  'polarArea',
+  'radar',
+  'scatter',
+  'bubble',
+])
+
 function renderChart(el, style, wrap, vis, opts) {
   const { chartType = 'bar', chartData = {} } = el
   const isScatter = el._pptxChartMeta?.originalType === 'scatterChart'
-  const runtimeChartType = isScatter ? 'scatter' : chartType
+  const rawChartType = isScatter ? 'scatter' : chartType
+  const safeChartType = ALLOWED_CHART_TYPES.has(rawChartType) ? rawChartType : 'bar'
+  const runtimeChartType = safeChartType
   const lineLike = chartType === 'line' || isScatter
   const authoredOptions = resolveChartAuthoringOptions(el)
   const chartTitle = authoredOptions.title.text
@@ -567,13 +586,14 @@ function renderChart(el, style, wrap, vis, opts) {
     return `<div style="${escapeHtml(`${style}${vis}`)}"><canvas id="${escapeHtml(canvasId)}" data-chart-config='${escapeHtml(chartConfig)}' style="width:100%;height:100%;"></canvas></div>`
   }
 
+  const serializedChartType = JSON.stringify(safeChartType).replace(/</g, '\\u003c')
   const labels = JSON.stringify(chartData.labels || []).replace(/</g, '\\u003c')
   const datasets = JSON.stringify(datasetsArr).replace(/</g, '\\u003c')
   const _origin = getAssetOrigin()
   const plugins = JSON.stringify(pluginsConfig).replace(/</g, '\\u003c')
   const scales = JSON.stringify(scalesConfig).replace(/</g, '\\u003c')
-  const chartSrc = `<!doctype html><html><head><meta charset="utf-8"><script src="${_origin}/vendor/chart.js/dist/chart.umd.js"></script><style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;background:transparent;overflow:hidden}</style></head><body><canvas id="c" style="width:100%;height:100%"></canvas><script>new Chart(document.getElementById('c'),{type:'${runtimeChartType}',data:{labels:${labels},datasets:${datasets}},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:${plugins},scales:${scales}}})</script></body></html>`
-  return `<iframe${wrap} data-ns-generated-frame="true" srcdoc="${escapeSrcdoc(chartSrc)}" style="${escapeHtml(`${style}border:none;background:transparent;`)}" scrolling="no"></iframe>`
+  const chartSrc = `<!doctype html><html><head><meta charset="utf-8"><script src="${_origin}/vendor/chart.js/dist/chart.umd.js"></script><style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;background:transparent;overflow:hidden}</style></head><body><canvas id="c" style="width:100%;height:100%"></canvas><script>new Chart(document.getElementById('c'),{type:${serializedChartType},data:{labels:${labels},datasets:${datasets}},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:${plugins},scales:${scales}}})</script></body></html>`
+  return `<iframe${wrap} data-ns-generated-frame="true" sandbox="${HTML_SANDBOX}" srcdoc="${escapeSrcdoc(chartSrc)}" style="${escapeHtml(`${style}border:none;background:transparent;`)}" scrolling="no"></iframe>`
 }
 
 function renderCallout(el, style, wrap, vis) {
@@ -609,12 +629,13 @@ function renderLatex(el, style, wrap, vis, opts) {
 
   // [FIX #13] If _fallbackSrc is available and content doesn't look like valid LaTeX, use image fallback.
   // This handles malformed LaTeX strings imported from PPTX that KaTeX cannot render.
+  const sanitizedFallbackSrc = sanitizeMediaSrc(el._fallbackSrc)
   const hasFallbackImg =
-    el._fallbackSrc && /^(data:image|\/uploads\/)/.test(String(el._fallbackSrc))
+    Boolean(sanitizedFallbackSrc) && /^(data:image\/|\/uploads\/)/i.test(sanitizedFallbackSrc)
   const looksLikeLatex = /\\[a-zA-Z]+|[\^$_]|\\frac|\\sqrt|\\begin|\\left|\\right/.test(content)
   if (hasFallbackImg && !looksLikeLatex) {
-    const fallbackSrc = absoluteSrc(el._fallbackSrc)
-    return `<div${wrap} style="${escapeHtml(`${style}${vis}`)}"><img src="${fallbackSrc}" alt="Math equation" style="display:block;width:100%;height:100%;object-fit:contain;" /></div>`
+    const fallbackSrc = absoluteSrc(sanitizedFallbackSrc)
+    return `<div${wrap} style="${escapeHtml(`${style}${vis}`)}"><img src="${escapeHtml(fallbackSrc)}" alt="Math equation" style="display:block;width:100%;height:100%;object-fit:contain;" /></div>`
   }
 
   if (opts.forPrint) {
@@ -1063,8 +1084,11 @@ const RENDERERS = {
  */
 function renderElement(el, slide, opts = {}) {
   if (opts.semanticFamily?.extent) {
-    el = { ...el, width: opts.semanticFamily.extent.cx / 9525,
-      height: opts.semanticFamily.extent.cy / 9525 }
+    el = {
+      ...el,
+      width: opts.semanticFamily.extent.cx / 9525,
+      height: opts.semanticFamily.extent.cy / 9525,
+    }
   }
   const renderOpts =
     opts.slideBackground === undefined ? { ...opts, slideBackground: slide?.background } : opts
@@ -1089,8 +1113,13 @@ function renderElement(el, slide, opts = {}) {
   const renderer = isPluginType(el.type) ? renderPlugin : RENDERERS[el.type]
   if (!renderer) return ''
   let elementOptions = renderOpts
-  if (renderOpts.pptxSemantic && renderOpts.semanticOutputMounts && el.pptxTextDocument &&
-      el.pptxInstanceId && ['text', 'shape'].includes(el.type)) {
+  if (
+    renderOpts.pptxSemantic &&
+    renderOpts.semanticOutputMounts &&
+    el.pptxTextDocument &&
+    el.pptxInstanceId &&
+    ['text', 'shape'].includes(el.type)
+  ) {
     const { createTextOutputMount } = require('./pptx-text-output.js')
     const mount = createTextOutputMount(el, slide, renderOpts.pptxFieldContext)
     renderOpts.semanticOutputMounts.push(mount)
@@ -1105,13 +1134,22 @@ function renderElement(el, slide, opts = {}) {
 function renderSlideElements(slide, opts = {}) {
   if (opts.pptxSemantic) {
     const { semanticRenderTree, semanticLocalElement } = require('./pptx-semantic-render-tree.js')
-    const timingPlan = !opts.forPrint && (slide.hasSourceTiming || slide.sourceTiming)
-      ? require('./pptx-timing-playback').sourceTimingPlayback(opts.pptxSemantic, slide) : null
-    const initialTiming = new Map((timingPlan?.initial || []).map(state => [state.targetInstanceId, state]))
+    const timingPlan =
+      !opts.forPrint && (slide.hasSourceTiming || slide.sourceTiming)
+        ? require('./pptx-timing-playback').sourceTimingPlayback(opts.pptxSemantic, slide)
+        : null
+    const initialTiming = new Map(
+      (timingPlan?.initial || []).map((state) => [state.targetInstanceId, state])
+    )
     const timingMarkup = timingPlan?.steps.length
       ? `<span style="display:none" data-ns-source-timing="${escapeHtml(JSON.stringify(timingPlan))}">${timingPlan.steps
-          .filter(step => step.index !== null)
-          .map(step => `<span class="fragment" data-fragment-index="${step.index}" data-ns-source-step="${step.index}"></span>`).join('')}</span>` : ''
+          .filter((step) => step.index !== null)
+          .map(
+            (step) =>
+              `<span class="fragment" data-fragment-index="${step.index}" data-ns-source-step="${step.index}"></span>`
+          )
+          .join('')}</span>`
+      : ''
     function renderNode(node) {
       if (node.instanceId ? node.hidden : node.element?.hidden) return ''
       if (!node.instanceId) return renderElement(node.element, slide, opts)
@@ -1128,10 +1166,13 @@ function renderSlideElements(slide, opts = {}) {
             })
       const style = `position:absolute;left:0;top:0;width:0;height:0;overflow:visible;transform-origin:0 0;transform:${node.transform};z-index:${node.paintIndex};${node.kind === 'group' ? `opacity:${node.opacity};` : ''}`
       const state = initialTiming.get(node.instanceId)
-      const timingStyle = state ? `visibility:${state.visible ? 'visible' : 'hidden'};opacity:${state.opacity};` : ''
+      const timingStyle = state
+        ? `visibility:${state.visible ? 'visible' : 'hidden'};opacity:${state.opacity};`
+        : ''
       return `<div data-pptx-instance-id="${escapeHtml(node.instanceId)}" style="${style}${timingStyle}">${content}</div>`
     }
-    const fieldContext = opts.pptxFieldContext ??
+    const fieldContext =
+      opts.pptxFieldContext ??
       (opts.slideNumber || opts.fieldDate
         ? {
             slideNumber: opts.slideNumber,
@@ -1141,10 +1182,12 @@ function renderSlideElements(slide, opts = {}) {
             timeZone: opts.timeZone,
           }
         : undefined)
-    return semanticRenderTree(opts.pptxSemantic, slide, fieldContext)
-      .map(renderNode)
-      .filter(Boolean)
-      .join('\n') + timingMarkup
+    return (
+      semanticRenderTree(opts.pptxSemantic, slide, fieldContext)
+        .map(renderNode)
+        .filter(Boolean)
+        .join('\n') + timingMarkup
+    )
   }
   const { effectiveLines } = resolveConnectorGeometry(slide?.elements || [])
   return (slide.elements || [])

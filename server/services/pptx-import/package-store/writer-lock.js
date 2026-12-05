@@ -3,7 +3,7 @@ const crypto = require('node:crypto')
 const fs = require('node:fs/promises')
 const os = require('node:os')
 const path = require('node:path')
-const { writeDurable } = require('./durable-fs')
+const { replaceDurable, writeDurable } = require('./durable-fs')
 
 const HELD_MESSAGE =
   'Package store writer lock is held; stale reclaim requires proven owner absence'
@@ -139,7 +139,18 @@ class WriterLock {
           `at ${reclaimed.acquiredAt}; fencing epoch ${reclaimed.epoch} -> ${record.epoch}`
       )
     }
-    await writeDurable(this.epochPath, JSON.stringify({ schemaVersion: 1, epoch: record.epoch }))
+    const tempEpochPath = `${this.epochPath}.${crypto.randomUUID()}.tmp`
+    let replacedEpoch = false
+    try {
+      await writeDurable(tempEpochPath, JSON.stringify({ schemaVersion: 1, epoch: record.epoch }))
+      await replaceDurable(tempEpochPath, this.epochPath, {
+        onReplaced: () => {
+          replacedEpoch = true
+        },
+      })
+    } finally {
+      if (!replacedEpoch) await fs.rm(tempEpochPath, { force: true }).catch(() => {})
+    }
     this.nonce = record.nonce
     this.epoch = record.epoch
     this.reclaimedFrom = reclaimed

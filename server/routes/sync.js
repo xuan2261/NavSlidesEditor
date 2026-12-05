@@ -21,8 +21,10 @@ const { withPackageStore } = require('../services/pptx-import/package-store-runt
 const { toExternalPresentationDto } = require('../services/pptx-import/package-store/dto')
 const { hashRecord } = require('../services/pptx-import/package-store/schemas')
 const { getServingBaseUrl } = require('../utils/serving-origin')
-const { prepareSemanticOutputResources, assertSemanticOutputArtifact } =
-  require('../services/pptx-import/semantic-output-resources')
+const {
+  prepareSemanticOutputResources,
+  assertSemanticOutputArtifact,
+} = require('../services/pptx-import/semantic-output-resources')
 
 const router = express.Router()
 const syncRemoteTails = new Map()
@@ -89,11 +91,11 @@ function createSyncWorkspace() {
   return fs.mkdtempSync(path.join(SYNC_DIR, 'request-'))
 }
 
-// Validate remote name: alphanumeric + dash + underscore only, max 256 chars
+// Validate remote name: alphanumeric first char + alphanumeric/dash/underscore, max 256 chars
 function validateRemoteName(name, required = false) {
   if (!name || typeof name !== 'string') return required ? null : null
   const sanitized = name.trim()
-  if (!/^[a-zA-Z0-9_-]{1,256}$/.test(sanitized)) return null
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,255}$/.test(sanitized)) return null
   return sanitized
 }
 
@@ -259,9 +261,13 @@ async function prepareBulkWorkspace(workspace, baseUrl) {
       fs.ensureDirSync(folder)
       fs.writeFileSync(
         path.join(folder, 'presentation.html'),
-        assertSemanticOutputArtifact(generateRevealHTML(presentation, {
-          baseUrl, semanticOutputResources,
-        }), semanticOutputResources)
+        assertSemanticOutputArtifact(
+          generateRevealHTML(presentation, {
+            baseUrl,
+            semanticOutputResources,
+          }),
+          semanticOutputResources
+        )
       )
       fs.writeFileSync(
         path.join(folder, 'presentation.json'),
@@ -318,9 +324,13 @@ async function prepareSingleWorkspace(workspace, presentationId, baseUrl) {
     fs.ensureDirSync(folder)
     fs.writeFileSync(
       path.join(folder, 'presentation.html'),
-      assertSemanticOutputArtifact(generateRevealHTML(presentation, {
-        baseUrl, semanticOutputResources,
-      }), semanticOutputResources)
+      assertSemanticOutputArtifact(
+        generateRevealHTML(presentation, {
+          baseUrl,
+          semanticOutputResources,
+        }),
+        semanticOutputResources
+      )
     )
     fs.writeFileSync(path.join(folder, 'presentation.json'), JSON.stringify(presentation, null, 2))
     if (bundle) writePackageBundle(folder, bundle)
@@ -388,7 +398,12 @@ router.post('/config', async (req, res) => {
     if (!username || !password)
       return res.status(400).json({ error: 'Username and password required' })
 
-    const safeName = validateRemoteName(remoteName, false) || 'protondrive'
+    const hasCustomRemoteName =
+      remoteName !== undefined &&
+      remoteName !== null &&
+      (typeof remoteName !== 'string' || remoteName.trim() !== '')
+    const safeName = hasCustomRemoteName ? validateRemoteName(remoteName) : 'protondrive'
+    if (!safeName) return res.status(400).json({ error: 'Invalid remote name' })
     const safeUsername = sanitizeInput(username)
     const safePassword = sanitizeInput(password)
 
@@ -398,7 +413,7 @@ router.post('/config', async (req, res) => {
     const result = await withRcloneConfigLock(async () => {
       let obscuredPassword
       try {
-        obscuredPassword = await runRclone(['obscure', safePassword])
+        obscuredPassword = await runRclone(['obscure', '--', safePassword])
       } catch {
         return {
           status: 500,
@@ -412,7 +427,7 @@ router.post('/config', async (req, res) => {
       try {
         await fs.writeFile(candidatePath, configContent, { flag: 'wx', mode: 0o600 })
         try {
-          await runRclone(['lsd', `${safeName}:`], { RCLONE_CONFIG: candidatePath })
+          await runRclone(['lsd', '--', `${safeName}:`], { RCLONE_CONFIG: candidatePath })
         } catch (error) {
           return { status: 400, body: { error: 'Connection failed: ' + error.message } }
         }
@@ -442,7 +457,7 @@ router.post('/sync', async (req, res) => {
       const workspace = createSyncWorkspace()
       try {
         const synced = await prepareBulkWorkspace(workspace, getServingBaseUrl(req))
-        await runRclone(['sync', workspace, remoteDest, '--progress'])
+        await runRclone(['sync', '--progress', '--', workspace, remoteDest])
         return { synced }
       } finally {
         try {
@@ -479,7 +494,7 @@ router.post('/sync-single', async (req, res) => {
         const destination = remoteBase.endsWith('/')
           ? `${remoteBase}${folderName}`
           : `${remoteBase}/${folderName}`
-        await runRclone(['sync', path.join(workspace, folderName), destination])
+        await runRclone(['sync', '--', path.join(workspace, folderName), destination])
         return destination
       } finally {
         try {

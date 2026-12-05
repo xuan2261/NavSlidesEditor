@@ -428,7 +428,9 @@ export default function CanvasElement({
   // Opacity is applied to the element-CONTENT layer only, so selection chrome
   // (outline, resize/rotation handles, badges) stays fully opaque.
   const contentOpacity =
-    !element.pptxPicture && element.opacity !== undefined && element.opacity !== 1 ? element.opacity : undefined
+    !element.pptxPicture && element.opacity !== undefined && element.opacity !== 1
+      ? element.opacity
+      : undefined
   const contentLayerStyle = {
     position: 'absolute',
     inset: 0,
@@ -573,7 +575,7 @@ export default function CanvasElement({
       onClick={(e) => {
         if (!isLinePathEvent(element, e)) return
         // Presentation actions and preview rich-text links must not navigate while editing.
-        e.target?.closest?.('a')?.preventDefault?.()
+        if (e.target?.closest?.('a')) e.preventDefault()
         if (!isEditing) onClick(e)
         else e.stopPropagation()
       }}
@@ -584,22 +586,42 @@ export default function CanvasElement({
       }}
     >
       <div data-element-content style={contentLayerStyle}>
-        {element.type === 'text' && !isEditing && element.pptxTextDocument && (() => {
-          try {
-            return (
-              <div className="slide-text-content" style={{ width: '100%', height: '100%', overflow: 'visible' }}
-                dangerouslySetInnerHTML={{ __html: textBoxSvgString(element, { fontRuntime, theme: element.pptxTextTheme }) }} />
-            )
-          } catch (error) {
-            return (
-              <div role="alert" data-component-id={error.componentId || element.pptxTextDocument.componentId}
-                data-render-error={error.code}
-                style={{ width: '100%', height: '100%', overflow: 'hidden', fontSize: 12, lineHeight: 1.3 }}>
-                {error.message}
-              </div>
-            )
-          }
-        })()}
+        {element.type === 'text' &&
+          !isEditing &&
+          element.pptxTextDocument &&
+          (() => {
+            try {
+              return (
+                <div
+                  className="slide-text-content"
+                  style={{ width: '100%', height: '100%', overflow: 'visible' }}
+                  dangerouslySetInnerHTML={{
+                    __html: textBoxSvgString(element, {
+                      fontRuntime,
+                      theme: element.pptxTextTheme,
+                    }),
+                  }}
+                />
+              )
+            } catch (error) {
+              return (
+                <div
+                  role="alert"
+                  data-component-id={error.componentId || element.pptxTextDocument.componentId}
+                  data-render-error={error.code}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    overflow: 'hidden',
+                    fontSize: 12,
+                    lineHeight: 1.3,
+                  }}
+                >
+                  {error.message}
+                </div>
+              )
+            }
+          })()}
         {element.type === 'text' && !isEditing && !element.pptxTextDocument && (
           <div
             ref={contentRef}
@@ -614,12 +636,37 @@ export default function CanvasElement({
         {element.type === 'image' &&
           (() => {
             const image = normalizeImageAccessibility(element)
-            if (element.pptxPicture)
-              return <>
-                <div style={{ width: '100%', height: '100%', overflow: 'visible' }}
-                  dangerouslySetInnerHTML={{ __html: pictureRenderer.pictureSvg(image) }} />
-                <ImageCitation element={image} />
-              </>
+            if (element.pptxPicture) {
+              let pictureMarkup
+              try {
+                pictureMarkup = pictureRenderer.pictureSvg(image)
+              } catch (error) {
+                return (
+                  <div
+                    role="alert"
+                    data-render-error={error?.code || 'picture-render-error'}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      overflow: 'hidden',
+                      fontSize: 12,
+                      lineHeight: 1.3,
+                    }}
+                  >
+                    {error?.message || 'Unable to render picture'}
+                  </div>
+                )
+              }
+              return (
+                <>
+                  <div
+                    style={{ width: '100%', height: '100%', overflow: 'visible' }}
+                    dangerouslySetInnerHTML={{ __html: pictureMarkup }}
+                  />
+                  <ImageCitation element={image} />
+                </>
+              )
+            }
             const descriptionId = image.longDescription
               ? `image-description-${image.id}`
               : undefined

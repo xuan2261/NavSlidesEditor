@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import http from 'node:http'
 import request from 'supertest'
 import express from 'express'
 import fs from 'fs-extra'
@@ -1865,9 +1866,7 @@ describe('Presentations API', () => {
     try {
       const head = fixture.store.getState().heads.find((item) => item.presentationId === fixture.id)
       const rawState = fixture.store.getState()
-      const staleHead = rawState.heads.find(
-        (item) => item.presentationId === fixture.id
-      )
+      const staleHead = rawState.heads.find((item) => item.presentationId === fixture.id)
       staleHead.matrixAuthoritySubjects = {
         ...staleHead.matrixAuthoritySubjects,
         journal: { ...staleHead.matrixAuthoritySubjects.journal, hash: '0'.repeat(64) },
@@ -2310,5 +2309,74 @@ describe('Legacy fixture compatibility (I-002)', () => {
     }
 
     await request(app).delete(`/api/presentations/${id}/permanent`)
+  })
+
+  it('rejects traversal and non-file targets on DELETE /:id/uploads/:filename while deleting regular files', async () => {
+    const created = await request(app)
+      .post('/api/presentations')
+      .send({ title: 'Upload delete guard', slides: [{ id: 's1', elements: [] }] })
+    expect(created.status).toBe(201)
+    const id = created.body.id
+    await fs.ensureDir(storage.UPLOADS_DIR)
+    const regularName = `pres-upload-${Date.now()}.txt`
+    const regularPath = path.join(storage.UPLOADS_DIR, regularName)
+    const subDirName = `pres-dir-${Date.now()}`
+    const subDirPath = path.join(storage.UPLOADS_DIR, subDirName)
+    const symlinkName = `pres-link-${Date.now()}.txt`
+    const symlinkPath = path.join(storage.UPLOADS_DIR, symlinkName)
+    await fs.writeFile(regularPath, 'payload')
+    await fs.ensureDir(subDirPath)
+    await fs.symlink(regularPath, symlinkPath)
+
+    const server = app.listen(0)
+    try {
+      const { port } = server.address()
+      const rawDelete = (encoded) =>
+        new Promise((resolve, reject) => {
+          const req = http.request(
+            {
+              host: '127.0.0.1',
+              port,
+              method: 'DELETE',
+              path: `/api/presentations/${id}/uploads/${encoded}`,
+            },
+            (res) => {
+              res.resume()
+              res.on('end', () => resolve(res.statusCode))
+            }
+          )
+          req.on('error', reject)
+          req.end()
+        })
+      for (const bad of ['%2e%2e', '%2e', '..%2fsecret', 'bad%20name.png']) {
+        expect(await rawDelete(bad)).toBe(400)
+      }
+      expect(await fs.pathExists(regularPath)).toBe(true)
+
+      const dirRes = await request(app).delete(`/api/presentations/${id}/uploads/${subDirName}`)
+      expect(dirRes.status).toBe(400)
+      expect(await fs.pathExists(subDirPath)).toBe(true)
+
+      const linkRes = await request(app).delete(`/api/presentations/${id}/uploads/${symlinkName}`)
+      expect(linkRes.status).toBe(400)
+      expect(await fs.pathExists(symlinkPath)).toBe(true)
+
+      const okRes = await request(app).delete(`/api/presentations/${id}/uploads/${regularName}`)
+      expect(okRes.status).toBe(200)
+      expect(okRes.body).toEqual({ deleted: true })
+      expect(await fs.pathExists(regularPath)).toBe(false)
+
+      const missingRes = await request(app).delete(
+        `/api/presentations/${id}/uploads/${regularName}`
+      )
+      expect(missingRes.status).toBe(200)
+      expect(missingRes.body).toEqual({ deleted: true })
+    } finally {
+      await new Promise((resolve) => server.close(resolve))
+      await fs.remove(symlinkPath)
+      await fs.remove(subDirPath)
+      await fs.remove(regularPath)
+      await request(app).delete(`/api/presentations/${id}/permanent`)
+    }
   })
 })

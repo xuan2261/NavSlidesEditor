@@ -52,6 +52,8 @@ router.get('/:slug/assets/*', async (req, res, next) => {
     if (!asset || !(await fs.pathExists(asset))) {
       return res.status(404).json({ error: 'Plugin asset not found' })
     }
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'")
+    res.setHeader('X-Content-Type-Options', 'nosniff')
     res.sendFile(path.resolve(asset))
   } catch (err) {
     next(err)

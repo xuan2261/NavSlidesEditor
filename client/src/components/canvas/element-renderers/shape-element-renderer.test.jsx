@@ -402,4 +402,21 @@ describe('ShapeRenderer', () => {
     expect(filledGroup.getAttribute('fill')).toMatch(/^url\(#.*shape-9.*\)$/)
     expect(container.innerHTML).not.toContain('fill="gradient"')
   })
+
+  it('renders a safe fallback instead of throwing when pptxGeometry is malformed', () => {
+    const { container } = render(
+      <ShapeRenderer
+        element={{
+          id: 'shape-bad-geom',
+          shape: 'rect',
+          width: 120,
+          height: 80,
+          fill: '#123456',
+          pptxGeometry: { kind: 'corrupt-invalid', paths: null },
+        }}
+      />
+    )
+    expect(container.querySelector('[data-render-error]')).toBeTruthy()
+    expect(container.querySelector('[data-render-error] rect')).toBeTruthy()
+  })
 })

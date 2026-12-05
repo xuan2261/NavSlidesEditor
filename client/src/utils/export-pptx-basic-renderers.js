@@ -73,7 +73,7 @@ export function addImageElement(slide, element, bounds, resolution, layout) {
   if (borderOverlay) slide.addShape('rect', borderOverlay)
 }
 
-export function addShapeElement(slide, element, bounds, designTokens) {
+export function addShapeElement(slide, element, bounds, designTokens, resolution, layout) {
   const shapeType = getShapeType(element.shape)
   // pptxgenjs draws a solid fill; for an imported gradient shape (fill is the
   // 'gradient' sentinel) use the first stop color so the export keeps the
@@ -102,9 +102,16 @@ export function addShapeElement(slide, element, bounds, designTokens) {
         : { color: stroke.color, width: element.strokeWidth || 1 },
   }
   if (shapeType === 'roundRect' && element.borderRadius) {
+    const radiusPx = Number(element.borderRadius)
     const maxRadius = Math.min(bounds.w, bounds.h) / 2
-    shapeOptions.rectRadius =
-      maxRadius > 0 ? Math.min(1, Number(element.borderRadius) / maxRadius) : 0
+    const pxToInches =
+      resolution?.width > 0 && resolution?.height > 0 && layout?.width > 0 && layout?.height > 0
+        ? Math.min(layout.width / resolution.width, layout.height / resolution.height)
+        : Number(element.width) > 0 && Number(element.height) > 0
+          ? Math.min(bounds.w / Number(element.width), bounds.h / Number(element.height))
+          : 1 / 96
+    const radiusInches = Number.isFinite(radiusPx) && radiusPx > 0 ? radiusPx * pxToInches : 0
+    shapeOptions.rectRadius = maxRadius > 0 ? Math.min(1, radiusInches / maxRadius) : 0
   }
 
   slide.addShape(shapeType || 'rect', shapeOptions)
@@ -300,21 +307,24 @@ export function addTableElement(slide, element, bounds, designTokens) {
               ? cellFontSize
               : element.fontSize || 12
           ),
-          margin: getCellStyle('insets', rowIndex, colIndex) != null
-            ? resolveTablePptxMargins(getCellStyle('insets', rowIndex, colIndex), element.cellPadding ?? 8)
-            : cellMargin,
+          margin:
+            getCellStyle('insets', rowIndex, colIndex) != null
+              ? resolveTablePptxMargins(
+                  getCellStyle('insets', rowIndex, colIndex),
+                  element.cellPadding ?? 8
+                )
+              : cellMargin,
           fill: { color: fillColor.color, transparency: fillColor.transparency },
           border: {
             color: normalizeCssColor(element.borderColor || '#475569').color,
             pt: element.borderWidth ?? 1,
           },
           ...(cellFontFamily && { fontFace: cellFontFamily }),
-          bold:
-            isRichTableCell(cell)
-              ? false
-              : getCellStyle('isBold', rowIndex, colIndex) != null
-                ? Boolean(getCellStyle('isBold', rowIndex, colIndex))
-                : Boolean(element.headerRow && rowIndex === 0 && (element.headerIsBold ?? true)),
+          bold: isRichTableCell(cell)
+            ? false
+            : getCellStyle('isBold', rowIndex, colIndex) != null
+              ? Boolean(getCellStyle('isBold', rowIndex, colIndex))
+              : Boolean(element.headerRow && rowIndex === 0 && (element.headerIsBold ?? true)),
           ...(getCellStyle('aligns', rowIndex, colIndex) && {
             align: getCellStyle('aligns', rowIndex, colIndex),
           }),

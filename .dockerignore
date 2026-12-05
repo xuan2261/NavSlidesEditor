@@ -14,3 +14,7 @@ server/vendor
 !.tmp/ci-client-artifact/client-dist-manifest.json
 .git
 *.md
+.env
+.env.*
+!.env.example
+!config/production.env

@@ -105,10 +105,10 @@ describe('I-R6.1 — slide background src must pass the media gate for all schem
   })
 })
 
-describe('I-R6.1 — emitted background URL is attribute-escaped', () => {
-  it('escapes a double-quote in the background image src so it cannot break out of the attribute', () => {
+describe('I-R6.1 — emitted background URL rejects attribute breakout payloads', () => {
+  it('rejects a double-quote in the background image src so it cannot break out of the attribute', () => {
     const attrs = getBackgroundAttrs({ type: 'image', image: '/x" onload="alert(1)' })
+    expect(attrs).toBe('')
     expect(attrs).not.toContain('" onload="')
-    expect(attrs).toContain('&quot;')
   })
 })

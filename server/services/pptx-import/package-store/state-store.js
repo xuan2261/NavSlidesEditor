@@ -1,11 +1,14 @@
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const crypto = require('node:crypto')
-const { replaceDurable, writeDurable, writeHashedCandidate, validateExistingCandidate, syncDirectory } = require('./durable-fs')
 const {
-  createEmptyState,
-  validateState,
-} = require('./schemas')
+  replaceDurable,
+  writeDurable,
+  writeHashedCandidate,
+  validateExistingCandidate,
+  syncDirectory,
+} = require('./durable-fs')
+const { createEmptyState, validateState } = require('./schemas')
 const { loadStateIndex } = require('./state-index-loader')
 const { StateRecordStore } = require('./state-record-store')
 const { encodeStateManifest } = require('./state-manifest')
@@ -102,12 +105,18 @@ class StateStore {
       this.recoveryActions.push('restored-verified-predecessor')
     }
     const names = await fs.readdir(this.walDir)
+    const completedTxIds = new Set(
+      names
+        .filter((entry) => entry.endsWith('.completed'))
+        .map((entry) => entry.slice(0, -'.completed'.length))
+    )
     for (const name of names.filter((entry) => entry.endsWith('.prepared.json'))) {
       const txId = name.slice(0, -'.prepared.json'.length)
       this.pendingWalRecovery.push({
         name,
         transactionId: txId,
         published: this.root?.transactionId === txId,
+        completed: completedTxIds.has(txId),
       })
     }
     await this.recoverMatrixAuthorityHighWater()
@@ -138,15 +147,27 @@ class StateStore {
       throw new TypeError('Matrix authority epoch regression')
     }
     if (current === matrixAuthorityEpoch) return
-    await writeDurable(
-      this.matrixAuthorityHighWaterPath,
-      JSON.stringify({
-        schemaVersion: 1,
-        matrixAuthorityEpoch,
-      }),
-      undefined,
-      { signal }
-    )
+    const tempPath = `${this.matrixAuthorityHighWaterPath}.${crypto.randomUUID()}.tmp`
+    let replaced = false
+    try {
+      await writeDurable(
+        tempPath,
+        JSON.stringify({
+          schemaVersion: 1,
+          matrixAuthorityEpoch,
+        }),
+        undefined,
+        { signal }
+      )
+      await replaceDurable(tempPath, this.matrixAuthorityHighWaterPath, {
+        signal,
+        onReplaced: () => {
+          replaced = true
+        },
+      })
+    } finally {
+      if (!replaced) await fs.rm(tempPath, { force: true }).catch(() => {})
+    }
   }
 
   async recoverMatrixAuthorityHighWater() {
@@ -176,11 +197,16 @@ class StateStore {
     }
     for (const recovery of this.pendingWalRecovery) {
       await assertWriter()
+      if (recovery.completed) {
+        await fs.rm(path.join(this.walDir, recovery.name), { force: true })
+        continue
+      }
       if (recovery.published) {
         await writeDurable(
           path.join(this.walDir, `${recovery.transactionId}.completed`),
           'completed'
         )
+        await fs.rm(path.join(this.walDir, recovery.name), { force: true })
         this.recoveryActions.push('completed-published-wal')
         continue
       }
@@ -213,7 +239,10 @@ class StateStore {
     signal?.throwIfAborted()
     let publication = prepareStreamingPublication(nextState, this.root)
     const { state } = publication
-    const { manifest } = await encodeStateManifest(state, this.recordStore, { signal, assertWriter })
+    const { manifest } = await encodeStateManifest(state, this.recordStore, {
+      signal,
+      assertWriter,
+    })
     publication = attachStorageManifest(publication, manifest)
     await assertWriter()
     signal?.throwIfAborted()
@@ -229,7 +258,10 @@ class StateStore {
       let ownsCandidate = false
       try {
         const digest = await writeHashedCandidate(candidate, publication.chunks, {
-          signal, onOwned: () => { ownsCandidate = true },
+          signal,
+          onOwned: () => {
+            ownsCandidate = true
+          },
         })
         publication = publication.complete(digest)
         await assertWriter()
@@ -290,6 +322,7 @@ class StateStore {
       })
       if (faultAfterRoot) throw new Error('Injected fault after root')
       await writeDurable(path.join(this.walDir, `${transactionId}.completed`), 'completed')
+      await fs.rm(prepared, { force: true })
       if (faultAfterCompletion) throw new Error('Injected fault after completion')
     } catch (error) {
       if (!published) {

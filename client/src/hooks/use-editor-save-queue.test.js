@@ -2,11 +2,7 @@
 // (PUT route selection + keepalive vs synchronous fallback by payload size)
 // and idempotent dispatch.
 import { describe, it, expect, vi } from 'vitest'
-import {
-  flushPendingSave,
-  saveUrlFor,
-  KEEPALIVE_MAX_BYTES,
-} from './use-editor-save-queue'
+import { flushPendingSave, saveUrlFor, KEEPALIVE_MAX_BYTES } from './use-editor-save-queue'
 
 describe('saveUrlFor', () => {
   it('routes presentations to the presentations PUT endpoint', () => {
@@ -78,6 +74,23 @@ describe('flushPendingSave', () => {
     const snapshot = { id: 'deck-1', blob: 'x'.repeat(KEEPALIVE_MAX_BYTES + 1) }
 
     expect(flushPendingSave(snapshot, { isTemplate: false, sendKeepalive })).toBe(false)
+    expect(sendKeepalive).not.toHaveBeenCalled()
+  })
+
+  it('dispatches an oversized payload via sendAsync when sendSync is unavailable', () => {
+    const sendKeepalive = vi.fn()
+    const sendAsync = vi.fn()
+    const snapshot = { id: 'deck-1', blob: 'x'.repeat(KEEPALIVE_MAX_BYTES + 1) }
+
+    const dispatched = flushPendingSave(snapshot, {
+      isTemplate: false,
+      sendKeepalive,
+      sendAsync,
+    })
+
+    expect(dispatched).toBe(true)
+    expect(sendAsync).toHaveBeenCalledTimes(1)
+    expect(sendAsync).toHaveBeenCalledWith('/api/presentations/deck-1', JSON.stringify(snapshot))
     expect(sendKeepalive).not.toHaveBeenCalled()
   })
 

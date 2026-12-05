@@ -13,6 +13,26 @@ const { buildImportSourceMap } = require('./source-map')
 const { createBoundedWarnings } = require('./warning-budget')
 const { projectSemanticImport } = require('./semantic-projector')
 
+const SEMANTIC_FAIL_CLOSED_MESSAGE_RE =
+  /missing\/ambiguous image relationship|external|budget|malformed xml|hash\/budget mismatch|hash mismatch|changed source hash|changed blip image hash|source hash changed|unsafe .*target/i
+
+function canFallbackFromSemanticError(err, options) {
+  if (options.allowMappedFallbackOnSemanticUnimplemented !== true) return false
+  if (options.signal?.aborted || err?.name === 'AbortError' || err?.code === 'ABORT_ERR') {
+    return false
+  }
+  if (err?.status === 413) return false
+  const codeOrType = String(err?.code || err?.type || '')
+  if (/^(?:zip|xml)-/i.test(codeOrType)) return false
+  const message = String(err?.message || '')
+  if (SEMANTIC_FAIL_CLOSED_MESSAGE_RE.test(message)) return false
+  return (
+    err?.code === 'PPTX_SEMANTIC_ADMISSION_FAILED' ||
+    err?.code === 'PPTX_SEMANTIC_CHART_FAILED' ||
+    /^Ambiguous native source identity(?::|$)/i.test(message)
+  )
+}
+
 function finiteSceneStats(mappedStats) {
   return Object.fromEntries(
     ['sceneGraphMappedNodes', 'sceneGraphUnmapped']
@@ -170,14 +190,10 @@ async function importPptxFile(filePath, options = {}) {
       })
       mapped.presentation = semanticProjection.presentation
     } catch (err) {
-      const canFallback =
-        options.allowMappedFallbackOnSemanticUnimplemented === true &&
-        err?.code === 'PPTX_SEMANTIC_ADMISSION_FAILED' &&
-        !/missing\/ambiguous image relationship|external/i.test(String(err?.message || ''))
-      if (!canFallback) throw err
+      if (!canFallbackFromSemanticError(err, options)) throw err
       semanticFallbackWarning = {
         type: 'semantic-projection-fallback',
-        code: 'PPTX_SEMANTIC_ADMISSION_FAILED',
+        code: err?.code || err?.type || 'PPTX_SEMANTIC_ADMISSION_FAILED',
         message: sanitizeDiagnostic(err),
       }
     }
@@ -203,7 +219,9 @@ async function importPptxFile(filePath, options = {}) {
   for (const warning of sceneWarnings || []) combinedWarnings.push(warning)
   for (const warning of semanticProjection?.warnings || []) combinedWarnings.push(warning)
   if (semanticFallbackWarning) combinedWarnings.push(semanticFallbackWarning)
-  const accumulateOmittedCount = mapOmitted + (Number(semanticProjection?.warnings?.omittedCount) || 0) +
+  const accumulateOmittedCount =
+    mapOmitted +
+    (Number(semanticProjection?.warnings?.omittedCount) || 0) +
     (Number(combinedWarnings.omittedCount) || 0)
 
   return {
@@ -228,5 +246,6 @@ async function importPptxFile(filePath, options = {}) {
 
 module.exports = {
   buildImportStats,
+  canFallbackFromSemanticError,
   importPptxFile,
 }

@@ -498,4 +498,43 @@ describe('htmlGenerator', () => {
     expect(html).toContain('99%')
     expect(html).not.toContain('/api/plugins/')
   })
+
+  it.each([
+    "https://example.com/bg.png');background:url('javascript:alert(1)",
+    'https://example.com/bg.png);color:red',
+    'https://example.com/bg(1).png',
+    'https://example.com/bg.png" onclick="alert(1)',
+    'https://example.com/bg name.png',
+    'javascript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+  ])('rejects unsafe print background image CSS url payload: %s', (unsafeImage) => {
+    const html = generatePrintHTML(
+      {
+        title: 'Unsafe BG',
+        slides: [{ id: 's1', background: { type: 'image', image: unsafeImage }, elements: [] }],
+      },
+      { autoPrint: false, includePrintBar: false }
+    )
+
+    const page = openDocument(html).querySelector('.slide-page')
+    const style = page.getAttribute('style') || ''
+    expect(style).not.toContain('background-image')
+    expect(style).toContain('background-color:#1e1e2e;')
+    expect(html).not.toContain('javascript:')
+  })
+
+  it('renders sanitized safe print background image URLs', () => {
+    const html = generatePrintHTML(
+      {
+        title: 'Safe BG',
+        slides: [
+          { id: 's1', background: { type: 'image', image: '/uploads/safe-bg.png' }, elements: [] },
+        ],
+      },
+      { autoPrint: false, includePrintBar: false }
+    )
+
+    const style = openDocument(html).querySelector('.slide-page').getAttribute('style') || ''
+    expect(style).toContain("background-image:url('/uploads/safe-bg.png')")
+  })
 })

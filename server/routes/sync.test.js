@@ -27,7 +27,9 @@ function makeApp() {
 
 function deferred() {
   let resolve
-  const promise = new Promise((promiseResolve) => { resolve = promiseResolve })
+  const promise = new Promise((promiseResolve) => {
+    resolve = promiseResolve
+  })
   return { promise, resolve }
 }
 
@@ -37,6 +39,12 @@ async function waitFor(predicate, message) {
     if (Date.now() >= deadline) throw new Error(message)
     await new Promise((resolve) => setTimeout(resolve, 10))
   }
+}
+
+function syncPositionalArgs(args) {
+  const sep = args.indexOf('--')
+  expect(sep).toBeGreaterThan(0)
+  return args.slice(sep + 1)
 }
 
 function mockSuccessfulRclone() {
@@ -61,11 +69,13 @@ async function seedLegacyPresentations() {
 }
 
 async function seedPackagePresentation(bytes = Buffer.from('package-bytes')) {
-  await storage.writePresentations([{
-    id: 'package-deck',
-    title: 'Package Deck',
-    slides: [{ id: 'slide-package', elements: [] }],
-  }])
+  await storage.writePresentations([
+    {
+      id: 'package-deck',
+      title: 'Package Deck',
+      slides: [{ id: 'slide-package', elements: [] }],
+    },
+  ])
   const store = await packageRuntime.initializePackageStore({ rootDir: storage.DATA_DIR })
   const committed = await packageRuntime.withPackageStore((activeStore) =>
     activeStore.commitOriginal(bytes, { ownerType: 'presentation', ownerId: 'package-deck' })
@@ -188,11 +198,11 @@ describe('rclone sync authority boundaries', () => {
     const publications = []
     execFileMock.mockImplementation(async (_command, args, _options, callback) => {
       if (args[0] !== 'sync') return callback(null, '', '')
-      const folder = (await fs.readdir(args[1])).find((entry) => entry !== '_uploads')
-      const presentation = JSON.parse(await fs.readFile(
-        path.join(args[1], folder, 'presentation.json'),
-        'utf8'
-      ))
+      const [sourceDir] = syncPositionalArgs(args)
+      const folder = (await fs.readdir(sourceDir)).find((entry) => entry !== '_uploads')
+      const presentation = JSON.parse(
+        await fs.readFile(path.join(sourceDir, folder, 'presentation.json'), 'utf8')
+      )
       publications.push({ title: presentation.title, callback })
       if (publications.length > 1) callback(null, '', '')
     })
@@ -255,19 +265,24 @@ describe('rclone sync authority boundaries', () => {
   it('copies uploaded slide background images into bulk sync output', async () => {
     const imageBytes = Buffer.from('background-image')
     await fs.writeFile(path.join(storage.UPLOADS_DIR, 'background.png'), imageBytes)
-    await storage.writePresentations([{
-      id: 'background-deck',
-      title: 'Background',
-      slides: [{
-        id: 'slide-background',
-        background: { image: '/uploads/background.png' },
-        elements: [],
-      }],
-    }])
+    await storage.writePresentations([
+      {
+        id: 'background-deck',
+        title: 'Background',
+        slides: [
+          {
+            id: 'slide-background',
+            background: { image: '/uploads/background.png' },
+            elements: [],
+          },
+        ],
+      },
+    ])
     let copiedBytes
     execFileMock.mockImplementation(async (_command, args, _options, callback) => {
       if (args[0] !== 'sync') return callback(null, '', '')
-      copiedBytes = await fs.readFile(path.join(args[1], '_uploads', 'background.png'))
+      const [sourceDir] = syncPositionalArgs(args)
+      copiedBytes = await fs.readFile(path.join(sourceDir, '_uploads', 'background.png'))
       callback(null, '', '')
     })
 
@@ -287,24 +302,29 @@ describe('rclone sync authority boundaries', () => {
     for (const [filename, bytes] of Object.entries(uploads)) {
       await fs.writeFile(path.join(storage.UPLOADS_DIR, filename), bytes)
     }
-    await storage.writePresentations([{
-      id: 'nested-media-deck',
-      title: 'Nested media',
-      slides: [{
-        id: 'slide-nested-media',
-        elements: [
-          { id: 'timeline', type: 'timeline', events: [{ imageUrl: '/uploads/timeline.png' }] },
-          { id: 'latex', type: 'latex', _fallbackSrc: '/uploads/fallback.png' },
-          { id: 'text', type: 'text', content: '<p><img src="/uploads/inline.png" /></p>' },
+    await storage.writePresentations([
+      {
+        id: 'nested-media-deck',
+        title: 'Nested media',
+        slides: [
+          {
+            id: 'slide-nested-media',
+            elements: [
+              { id: 'timeline', type: 'timeline', events: [{ imageUrl: '/uploads/timeline.png' }] },
+              { id: 'latex', type: 'latex', _fallbackSrc: '/uploads/fallback.png' },
+              { id: 'text', type: 'text', content: '<p><img src="/uploads/inline.png" /></p>' },
+            ],
+          },
         ],
-      }],
-    }])
+      },
+    ])
     let copied
     execFileMock.mockImplementation(async (_command, args, _options, callback) => {
       if (args[0] !== 'sync') return callback(null, '', '')
+      const [sourceDir] = syncPositionalArgs(args)
       copied = {}
       for (const filename of Object.keys(uploads)) {
-        copied[filename] = await fs.readFile(path.join(args[1], '_uploads', filename))
+        copied[filename] = await fs.readFile(path.join(sourceDir, '_uploads', filename))
       }
       callback(null, '', '')
     })
@@ -329,12 +349,20 @@ describe('rclone sync authority boundaries', () => {
     const folders = []
     execFileMock.mockImplementation(async (_command, args, _options, callback) => {
       if (args[0] !== 'sync') return callback(null, '', '')
-      for (const entry of await fs.readdir(args[1])) {
+      const [sourceDir] = syncPositionalArgs(args)
+      for (const entry of await fs.readdir(sourceDir)) {
         if (entry === '_uploads') continue
-        const data = JSON.parse(await fs.readFile(path.join(args[1], entry, 'presentation.json'), 'utf8'))
-        folders.push({ entry, id: data.id, hasPackage: await fs.access(
-          path.join(args[1], entry, 'package', 'blobs', `${revision.blobSha256}.pptx`)
-        ).then(() => true).catch(() => false) })
+        const data = JSON.parse(
+          await fs.readFile(path.join(sourceDir, entry, 'presentation.json'), 'utf8')
+        )
+        folders.push({
+          entry,
+          id: data.id,
+          hasPackage: await fs
+            .access(path.join(sourceDir, entry, 'package', 'blobs', `${revision.blobSha256}.pptx`))
+            .then(() => true)
+            .catch(() => false),
+        })
       }
       callback(null, '', '')
     })
@@ -373,13 +401,13 @@ describe('rclone sync authority boundaries', () => {
     const runs = []
     execFileMock.mockImplementation(async (_command, args, _options, callback) => {
       if (args[0] !== 'sync') return callback(null, '', '')
+      const [sourceDir] = syncPositionalArgs(args)
       const folders = []
-      for (const entry of await fs.readdir(args[1])) {
+      for (const entry of await fs.readdir(sourceDir)) {
         if (entry === '_uploads') continue
-        const presentation = JSON.parse(await fs.readFile(
-          path.join(args[1], entry, 'presentation.json'),
-          'utf8'
-        ))
+        const presentation = JSON.parse(
+          await fs.readFile(path.join(sourceDir, entry, 'presentation.json'), 'utf8')
+        )
         folders.push({ entry, id: presentation.id })
       }
       runs.push(folders.sort((left, right) => left.entry.localeCompare(right.entry)))
@@ -428,8 +456,8 @@ describe('rclone sync authority boundaries', () => {
     expect(firstResponse.status).toBe(200)
     expect(secondResponse.status).toBe(200)
     expect(calls).toHaveLength(2)
-    expect(calls[0].args[2]).toBe('remote:/backup')
-    expect(calls[1].args[2]).toBe('remote:/backup')
+    expect(syncPositionalArgs(calls[0].args)[1]).toBe('remote:/backup')
+    expect(syncPositionalArgs(calls[1].args)[1]).toBe('remote:/backup')
   })
 
   it('serializes parent and child destinations on the same remote', async () => {
@@ -458,39 +486,34 @@ describe('rclone sync authority boundaries', () => {
     expect(parentResponse.status).toBe(200)
     expect(childResponse.status).toBe(200)
     expect(calls).toHaveLength(2)
-    expect(calls[1].args[2]).toMatch(/^remote:\/backup\/sub\//)
+    expect(syncPositionalArgs(calls[1].args)[1]).toMatch(/^remote:\/backup\/sub\//)
   })
 
-  it.each([
-    '../',
-    '/backup/../',
-    '/backup/../archive',
-    '..\\backup',
-    '\\backup\\..\\archive',
-  ])('rejects traversal path %s before invoking rclone', async (remotePath) => {
-    mockSuccessfulRclone()
+  it.each(['../', '/backup/../', '/backup/../archive', '..\\backup', '\\backup\\..\\archive'])(
+    'rejects traversal path %s before invoking rclone',
+    async (remotePath) => {
+      mockSuccessfulRclone()
 
-    const response = await request(makeApp())
-      .post('/api/rclone/sync')
-      .send({ remote: 'remote', remotePath })
+      const response = await request(makeApp())
+        .post('/api/rclone/sync')
+        .send({ remote: 'remote', remotePath })
 
-    expect(response).toMatchObject({
-      status: 400,
-      body: { error: 'Invalid remote path' },
-    })
-    expect(execFileMock).not.toHaveBeenCalled()
-  })
+      expect(response).toMatchObject({
+        status: 400,
+        body: { error: 'Invalid remote path' },
+      })
+      expect(execFileMock).not.toHaveBeenCalled()
+    }
+  )
 
   it('rejects backslash traversal for single sync before invoking rclone', async () => {
     mockSuccessfulRclone()
 
-    const response = await request(makeApp())
-      .post('/api/rclone/sync-single')
-      .send({
-        remote: 'remote',
-        remotePath: '\\backup\\..\\archive',
-        presentationId: 'deck-a',
-      })
+    const response = await request(makeApp()).post('/api/rclone/sync-single').send({
+      remote: 'remote',
+      remotePath: '\\backup\\..\\archive',
+      presentationId: 'deck-a',
+    })
 
     expect(response).toMatchObject({
       status: 400,
@@ -510,6 +533,42 @@ describe('rclone sync authority boundaries', () => {
       status: 400,
       body: { error: 'Invalid remote path' },
     })
+    expect(execFileMock).not.toHaveBeenCalled()
+  })
+
+  it('separates rclone positional arguments with -- to block password and remote flag injection', async () => {
+    const recorded = []
+    execFileMock.mockImplementation((_command, args, _options, callback) => {
+      recorded.push(args)
+      callback(null, args[0] === 'obscure' ? 'obscured-flag-pass' : '', '')
+    })
+
+    const cfgRes = await request(makeApp())
+      .post('/api/rclone/config')
+      .send({ username: 'user', password: '--log-file=/tmp/pwn', remoteName: 'myremote' })
+    expect(cfgRes.status).toBe(200)
+    expect(recorded).toEqual([
+      ['obscure', '--', '--log-file=/tmp/pwn'],
+      ['lsd', '--', 'myremote:'],
+    ])
+
+    execFileMock.mockClear()
+    for (const badRemote of ['-badremote', '--config=/tmp/evil', '_leading']) {
+      const badConfig = await request(makeApp())
+        .post('/api/rclone/config')
+        .send({ username: 'user', password: 'secret', remoteName: badRemote })
+      expect(badConfig.status).toBe(400)
+
+      const badSync = await request(makeApp())
+        .post('/api/rclone/sync')
+        .send({ remote: badRemote, remotePath: '/backup' })
+      expect(badSync.status).toBe(400)
+
+      const badSingle = await request(makeApp())
+        .post('/api/rclone/sync-single')
+        .send({ remote: badRemote, remotePath: '/backup', presentationId: 'deck-a' })
+      expect(badSingle.status).toBe(400)
+    }
     expect(execFileMock).not.toHaveBeenCalled()
   })
 
@@ -544,7 +603,8 @@ describe('rclone sync authority boundaries', () => {
     let blobBytes
     execFileMock.mockImplementation(async (_command, args, _options, callback) => {
       if (args[0] !== 'sync') return callback(null, '', '')
-      const packageDir = path.join(args[1], 'package')
+      const [sourceDir] = syncPositionalArgs(args)
+      const packageDir = path.join(sourceDir, 'package')
       manifest = JSON.parse(await fs.readFile(path.join(packageDir, 'manifest.json'), 'utf8'))
       blobBytes = await fs.readFile(path.join(packageDir, 'blobs', `${revision.blobSha256}.pptx`))
       callback(null, '', '')

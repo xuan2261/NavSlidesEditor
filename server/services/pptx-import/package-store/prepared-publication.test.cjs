@@ -9,13 +9,19 @@ const { createEmptyState, canonicalJson, hashRecord } = require('./schemas')
 const { StateStore } = require('./state-store')
 const { encodeStateManifest, STATE_MANIFEST_TYPE } = require('./state-manifest')
 async function manifestBytes(state) {
-  const { manifest } = await encodeStateManifest(state, { put: async value => ({
-    hash: hashRecord(value), bytes: Buffer.byteLength(canonicalJson(value)),
-  }) })
+  const { manifest } = await encodeStateManifest(state, {
+    put: async (value) => ({
+      hash: hashRecord(value),
+      bytes: Buffer.byteLength(canonicalJson(value)),
+    }),
+  })
   return canonicalJson(manifest)
 }
 async function manifestHash(state) {
-  return require('node:crypto').createHash('sha256').update(await manifestBytes(state)).digest('hex')
+  return require('node:crypto')
+    .createHash('sha256')
+    .update(await manifestBytes(state))
+    .digest('hex')
 }
 
 test('prepared bytes preserve canonical digest and detach mutable references', () => {
@@ -38,9 +44,12 @@ test('manifest attachment requires private preparation proof and retains admitte
   const draft = createEmptyState()
   draft.extra = { nested: ['original'] }
   const prepared = prepareStreamingPublication(draft, null)
-  const { manifest } = await encodeStateManifest(prepared.state, { put: async value => ({
-    hash: hashRecord(value), bytes: Buffer.byteLength(canonicalJson(value)),
-  }) })
+  const { manifest } = await encodeStateManifest(prepared.state, {
+    put: async (value) => ({
+      hash: hashRecord(value),
+      bytes: Buffer.byteLength(canonicalJson(value)),
+    }),
+  })
   for (const fake of [Object.freeze(draft), Object.freeze({ ...prepared }), prepared.state]) {
     assert.throws(() => attachStorageManifest(fake, manifest), /proven prepared publication/)
   }
@@ -51,14 +60,24 @@ test('manifest attachment requires private preparation proof and retains admitte
   assert.equal(attached.state.extra, prepared.state.extra)
   const bytes = [...attached.chunks].join('')
   assert.equal(JSON.parse(bytes).state.generation, 0)
-  const completed = attached.complete(require('node:crypto').createHash('sha256').update(bytes).digest('hex'))
+  const completed = attached.complete(
+    require('node:crypto').createHash('sha256').update(bytes).digest('hex')
+  )
   assert.equal(completed.state, prepared.state)
   assert.equal(completed.state.extra.nested[0], 'original')
   assert.equal(completed.root.storeGeneration, prepared.state.generation)
-  assert.throws(() => attachStorageManifest(prepared, { ...manifest, unknown: true }), /unknown key/)
+  assert.throws(
+    () => attachStorageManifest(prepared, { ...manifest, unknown: true }),
+    /unknown key/
+  )
 })
 
-for (const boundary of ['faultAfterIndex', 'faultAfterPrepare', 'faultAfterRoot', 'faultAfterCompletion']) {
+for (const boundary of [
+  'faultAfterIndex',
+  'faultAfterPrepare',
+  'faultAfterRoot',
+  'faultAfterCompletion',
+]) {
   test(`prepared publication preserves recovery at ${boundary}`, async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'prepared-publication-'))
     try {
@@ -69,9 +88,18 @@ for (const boundary of ['faultAfterIndex', 'faultAfterPrepare', 'faultAfterRoot'
       const draft = createEmptyState()
       draft.generation = 1
       draft.fencingEpoch = 7
-      draft.mutationResults = [{ schemaVersion: 1, idempotencyKey: 'retained',
-        presentationId: 'deck', projection: { text: 'é😀\ud800x\udfff'.repeat(20000) } }]
-      await assert.rejects(store.publish(draft, { assertWriter, [boundary]: true }), /Injected fault/)
+      draft.mutationResults = [
+        {
+          schemaVersion: 1,
+          idempotencyKey: 'retained',
+          presentationId: 'deck',
+          projection: { text: 'é😀\ud800x\udfff'.repeat(20000) },
+        },
+      ]
+      await assert.rejects(
+        store.publish(draft, { assertWriter, [boundary]: true }),
+        /Injected fault/
+      )
       const recovered = new StateStore(dir)
       await recovered.init()
       const published = ['faultAfterRoot', 'faultAfterCompletion'].includes(boundary)
@@ -80,11 +108,21 @@ for (const boundary of ['faultAfterIndex', 'faultAfterPrepare', 'faultAfterRoot'
       const expected = published ? draft : createEmptyState()
       const bytes = await fs.readFile(path.join(dir, recovered.root.stateFile))
       assert.deepEqual(bytes, Buffer.from(await manifestBytes(expected)))
-      assert.equal(require('node:crypto').createHash('sha256').update(bytes).digest('hex'), recovered.root.stateHash)
+      assert.equal(
+        require('node:crypto').createHash('sha256').update(bytes).digest('hex'),
+        recovered.root.stateHash
+      )
       assert.deepEqual(recovered.state, expected)
       if (published) {
         const rootBytes = await fs.readFile(store.rootPath, 'utf8')
-        assert.equal(await fs.readFile(path.join(store.walDir, `${store.root.transactionId}.prepared.json`), 'utf8'), rootBytes)
+        const preparedPath = path.join(store.walDir, `${store.root.transactionId}.prepared.json`)
+        const completedPath = path.join(store.walDir, `${store.root.transactionId}.completed`)
+        if (boundary === 'faultAfterRoot') {
+          assert.equal(await fs.readFile(preparedPath, 'utf8'), rootBytes)
+        } else {
+          assert.equal(await fs.readFile(completedPath, 'utf8'), 'completed')
+          await assert.rejects(fs.access(preparedPath), { code: 'ENOENT' })
+        }
         draft.generation = 99
         assert.equal(store.state.generation, 1)
         await fs.writeFile(path.join(dir, store.root.stateFile), '{}')
@@ -138,24 +176,34 @@ for (const mode of ['short', 'zero', 'write-error', 'sync-error', 'collision', '
         }
         const handle = await open(file, ...args)
         const write = handle.write.bind(handle)
-        if (mode === 'short') handle.write = (bytes, offset, length) =>
-          write(bytes, offset, Math.min(length, 997))
+        if (mode === 'short')
+          handle.write = (bytes, offset, length) => write(bytes, offset, Math.min(length, 997))
         if (mode === 'zero') handle.write = async () => ({ bytesWritten: 0 })
-        if (mode === 'write-error') handle.write = async () => { throw new Error('injected disk write') }
-        if (mode === 'sync-error') handle.sync = async () => { throw new Error('injected disk sync') }
+        if (mode === 'write-error')
+          handle.write = async () => {
+            throw new Error('injected disk write')
+          }
+        if (mode === 'sync-error')
+          handle.sync = async () => {
+            throw new Error('injected disk sync')
+          }
         return handle
       }
       const draft = createEmptyState()
       draft.generation = 1
       draft.fencingEpoch = 7
       draft.mutationResults = Array.from({ length: 3 }, (_, i) => ({
-        schemaVersion: 1, idempotencyKey: 'history-' + i, presentationId: 'deck',
-        projection: { text: ('é😀\ud800x\udfff').repeat(20000) },
+        schemaVersion: 1,
+        idempotencyKey: 'history-' + i,
+        presentationId: 'deck',
+        projection: { text: 'é😀\ud800x\udfff'.repeat(20000) },
       }))
       let checks = 0
-      const publishing = store.publish(draft, { assertWriter: async () => {
-        if (++checks === 2 && mode === 'fence') throw new Error('stale writer fence')
-      } })
+      const publishing = store.publish(draft, {
+        assertWriter: async () => {
+          if (++checks === 2 && mode === 'fence') throw new Error('stale writer fence')
+        },
+      })
       if (mode === 'short') await publishing
       else await assert.rejects(publishing, /progress|disk|EEXIST|fence/)
       fs.open = open
@@ -165,12 +213,18 @@ for (const mode of ['short', 'zero', 'write-error', 'sync-error', 'collision', '
       for (const current of [store, restarted]) {
         const bytes = await fs.readFile(path.join(dir, current.root.stateFile))
         assert.deepEqual(bytes, Buffer.from(await manifestBytes(expected)))
-        assert.equal(require('node:crypto').createHash('sha256').update(bytes).digest('hex'), current.root.stateHash)
+        assert.equal(
+          require('node:crypto').createHash('sha256').update(bytes).digest('hex'),
+          current.root.stateHash
+        )
         assert.deepEqual(current.state, expected)
       }
       assert.equal(await fs.readFile(orphan, 'utf8'), 'incomplete crash bytes')
       if (collision) assert.equal(await fs.readFile(collision, 'utf8'), 'not owned')
-      assert.equal((await fs.readdir(store.indexDir)).filter((name) => name.endsWith('.tmp')).length, collision && path.dirname(collision) === store.indexDir ? 2 : 1)
+      assert.equal(
+        (await fs.readdir(store.indexDir)).filter((name) => name.endsWith('.tmp')).length,
+        collision && path.dirname(collision) === store.indexDir ? 2 : 1
+      )
     } finally {
       fs.open = open
       await fs.rm(dir, { recursive: true, force: true })
@@ -190,16 +244,20 @@ for (const kind of ['corrupt', 'truncated', 'directory']) {
       draft.generation = 1
       const bytes = Buffer.from(await manifestBytes(draft))
       const target = path.join(store.indexDir, `${await manifestHash(draft)}.json`)
-      const bad = kind === 'corrupt' ? Buffer.alloc(bytes.length, 120) : bytes.subarray(0, bytes.length - 1)
+      const bad =
+        kind === 'corrupt' ? Buffer.alloc(bytes.length, 120) : bytes.subarray(0, bytes.length - 1)
       if (kind === 'directory') await fs.mkdir(target)
       else await fs.writeFile(target, bad)
       const wal = await fs.readdir(store.walDir)
-      await assert.rejects(store.publish(draft, { assertWriter: async () => {} }), /Conflicting state index/)
+      await assert.rejects(
+        store.publish(draft, { assertWriter: async () => {} }),
+        /Conflicting state index/
+      )
       assert.deepEqual(await fs.readFile(store.rootPath), previousRoot)
       assert.deepEqual(await fs.readdir(store.walDir), wal)
       if (kind === 'directory') assert.ok((await fs.stat(target)).isDirectory())
       else assert.deepEqual(await fs.readFile(target), bad)
-      assert.ok(!(await fs.readdir(store.indexDir)).some(name => name.endsWith('.tmp')))
+      assert.ok(!(await fs.readdir(store.indexDir)).some((name) => name.endsWith('.tmp')))
       await store.reload()
       assert.equal(store.state.generation, 0)
     } finally {
@@ -239,15 +297,21 @@ test('validated reuse syncs indexes before WAL, including retry after failed ren
       }
       return open(file, ...args)
     }
-    await assert.rejects(store.publish(draft, { assertWriter: async () => {} }), /indexes sync failure/)
+    await assert.rejects(
+      store.publish(draft, { assertWriter: async () => {} }),
+      /indexes sync failure/
+    )
     assert.equal(await fs.readFile(target, 'utf8'), await manifestBytes(draft))
     // The target now exists solely because the first rename succeeded.
-    await assert.rejects(store.publish(draft, { assertWriter: async () => {} }), /indexes sync failure/)
+    await assert.rejects(
+      store.publish(draft, { assertWriter: async () => {} }),
+      /indexes sync failure/
+    )
     assert.equal(indexSyncs, 2)
     assert.deepEqual(await fs.readdir(store.walDir), wal)
     assert.deepEqual(await fs.readFile(store.rootPath), previousRoot)
     assert.equal(store.state.generation, 0)
-    assert.ok(!(await fs.readdir(store.indexDir)).some(name => name.endsWith('.tmp')))
+    assert.ok(!(await fs.readdir(store.indexDir)).some((name) => name.endsWith('.tmp')))
     fs.open = open
     Object.defineProperty(process, 'platform', platform)
     await store.reload()
@@ -265,7 +329,9 @@ test('validated reuse syncs indexes before WAL, including retry after failed ren
 for (const stage of ['write', 'sync', 'rename']) {
   test(`ordinary root candidate ${stage} failure cleans temp but retains WAL and index`, async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'stream-root-cleanup-'))
-    const open = fs.open, writeFile = fs.writeFile, rename = fs.rename
+    const open = fs.open,
+      writeFile = fs.writeFile,
+      rename = fs.rename
     try {
       const store = new StateStore(dir)
       await store.init()
@@ -273,7 +339,7 @@ for (const stage of ['write', 'sync', 'rename']) {
       const previousRoot = await fs.readFile(store.rootPath)
       const draft = createEmptyState()
       draft.generation = 1
-      const isTempRoot = file => String(file).startsWith(`${store.rootPath}.`)
+      const isTempRoot = (file) => String(file).startsWith(`${store.rootPath}.`)
       fs.writeFile = async (file, ...args) => {
         const result = await writeFile(file, ...args)
         if (stage === 'write' && isTempRoot(file)) throw new Error('injected root failure')
@@ -281,17 +347,34 @@ for (const stage of ['write', 'sync', 'rename']) {
       }
       fs.open = async (file, ...args) => {
         const handle = await open(file, ...args)
-        if (stage === 'sync' && isTempRoot(file)) handle.sync = async () => { throw new Error('injected root failure') }
+        if (stage === 'sync' && isTempRoot(file))
+          handle.sync = async () => {
+            throw new Error('injected root failure')
+          }
         return handle
       }
       fs.rename = async (source, target) => {
-        if (stage === 'rename' && target === store.rootPath) throw new Error('injected root failure')
+        if (stage === 'rename' && target === store.rootPath)
+          throw new Error('injected root failure')
         return rename(source, target)
       }
-      await assert.rejects(store.publish(draft, { assertWriter: async () => {} }), /injected root failure/)
-      assert.ok(!(await fs.readdir(dir)).some(name => name.startsWith('state-root.json.')))
-      assert.equal((await fs.readdir(store.walDir)).filter(name => name.endsWith('.prepared.json')).length, 2)
-      assert.equal(await fs.readFile(path.join(store.indexDir, `${await manifestHash(draft)}.json`), 'utf8'), await manifestBytes(draft))
+      await assert.rejects(
+        store.publish(draft, { assertWriter: async () => {} }),
+        /injected root failure/
+      )
+      assert.ok(!(await fs.readdir(dir)).some((name) => name.startsWith('state-root.json.')))
+      assert.equal(
+        (await fs.readdir(store.walDir)).filter((name) => name.endsWith('.prepared.json')).length,
+        1
+      )
+      assert.equal(
+        (await fs.readdir(store.walDir)).filter((name) => name.endsWith('.completed')).length,
+        1
+      )
+      assert.equal(
+        await fs.readFile(path.join(store.indexDir, `${await manifestHash(draft)}.json`), 'utf8'),
+        await manifestBytes(draft)
+      )
       assert.deepEqual(await fs.readFile(store.rootPath), previousRoot)
       await store.reload()
       assert.equal(store.state.generation, 0)
@@ -315,7 +398,11 @@ test('candidate batches over 8 MiB of Unicode with exact bytes and bounded write
   try {
     for (const short of [false, true]) {
       const actual = []
-      let writes = 0, syncs = 0, closes = 0, owned = false, chunks = 0
+      let writes = 0,
+        syncs = 0,
+        closes = 0,
+        owned = false,
+        chunks = 0
       fs.open = async (file, mode) => {
         assert.equal(mode, 'wx')
         return {
@@ -325,19 +412,30 @@ test('candidate batches over 8 MiB of Unicode with exact bytes and bounded write
             writes++
             const count = short ? Math.min(length, 350003) : length
             const snapshot = Buffer.from(bytes.subarray(offset, offset + count))
-            await new Promise(resolve => setImmediate(resolve))
+            await new Promise((resolve) => setImmediate(resolve))
             assert.deepEqual(bytes.subarray(offset, offset + count), snapshot)
             actual.push(snapshot)
             return { bytesWritten: count }
           },
-          sync: async () => { syncs++ },
-          close: async () => { closes++ },
+          sync: async () => {
+            syncs++
+          },
+          close: async () => {
+            closes++
+          },
         }
       }
       function* source() {
-        for (const chunk of emitCanonicalChunks(value)) { chunks++; yield chunk }
+        for (const chunk of emitCanonicalChunks(value)) {
+          chunks++
+          yield chunk
+        }
       }
-      const hash = await writeHashedCandidate('candidate', source(), { onOwned: () => { owned = true } })
+      const hash = await writeHashedCandidate('candidate', source(), {
+        onOwned: () => {
+          owned = true
+        },
+      })
       assert.deepEqual(Buffer.concat(actual), expected)
       assert.equal(hash, require('node:crypto').createHash('sha256').update(expected).digest('hex'))
       const batches = Math.ceil(expected.length / (1024 * 1024))
@@ -346,39 +444,72 @@ test('candidate batches over 8 MiB of Unicode with exact bytes and bounded write
       assert.equal(syncs, 1)
       assert.equal(closes, 1)
     }
-  } finally { fs.open = open }
+  } finally {
+    fs.open = open
+  }
 })
 
-for (const stage of ['zero', 'negative', 'fraction', 'oversized', 'before-drain', 'before-tail-flush', 'after-last-write', 'short-abort', 'owned-error']) {
+for (const stage of [
+  'zero',
+  'negative',
+  'fraction',
+  'oversized',
+  'before-drain',
+  'before-tail-flush',
+  'after-last-write',
+  'short-abort',
+  'owned-error',
+]) {
   test(`batched candidate rejects ${stage} without fsync`, async () => {
     const { writeHashedCandidate } = require('./durable-fs')
     const open = fs.open
     const controller = new AbortController()
-    let writes = 0, syncs = 0, closes = 0
+    let writes = 0,
+      syncs = 0,
+      closes = 0
     fs.open = async () => ({
       write: async (bytes, offset, length) => {
         writes++
         if (['after-last-write', 'short-abort'].includes(stage)) controller.abort()
         const invalid = { zero: 0, negative: -1, fraction: 1.5, oversized: length + 1 }
-        return { bytesWritten: stage in invalid ? invalid[stage] : stage === 'short-abort' ? 1 : length }
+        return {
+          bytesWritten: stage in invalid ? invalid[stage] : stage === 'short-abort' ? 1 : length,
+        }
       },
-      sync: async () => { syncs++ },
-      close: async () => { closes++ },
+      sync: async () => {
+        syncs++
+      },
+      close: async () => {
+        closes++
+      },
     })
     function* chunks() {
       yield 'abc'
       if (stage === 'before-tail-flush') controller.abort()
-      if (stage === 'before-drain') { controller.abort(); yield 'x'.repeat(1024 * 1024) }
+      if (stage === 'before-drain') {
+        controller.abort()
+        yield 'x'.repeat(1024 * 1024)
+      }
     }
     try {
-      await assert.rejects(writeHashedCandidate('candidate', chunks(), {
-        signal: controller.signal,
-        onOwned: () => { if (stage === 'owned-error') throw new Error('ownership callback') },
-      }), /progress|abort|ownership/i)
-      assert.equal(writes, ['before-drain', 'before-tail-flush', 'owned-error'].includes(stage) ? 0 : 1)
+      await assert.rejects(
+        writeHashedCandidate('candidate', chunks(), {
+          signal: controller.signal,
+          onOwned: () => {
+            if (stage === 'owned-error') throw new Error('ownership callback')
+          },
+        }),
+        /progress|abort|ownership/i
+      )
+      assert.equal(
+        writes,
+        ['before-drain', 'before-tail-flush', 'owned-error'].includes(stage) ? 0 : 1
+      )
       assert.equal(syncs, 0)
       assert.equal(closes, 1)
-    } finally { fs.open = open }
+    } finally {
+      fs.open = open
+    }
   })
 }
 
@@ -406,14 +537,25 @@ test('ownership revoked during native temp-root sync cannot publish and releases
       }
       return handle
     }
-    await assert.rejects(store.mutate(() => {}), /ownership cannot be verified/)
+    await assert.rejects(
+      store.mutate(() => {}),
+      /ownership cannot be verified/
+    )
     fs.open = open
     assert.equal(revoked, true)
     assert.deepEqual(await fs.readFile(store.metadata.rootPath), previousRoot)
     assert.deepEqual(store.getState(), previous)
-    assert.ok(!(await fs.readdir(dir)).some(name => name.startsWith('state-root.json.')))
-    assert.equal((await fs.readdir(store.metadata.walDir)).filter(name => name.endsWith('.prepared.json')).length,
-      (await fs.readdir(store.metadata.walDir)).filter(name => name.endsWith('.completed')).length + 1)
+    assert.ok(!(await fs.readdir(dir)).some((name) => name.startsWith('state-root.json.')))
+    assert.equal(
+      (await fs.readdir(store.metadata.walDir)).filter((name) => name.endsWith('.prepared.json'))
+        .length,
+      1
+    )
+    assert.equal(
+      (await fs.readdir(store.metadata.walDir)).filter((name) => name.endsWith('.completed'))
+        .length,
+      1
+    )
     const restarted = new StateStore(dir)
     await restarted.init()
     assert.deepEqual(restarted.state, previous)
@@ -452,11 +594,17 @@ test('ownership revoked after native root rename still reports the published tru
     assert.deepEqual(store.getState(), published)
     const root = JSON.parse(await fs.readFile(store.metadata.rootPath, 'utf8'))
     assert.equal(root.storeGeneration, published.generation)
-    assert.equal(await fs.readFile(path.join(store.metadata.walDir, `${root.transactionId}.completed`), 'utf8'), 'completed')
+    assert.equal(
+      await fs.readFile(
+        path.join(store.metadata.walDir, `${root.transactionId}.completed`),
+        'utf8'
+      ),
+      'completed'
+    )
     const restarted = new StateStore(dir)
     await restarted.init()
     assert.deepEqual(restarted.state, published)
-    assert.ok(!(await fs.readdir(dir)).some(name => name.startsWith('state-root.json.')))
+    assert.ok(!(await fs.readdir(dir)).some((name) => name.startsWith('state-root.json.')))
   } finally {
     fs.rename = rename
     await store?.releaseWriter()
@@ -466,9 +614,16 @@ test('ownership revoked after native root rename still reports the published tru
 
 function oldCanonical(value) {
   if (Array.isArray(value)) return '[' + value.map(oldCanonical).join(',') + ']'
-  if (value && typeof value === 'object') return '{' + Object.keys(value)
-    .filter((key) => value[key] !== undefined).sort()
-    .map((key) => JSON.stringify(key) + ':' + oldCanonical(value[key])).join(',') + '}'
+  if (value && typeof value === 'object')
+    return (
+      '{' +
+      Object.keys(value)
+        .filter((key) => value[key] !== undefined)
+        .sort()
+        .map((key) => JSON.stringify(key) + ':' + oldCanonical(value[key]))
+        .join(',') +
+      '}'
+    )
   return JSON.stringify(value)
 }
 
@@ -480,14 +635,19 @@ test('streamed indexes match historical bytes and retain all multi-megabyte hist
   sealCanonicalData(unicode)
   const chunks = [...emitCanonicalChunks(unicode)]
   assert.ok(chunks.every((chunk) => chunk.length <= 32768))
-  assert.equal(Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))).toString(), oldCanonical(unicode))
+  assert.equal(
+    Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))).toString(),
+    oldCanonical(unicode)
+  )
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'stream-history-'))
   try {
     const store = new StateStore(dir)
     await store.init()
     const draft = createEmptyState()
     draft.mutationResults = Array.from({ length: 8 }, (_, index) => ({
-      schemaVersion: 1, idempotencyKey: 'key-' + index, presentationId: 'deck',
+      schemaVersion: 1,
+      idempotencyKey: 'key-' + index,
+      presentationId: 'deck',
       projection: { title: 'history-' + index, data: 'é😀'.repeat(180000) },
     }))
     const expected = oldCanonical(draft)
@@ -504,9 +664,19 @@ test('streamed indexes match historical bytes and retain all multi-megabyte hist
     await store.reload()
     assert.deepEqual(store.state.mutationResults, draft.mutationResults)
     const retained = store.state.mutationResults
-    const successor = { ...store.state, generation: store.state.generation + 1,
-      mutationResults: [...retained, { schemaVersion: 1, idempotencyKey: 'successor',
-        presentationId: 'deck', projection: { title: 'new 😀漢字' } }] }
+    const successor = {
+      ...store.state,
+      generation: store.state.generation + 1,
+      mutationResults: [
+        ...retained,
+        {
+          schemaVersion: 1,
+          idempotencyKey: 'successor',
+          presentationId: 'deck',
+          projection: { title: 'new 😀漢字' },
+        },
+      ],
+    }
     await store.publish(successor, { assertWriter: async () => {} })
     const reopened = new StateStore(dir)
     await reopened.init()
@@ -514,11 +684,17 @@ test('streamed indexes match historical bytes and retain all multi-megabyte hist
     assert.deepEqual(reopened.state, successor)
     const successorBytes = await fs.readFile(path.join(dir, reopened.root.stateFile))
     assert.deepEqual(successorBytes, Buffer.from(await manifestBytes(successor)))
-    assert.equal(require('node:crypto').createHash('sha256').update(successorBytes).digest('hex'), reopened.root.stateHash)
+    assert.equal(
+      require('node:crypto').createHash('sha256').update(successorBytes).digest('hex'),
+      reopened.root.stateHash
+    )
     assert.ok(!(await fs.readdir(store.indexDir)).some((name) => name.endsWith('.tmp')))
     const invalid = createEmptyState()
     invalid.generation = -1
-    await assert.rejects(store.publish(invalid, { assertWriter: async () => {} }), /Invalid state generation/)
+    await assert.rejects(
+      store.publish(invalid, { assertWriter: async () => {} }),
+      /Invalid state generation/
+    )
   } finally {
     await fs.rm(dir, { recursive: true, force: true })
   }
@@ -541,7 +717,10 @@ test('shared index loader binds manifest bytes, resolved generation/fence and re
     await assert.rejects(loadStateIndex(dir, store.root), /hash mismatch/)
     await fs.writeFile(file, bytes)
     for (const key of ['storeGeneration', 'fencingEpoch']) {
-      await assert.rejects(loadStateIndex(dir, { ...store.root, [key]: store.root[key] + 1 }), /ownership mismatch/)
+      await assert.rejects(
+        loadStateIndex(dir, { ...store.root, [key]: store.root[key] + 1 }),
+        /ownership mismatch/
+      )
     }
     const manifest = JSON.parse(bytes)
     const ref = manifest.state.mutationResults.records[0]
@@ -552,15 +731,26 @@ test('shared index loader binds manifest bytes, resolved generation/fence and re
     const legacyHash = hashRecord(legacy)
     const legacyFile = path.join('indexes', `${legacyHash}.json`)
     await fs.writeFile(path.join(dir, legacyFile), JSON.stringify(legacy, null, 2))
-    const root = { ...store.root, stateHash: legacyHash, stateFile: legacyFile,
-      storeGeneration: 0, fencingEpoch: 0, predecessor: null }
+    const root = {
+      ...store.root,
+      stateHash: legacyHash,
+      stateFile: legacyFile,
+      storeGeneration: 0,
+      fencingEpoch: 0,
+      predecessor: null,
+    }
     assert.deepEqual((await loadStateIndex(dir, root)).state, legacy)
     await fs.writeFile(store.rootPath, JSON.stringify(root))
     await store.reload()
     await store.publish(legacy, { assertWriter: async () => {} })
-    assert.equal(JSON.parse(await fs.readFile(path.join(dir, store.root.stateFile))).type, STATE_MANIFEST_TYPE)
+    assert.equal(
+      JSON.parse(await fs.readFile(path.join(dir, store.root.stateFile))).type,
+      STATE_MANIFEST_TYPE
+    )
     assert.ok(await fs.stat(path.join(dir, legacyFile)))
-  } finally { await fs.rm(dir, { recursive: true, force: true }) }
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true })
+  }
 })
 
 test('stream candidate cancellation removes only its temporary file and keeps the predecessor', async () => {
@@ -585,9 +775,13 @@ test('stream candidate cancellation removes only its temporary file and keeps th
     }
     const draft = createEmptyState()
     draft.generation = 1
-    await assert.rejects(store.publish(draft, {
-      assertWriter: async () => {}, signal: controller.signal,
-    }), /abort/i)
+    await assert.rejects(
+      store.publish(draft, {
+        assertWriter: async () => {},
+        signal: controller.signal,
+      }),
+      /abort/i
+    )
     assert.ok(!(await fs.readdir(store.indexDir)).some((name) => name.endsWith('.tmp')))
     await store.reload()
     assert.equal(store.state.generation, 0)

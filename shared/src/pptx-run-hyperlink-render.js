@@ -1,5 +1,6 @@
 const { escapePlainText } = require('./content-safety')
 const { resolveRunHyperlink } = require('./pptx-source-slide-references')
+const { semanticDefinitions, semanticInstances } = require('./pptx-semantic-records')
 
 // Only generated presentation output supplies this context; editor paint stays inert.
 function runHyperlinkAttributes(run, presentation) {
@@ -15,12 +16,53 @@ function runHyperlinkAttributes(run, presentation) {
   }
   return attributes.length ? ` ${attributes.join(' ')}` : ' aria-disabled="true"'
 }
+function textDocumentHasRunHyperlinks(document) {
+  return Boolean(
+    document?.paragraphs?.some((paragraph) => paragraph.runs?.some((run) => run.hyperlinks))
+  )
+}
+function tableDocumentHasRunHyperlinks(table) {
+  return Boolean(
+    table?.rows?.some((row) =>
+      row.cells?.some((cell) => textDocumentHasRunHyperlinks(cell.textDocument))
+    )
+  )
+}
 function presentationHasRunHyperlinks(presentation) {
-  return Object.values(presentation.pptxSemantic?.definitions || {}).some((definition) => {
-    const documents = [definition.content.textDocument,
-      ...(definition.content.tableDocument?.rows.flatMap((row) => row.cells.map((cell) => cell.textDocument)) || [])]
-    return documents.some((document) => document?.paragraphs.some((paragraph) =>
-      paragraph.runs.some((run) => run.hyperlinks)))
-  })
+  const semantic = presentation?.pptxSemantic
+  if (!semantic) return false
+  for (const [, definition] of semanticDefinitions(semantic)) {
+    if (
+      textDocumentHasRunHyperlinks(definition?.content?.textDocument) ||
+      tableDocumentHasRunHyperlinks(definition?.content?.tableDocument)
+    ) {
+      return true
+    }
+  }
+  for (const [, instance] of semanticInstances(semantic)) {
+    const components = instance?.overrides?.components
+    if (!components || typeof components !== 'object') continue
+    for (const override of Object.values(components)) {
+      if (
+        textDocumentHasRunHyperlinks(override?.textDocument) ||
+        tableDocumentHasRunHyperlinks(override?.tableDocument)
+      ) {
+        return true
+      }
+      const commands = override?.familyOperations?.commands
+      if (
+        Array.isArray(commands) &&
+        commands.some(
+          (command) =>
+            textDocumentHasRunHyperlinks(command?.textDocument) ||
+            command?.row?.cells?.some((cell) => textDocumentHasRunHyperlinks(cell?.textDocument)) ||
+            command?.cells?.some((cell) => textDocumentHasRunHyperlinks(cell?.textDocument))
+        )
+      ) {
+        return true
+      }
+    }
+  }
+  return false
 }
 module.exports = { runHyperlinkAttributes, presentationHasRunHyperlinks }

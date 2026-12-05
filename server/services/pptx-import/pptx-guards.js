@@ -62,7 +62,10 @@ function streamBoundedZipEntry(
       count += chunk.length
       if (count > perEntryCap) {
         stream.destroy?.()
-        finish(overflowError?.() || new PptxImportError('PPTX package exceeds decompression budget', { status: 413 }))
+        finish(
+          overflowError?.() ||
+            new PptxImportError('PPTX package exceeds decompression budget', { status: 413 })
+        )
       } else if (count > remainingBudget) {
         stream.destroy?.()
         finish(new PptxImportError('PPTX package exceeds decompression budget', { status: 413 }))
@@ -73,14 +76,26 @@ function streamBoundedZipEntry(
     })
     stream.on('end', () => {
       if (expectedCrc32 != null && crc.digest() !== Number.parseInt(String(expectedCrc32), 16)) {
-        finish(new PackageSafetyError(IMPORT_CRC_POLICY.errorCode, 'PPTX package entry CRC32 mismatch', 400))
+        finish(
+          new PackageSafetyError(
+            IMPORT_CRC_POLICY.errorCode,
+            'PPTX package entry CRC32 mismatch',
+            400
+          )
+        )
         return
       }
       finish(null, collect ? Buffer.concat(chunks, count) : count)
     })
-    stream.on('error', (error) => finish(new PptxImportError('Uploaded file is not a readable ZIP package', {
-      status: 400, type: FAILURE_TYPES.parseFailed, cause: error,
-    })))
+    stream.on('error', (error) =>
+      finish(
+        new PptxImportError('Uploaded file is not a readable ZIP package', {
+          status: 400,
+          type: FAILURE_TYPES.parseFailed,
+          cause: error,
+        })
+      )
+    )
   })
 }
 
@@ -106,7 +121,8 @@ function parseSafeRawEntries(bytes) {
     return parseRawEntries(bytes)
   } catch {
     throw new PptxImportError('Uploaded file has unsafe ZIP structure', {
-      status: 400, type: FAILURE_TYPES.parseFailed,
+      status: 400,
+      type: FAILURE_TYPES.parseFailed,
     })
   }
 }
@@ -138,7 +154,9 @@ async function validatePptxPackage(filePath, originalName = filePath, limits = {
     if (signal?.aborted) throw error
     if (error instanceof PptxImportError) throw error
     throw new PptxImportError('Uploaded file has unsafe ZIP structure', {
-      status: 400, type: FAILURE_TYPES.parseFailed, cause: error,
+      status: 400,
+      type: FAILURE_TYPES.parseFailed,
+      cause: error,
     })
   }
   if (rawEntries.length > maxZipEntries) {
@@ -154,14 +172,25 @@ async function validatePptxPackage(filePath, originalName = filePath, limits = {
   } catch (error) {
     if (signal?.aborted) throw error
     throw new PptxImportError('Uploaded file is not a readable ZIP package', {
-      status: 400, type: FAILURE_TYPES.parseFailed, cause: error,
+      status: 400,
+      type: FAILURE_TYPES.parseFailed,
+      cause: error,
     })
   }
 
   let measuredBytes = 0
+  const inspectedEntries = new Set()
   for (const raw of rawEntries) {
     const entry = zip.file(raw.name)
-    if (!entry || entry.dir) continue
+    if (raw.name.endsWith('/') || entry?.dir) continue
+    if (!entry) {
+      throw new PackageSafetyError(
+        'zip-entry-name-mismatch',
+        `ZIP entry ${raw.name} is missing from archive index`,
+        400
+      )
+    }
+    inspectedEntries.add(entry)
     signal?.throwIfAborted?.()
     const remainingBudget = maxDecompressedBytes - measuredBytes
     if (isXmlPart(raw.name)) {
@@ -171,7 +200,11 @@ async function validatePptxPackage(filePath, originalName = filePath, limits = {
         signal,
         expectedCrc32: raw.crc32,
         overflowError: () =>
-          new PackageSafetyError('xml-byte-budget-exceeded', `XML byte budget exceeded in ${raw.name}`, 413),
+          new PackageSafetyError(
+            'xml-byte-budget-exceeded',
+            `XML byte budget exceeded in ${raw.name}`,
+            413
+          ),
       })
       measuredBytes += partBytes.length
       xmlBudget.inspect(partBytes, raw.name)
@@ -184,10 +217,24 @@ async function validatePptxPackage(filePath, originalName = filePath, limits = {
       })
     }
   }
+  for (const zipEntry of Object.values(zip.files)) {
+    if (!zipEntry.dir && !inspectedEntries.has(zipEntry)) {
+      throw new PackageSafetyError(
+        'zip-entry-name-mismatch',
+        `Uninspected ZIP entry ${zipEntry.name} in archive index`,
+        400
+      )
+    }
+  }
   if (!zip.file('[Content_Types].xml') || !zip.file('ppt/presentation.xml')) {
     throw new PptxImportError('ZIP package is missing required PPTX entries', { status: 400 })
   }
-  return { zip, entryCount: rawEntries.length, decompressedBytes: measuredBytes, fileSize: stat.size }
+  return {
+    zip,
+    entryCount: rawEntries.length,
+    decompressedBytes: measuredBytes,
+    fileSize: stat.size,
+  }
 }
 
 async function loadPptxArchive(filePath, limits = {}) {

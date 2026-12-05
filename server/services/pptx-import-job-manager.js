@@ -15,7 +15,10 @@ class PptxImportJobLimitError extends Error {
 }
 
 function hashCapability(secret) {
-  return crypto.createHash('sha256').update(String(secret || ''), 'utf8').digest('hex')
+  return crypto
+    .createHash('sha256')
+    .update(String(secret || ''), 'utf8')
+    .digest('hex')
 }
 
 function createJob() {
@@ -60,9 +63,7 @@ function getControlCapabilityHash(jobId) {
 }
 
 function verifyControlCapability(jobOrHash, providedSecret) {
-  const expected = typeof jobOrHash === 'string'
-    ? jobOrHash
-    : jobOrHash?.controlCapabilityHash
+  const expected = typeof jobOrHash === 'string' ? jobOrHash : jobOrHash?.controlCapabilityHash
   if (!expected) return false
   if (typeof providedSecret !== 'string' || !providedSecret) return false
   const actual = hashCapability(providedSecret)
@@ -112,9 +113,9 @@ function attachSseClient(jobId, res) {
     job.cleanupTimer = null
   }
   job.sseClients.add(res)
-  writeEvent(res, 'progress', serializeJob(job))
+  writeEvent(res, 'progress', serializeJob(job), job)
   if (job.terminalState) {
-    writeEvent(res, terminalEvent(job.status), serializeJob(job))
+    writeEvent(res, terminalEvent(job.status), serializeJob(job), job)
     closeSseClients(job)
     scheduleCleanup(jobId)
   }
@@ -142,22 +143,23 @@ function emitProgress(jobId, payload = {}) {
 }
 
 function completeJob(jobId, result) {
-  return finishJob(jobId, 'done', { result, stage: 'complete', percent: 100, message: 'Import complete' })
+  return finishJob(jobId, 'done', {
+    result,
+    stage: 'complete',
+    percent: 100,
+    message: 'Import complete',
+  })
 }
 
 function failJob(jobId, error) {
   const message =
-    typeof error === 'string'
-      ? error
-      : error?.message || String(error || 'Import failed')
+    typeof error === 'string' ? error : error?.message || String(error || 'Import failed')
   const failureType =
     typeof error === 'object' && error && typeof error.type === 'string' ? error.type : null
   const failureCode =
     typeof error === 'object' && error && typeof error.code === 'string' ? error.code : null
   const failureStage =
-    typeof error === 'object' && error && typeof error.stage === 'string'
-      ? error.stage
-      : 'failed'
+    typeof error === 'object' && error && typeof error.stage === 'string' ? error.stage : 'failed'
   return finishJob(jobId, 'failed', {
     error: message,
     message,
@@ -182,7 +184,11 @@ function cancelJob(jobId) {
 function completeCancellation(jobId) {
   const job = getJob(jobId)
   if (!job || job.terminalState) return null
-  return finishJob(jobId, 'cancelled', { stage: 'cancelled', message: 'Import cancelled', percent: job.percent })
+  return finishJob(jobId, 'cancelled', {
+    stage: 'cancelled',
+    message: 'Import cancelled',
+    percent: job.percent,
+  })
 }
 
 function registerCancelHandler(jobId, cancel) {
@@ -201,14 +207,17 @@ function settleOperation(jobId) {
   const job = getJob(jobId)
   if (!job) return null
   job.operationPending = false
-  if (job.terminalState) scheduleCleanup(jobId)
+  if (job.terminalState) {
+    job.cancel = null
+    scheduleCleanup(jobId)
+  }
   return job
 }
 
 function finishJob(jobId, status, fields) {
   const job = getJob(jobId)
   if (!job || job.terminalState) return null
-  updateJob(job, { ...fields, status, terminalState: true })
+  updateJob(job, { ...fields, status, terminalState: true, cancel: null })
   broadcast(job, terminalEvent(status))
   closeSseClients(job)
   scheduleCleanup(jobId)
@@ -235,16 +244,32 @@ function terminalEvent(status) {
 
 function broadcast(job, event) {
   const payload = serializeJob(job)
-  for (const res of job.sseClients) writeEvent(res, event, payload)
+  for (const res of [...job.sseClients]) writeEvent(res, event, payload, job)
 }
 
 function closeSseClients(job) {
-  for (const res of job.sseClients) res.end?.()
+  for (const res of [...job.sseClients]) {
+    try {
+      res.end?.()
+    } catch {
+      // Ignore already-closed or destroyed client streams
+    }
+  }
   job.sseClients.clear()
 }
 
-function writeEvent(res, event, payload) {
-  res.write(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`)
+function writeEvent(res, event, payload, job = null) {
+  if (!res || res.writableEnded || res.destroyed) {
+    job?.sseClients?.delete(res)
+    return false
+  }
+  try {
+    res.write(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`)
+    return true
+  } catch {
+    job?.sseClients?.delete(res)
+    return false
+  }
 }
 
 function scheduleCleanup(jobId) {

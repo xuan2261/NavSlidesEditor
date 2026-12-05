@@ -8,7 +8,12 @@ const { familyOperationAvailable } = require('./pptx-family-operations-command.j
 const { PICTURE_EDIT, pictureOperationAvailable } = require('./pptx-picture-operations.js')
 const { MEDIA_EDIT, mediaOperationAvailable } = require('./pptx-media-operations.js')
 const { INHERITANCE_EDIT } = require('./pptx-inheritance-operations')
-const { semanticInstances } = require('./pptx-semantic-records.js')
+const {
+  semanticDefinition,
+  semanticInstance,
+  semanticInstances,
+  semanticStyle,
+} = require('./pptx-semantic-records.js')
 function sameJson(left, right) {
   if (left === right) return true
   if (
@@ -34,10 +39,10 @@ function reject(message) {
   throw new TypeError(`Invalid projection operation: ${message}`)
 }
 function chartProjection(document, instanceId) {
-  const instance = document.instances[instanceId]
+  const instance = semanticInstance(document, instanceId)
   if (!instance || instance.lineage?.tombstone || instance.lineage?.paintOnly)
     reject('inactive chart occurrence')
-  const definition = document.definitions[instance.definitionId]
+  const definition = semanticDefinition(document, instance.definitionId)
   const projection = definition.content.chartProjection
   if (
     definition.kind !== 'chart' ||
@@ -116,14 +121,18 @@ function getProjectionCapabilitiesForInstances(input) {
 }
 function normalizedProjectionCapabilities(document, instanceId) {
   try {
-    const geometryInstance = document.instances[instanceId]
-    const definition = document.definitions[geometryInstance?.definitionId]
+    const geometryInstance = semanticInstance(document, instanceId)
+    const definition = semanticDefinition(document, geometryInstance?.definitionId)
     if (definition?.content.pictureDocument)
-      return { modelVersion: document.schemaVersion,
-        operations: pictureOperationAvailable(document, instanceId) ? [PICTURE_EDIT] : [] }
+      return {
+        modelVersion: document.schemaVersion,
+        operations: pictureOperationAvailable(document, instanceId) ? [PICTURE_EDIT] : [],
+      }
     if (definition?.content.mediaDocument)
-      return { modelVersion: document.schemaVersion,
-        operations: mediaOperationAvailable(document, instanceId) ? [MEDIA_EDIT] : [] }
+      return {
+        modelVersion: document.schemaVersion,
+        operations: mediaOperationAvailable(document, instanceId) ? [MEDIA_EDIT] : [],
+      }
     const familyType = familyOperationType(definition)
     if (familyType)
       return {
@@ -135,19 +144,22 @@ function normalizedProjectionCapabilities(document, instanceId) {
             : [],
       }
     if (
-      document.schemaVersion === 2 &&
+      (document.schemaVersion === 2 || document.schemaVersion === 3) &&
       geometryInstance &&
       !geometryInstance.lineage?.tombstone &&
       !geometryInstance.lineage?.paintOnly &&
-      document.definitions[geometryInstance.definitionId].kind === 'group' &&
-      document.definitions[geometryInstance.definitionId].origin !== 'project' &&
-      document.styles[geometryInstance.sourceBinding?.contextId]?.kind === 'group-fill-context'
+      definition?.kind === 'group' &&
+      definition.origin !== 'project' &&
+      semanticStyle(document, geometryInstance.sourceBinding?.contextId)?.kind ===
+        'group-fill-context'
     ) {
       let current = geometryInstance
       while (current) {
         if (current.overrides.locked)
           return { modelVersion: document.schemaVersion, operations: [] }
-        current = current.parentInstanceId ? document.instances[current.parentInstanceId] : null
+        current = current.parentInstanceId
+          ? semanticInstance(document, current.parentInstanceId)
+          : null
       }
       return { modelVersion: document.schemaVersion, operations: [GROUP_FILL_EDIT] }
     }
@@ -155,13 +167,15 @@ function normalizedProjectionCapabilities(document, instanceId) {
       geometryInstance &&
       !geometryInstance.lineage?.tombstone &&
       !geometryInstance.lineage?.paintOnly &&
-      document.definitions[geometryInstance.definitionId].kind === 'shape'
+      definition?.kind === 'shape'
     ) {
       let current = geometryInstance
       while (current) {
         if (current.overrides.locked)
           return { modelVersion: document.schemaVersion, operations: [] }
-        current = current.parentInstanceId ? document.instances[current.parentInstanceId] : null
+        current = current.parentInstanceId
+          ? semanticInstance(document, current.parentInstanceId)
+          : null
       }
       const operations = []
       if (materializeGeometry(document, instanceId)?.schemaVersion === 1) {
@@ -187,7 +201,9 @@ function normalizedProjectionCapabilities(document, instanceId) {
       while (current) {
         if (current.overrides.locked)
           return { modelVersion: document.schemaVersion, operations: [] }
-        current = current.parentInstanceId ? document.instances[current.parentInstanceId] : null
+        current = current.parentInstanceId
+          ? semanticInstance(document, current.parentInstanceId)
+          : null
       }
       return {
         modelVersion: document.schemaVersion,
@@ -213,12 +229,12 @@ function normalizedProjectionCapabilities(document, instanceId) {
 }
 function assertProjectionChartBinding(input, element) {
   const document = normalizePptxSemanticDocument(input)
-  const instance = document.instances[element.pptxInstanceId]
+  const instance = semanticInstance(document, element.pptxInstanceId)
   if (
     !instance ||
     element.type !== 'chart' ||
     element.chartType !==
-      document.definitions[instance.definitionId].content.chartProjection?.chartType ||
+      semanticDefinition(document, instance.definitionId)?.content.chartProjection?.chartType ||
     !sameJson(element.chartData, projectChartData(document, instance.id))
   )
     reject('derived chart data differs from its canonical occurrence')

@@ -50,6 +50,8 @@ describe('Plugins API', () => {
 
     expect(assetRes.status).toBe(200)
     expect(assetRes.headers['content-type']).toContain('text/html')
+    expect(assetRes.headers['content-security-policy']).toBe("sandbox; default-src 'none'")
+    expect(assetRes.headers['x-content-type-options']).toBe('nosniff')
     expect(assetRes.text).toContain('navslides')
     expect([400, 404]).toContain(traversalRes.status)
   })

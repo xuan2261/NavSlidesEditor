@@ -100,4 +100,37 @@ describe('summarizePptxImportWarnings', () => {
     expect(summary).toContain('source vector primitives are not editable')
     expect(summary).not.toContain('native vector editable')
   })
+
+  it('returns null for clean 0-warning, 0-omitted reportSummary and _pptxImportReport shapes', () => {
+    expect(
+      summarizePptxImportWarnings({
+        presentationId: 'pres-clean-1',
+        reportSummary: {
+          schemaVersion: 1,
+          warningCount: 0,
+          byType: {},
+          unsupportedFeatureCount: 0,
+          omittedCount: 0,
+          statsDigest: { slideCount: 5, textCount: 12, shapeCount: 4, placeholderCount: 0 },
+        },
+      })
+    ).toBeNull()
+
+    expect(
+      summarizePptxImportWarnings({
+        _pptxImportReport: {
+          schemaVersion: 1,
+          jobId: 'job-clean',
+          summary: {
+            warningCount: 0,
+            byType: {},
+            unsupportedFeatureCount: 0,
+            omittedCount: 0,
+          },
+          diagnostics: [],
+          statsDigest: { slideCount: 3, imageCount: 2 },
+        },
+      })
+    ).toBeNull()
+  })
 })

@@ -37,7 +37,21 @@ const ALLOWED_UPLOAD_EXTENSIONS = new Set([
 ])
 
 // Allowed MIME prefixes for magic-byte validation
-const ALLOWED_MIME_PREFIXES = ['image/', 'video/', 'audio/', 'application/pdf']
+const ALLOWED_MIME_PREFIXES = ['image/', 'video/', 'audio/', 'application/pdf', 'application/ogg']
+const SAFE_PRESENTATION_ID_RE = /^[a-zA-Z0-9_-]{1,200}$/
+const FORBIDDEN_PRESENTATION_IDS = new Set(['__proto__', 'constructor', 'prototype'])
+
+function parsePresentationId(raw) {
+  if (raw === undefined || raw === '') return 'global'
+  if (
+    typeof raw !== 'string' ||
+    FORBIDDEN_PRESENTATION_IDS.has(raw) ||
+    !SAFE_PRESENTATION_ID_RE.test(raw)
+  ) {
+    return null
+  }
+  return raw
+}
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, UPLOADS_DIR),
@@ -65,17 +79,31 @@ const router = express.Router()
 router.post('/', upload.single('file'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'No file uploaded' })
 
+  const presentationId = parsePresentationId(req.body.presentationId)
+  if (!presentationId) {
+    await fs.unlink(req.file.path).catch(() => {})
+    return res.status(400).json({ error: 'Invalid presentationId' })
+  }
+
   const isPictureReplacement = req.body.purpose === 'picture-replacement'
   let pictureReceipt
   if (isPictureReplacement) {
     try {
-      pictureReceipt = await inspectPictureUpload(req.file.path, req.body.presentationId, req.file.filename)
+      pictureReceipt = await inspectPictureUpload(
+        req.file.path,
+        req.body.presentationId,
+        req.file.filename
+      )
     } catch {
       await fs.unlink(req.file.path).catch(() => {})
-      return res.status(400).json({ error: 'Invalid picture replacement upload', code: 'invalid-picture-upload' })
+      return res
+        .status(400)
+        .json({ error: 'Invalid picture replacement upload', code: 'invalid-picture-upload' })
     }
   }
-  const isCaption = path.extname(req.file.path).toLowerCase() === '.vtt'
+  const ext = path.extname(req.file.path).toLowerCase()
+  const isCaption = ext === '.vtt'
+  const isTextFormat = ext === '.svg' || isCaption
   if (isCaption) {
     try {
       if (!['text/vtt', 'text/plain'].includes(req.file.mimetype)) {
@@ -93,23 +121,32 @@ router.post('/', upload.single('file'), async (req, res) => {
   }
 
   // Verify actual file content matches claimed type via magic bytes
+  let detected
   try {
     const { fileTypeFromFile } = await import('file-type')
-    const detected = await fileTypeFromFile(req.file.path)
-    if (
-      detected &&
-      !(isCaption && detected.mime === 'text/vtt') &&
-      !ALLOWED_MIME_PREFIXES.some((p) => detected.mime.startsWith(p))
-    ) {
-      // Delete the uploaded file — MIME doesn't match allowed types
-      await fs.unlink(req.file.path).catch(() => {})
-      return res.status(400).json({ error: `File type ${detected.mime} not allowed` })
-    }
+    detected = await fileTypeFromFile(req.file.path)
   } catch {
-    // file-type can't detect some formats (SVG, text) — fall back to extension check (already passed)
+    if (!isTextFormat) {
+      await fs.unlink(req.file.path).catch(() => {})
+      return res.status(400).json({ error: 'Unable to verify file content type' })
+    }
+  }
+  if (
+    (!detected && !isTextFormat) ||
+    (detected &&
+      !(isCaption && detected.mime === 'text/vtt') &&
+      !ALLOWED_MIME_PREFIXES.some((p) => detected.mime.startsWith(p)))
+  ) {
+    // Delete the uploaded file — MIME doesn't match allowed types
+    await fs.unlink(req.file.path).catch(() => {})
+    return res.status(400).json({
+      error: detected
+        ? `File type ${detected.mime} not allowed`
+        : `File content does not match ${ext}`,
+    })
   }
 
-  if (path.extname(req.file.path).toLowerCase() === '.svg') {
+  if (ext === '.svg') {
     try {
       const { sanitizeSvgFile } = require('../services/svg-upload-sanitizer')
       const sanitized = await sanitizeSvgFile(req.file.path)
@@ -125,26 +162,30 @@ router.post('/', upload.single('file'), async (req, res) => {
   }
 
   // SHA-256 deduplication
-  const presentationId = req.body.presentationId || 'global'
   const fileHash = await computeFileHash(req.file.path)
   let result
   try {
     result = await withUploadHashes(async (hashes) => {
-      const presHashes = hashes[presentationId] || {}
+      const presHashes = Object.hasOwn(hashes, presentationId) ? hashes[presentationId] : {}
 
-      if (presHashes[fileHash]) {
+      if (Object.hasOwn(presHashes, fileHash)) {
         const existingFilename = presHashes[fileHash].filename
         const existingPath = path.join(UPLOADS_DIR, existingFilename)
         try {
           await fs.access(existingPath)
           if (isPictureReplacement) {
-            const existing = await inspectPictureUpload(existingPath, presentationId, existingFilename)
+            const existing = await inspectPictureUpload(
+              existingPath,
+              presentationId,
+              existingFilename
+            )
             if (existing.sha256 !== fileHash) throw new Error('Picture upload bytes changed')
             pictureReceipt = existing
           }
           await fs.unlink(req.file.path).catch(() => {})
           return {
-            url: `/uploads/${existingFilename}`, deduped: true,
+            url: `/uploads/${existingFilename}`,
+            deduped: true,
             ...(isPictureReplacement ? { pictureReplacement: pictureReceipt } : {}),
           }
         } catch (error) {
@@ -164,14 +205,17 @@ router.post('/', upload.single('file'), async (req, res) => {
       }
       hashes[presentationId] = presHashes
       return {
-        url: `/uploads/${req.file.filename}`, deduped: false,
+        url: `/uploads/${req.file.filename}`,
+        deduped: false,
         ...(isPictureReplacement ? { pictureReplacement: pictureReceipt } : {}),
       }
     })
   } catch (error) {
     await fs.unlink(req.file.path).catch(() => {})
     if (!isPictureReplacement) throw error
-    return res.status(400).json({ error: 'Invalid picture replacement upload', code: 'invalid-picture-upload' })
+    return res
+      .status(400)
+      .json({ error: 'Invalid picture replacement upload', code: 'invalid-picture-upload' })
   }
 
   res.json(result)

@@ -3,6 +3,7 @@ import { usePresentationStore } from '../../stores/presentation-store'
 import { migratePresentation } from '../../utils/editor-presentation-migration'
 import { api } from '../../utils/api'
 import { prepareEditorDraftBaseline, readEditorDraft } from '../../utils/editor-draft-store'
+import { releaseDraftSemanticBase } from '../../utils/editor-draft-semantic-envelope'
 import { useEditorRecoveryController } from './use-editor-recovery-controller'
 import { useEditorSaveController } from './use-editor-save-controller'
 import { useEditorServerStateController } from './use-editor-server-state-controller'
@@ -15,6 +16,7 @@ export function useEditorPersistenceController({
   setGridSize,
   seedHistory,
   resetEditorInteraction,
+  onMetadataSync,
 }) {
   const [loading, setLoading] = useState(true)
   const [, setLoadedRouteKey] = useState(null)
@@ -40,6 +42,37 @@ export function useEditorPersistenceController({
   }, [presentation])
   const saveConflict = usePresentationStore((state) => state.saveConflict)
   const clearSaveConflict = usePresentationStore((state) => state.clearSaveConflict)
+  const setTrackedPresentation = useCallback(
+    (next) => {
+      presentationRef.current = next
+      setPresentation(next)
+    },
+    [setPresentation]
+  )
+  const syncPresentationGeneration = useCallback(
+    (generation, sourcePresentationId = presentationId, sourceRouteKey = routeKey) => {
+      if (
+        isTemplate ||
+        !Number.isSafeInteger(generation) ||
+        generation < 1 ||
+        sourcePresentationId !== presentationId ||
+        sourceRouteKey !== routeKeyRef.current
+      )
+        return
+      const previous = presentationRef.current
+      if (!previous || previous.id !== presentationId) return
+      if (
+        Number.isSafeInteger(previous.aggregateGeneration) &&
+        generation <= previous.aggregateGeneration
+      )
+        return
+      const next = { ...previous, aggregateGeneration: generation }
+      skipAutosaveRef.current = next
+      onMetadataSync?.(next)
+      setTrackedPresentation(next)
+    },
+    [isTemplate, onMetadataSync, presentationId, routeKey, setTrackedPresentation]
+  )
   const {
     adoptGeneration: adoptGenerationInternal,
     beginExport,
@@ -60,7 +93,7 @@ export function useEditorPersistenceController({
     scheduleSave,
     setLastSaveError,
     setSaveStatus,
-  } = useEditorSaveController({ isTemplate })
+  } = useEditorSaveController({ isTemplate, onGenerationAdopted: syncPresentationGeneration })
   const {
     deferSaveRecovery,
     dismissSaveRecovery,
@@ -76,7 +109,7 @@ export function useEditorPersistenceController({
     seedHistory,
     skipAutosaveRef,
     setGridSize,
-    setPresentation,
+    setPresentation: setTrackedPresentation,
   })
 
   const {
@@ -95,6 +128,7 @@ export function useEditorPersistenceController({
     saveConflict,
     clearSaveConflict,
     adoptGenerationInternal,
+    syncPresentationGeneration,
     beginRestore,
     endRestore,
     clearFailedSave,
@@ -105,7 +139,7 @@ export function useEditorPersistenceController({
     skipAutosaveRef,
     resetEditorInteraction,
     seedHistory,
-    setPresentation,
+    setPresentation: setTrackedPresentation,
     setGridSize,
     setSaveRecovery,
   })
@@ -130,7 +164,7 @@ export function useEditorPersistenceController({
       .then((data) => {
         if (epoch !== loadEpochRef.current || routeKeyRef.current !== routeKey) return null
         const migrated = migratePresentation(data)
-        adoptGeneration(migrated.aggregateGeneration)
+        adoptGenerationInternal(migrated.aggregateGeneration)
         loadedRouteKeyRef.current = routeKey
         loadErrorRouteKeyRef.current = null
         setLoadedRouteKey(routeKey)
@@ -150,11 +184,14 @@ export function useEditorPersistenceController({
               const semantic = migrated.pptxSemantic
               const generation = migrated.aggregateGeneration
               const isCurrent = () =>
-                epoch === loadEpochRef.current && routeKeyRef.current === routeKey &&
+                epoch === loadEpochRef.current &&
+                routeKeyRef.current === routeKey &&
                 loadedRouteKeyRef.current === routeKey &&
-                presentationRef.current?.id === presentationId && migrated.id === presentationId &&
+                presentationRef.current?.id === presentationId &&
+                migrated.id === presentationId &&
                 presentationRef.current.aggregateGeneration === generation &&
-                presentationRef.current.pptxSemantic === semantic && migrated.pptxSemantic === semantic
+                presentationRef.current.pptxSemantic === semantic &&
+                migrated.pptxSemantic === semantic
               // A separate task keeps even preparation's synchronous capture and
               // IDB checkpoint off the mandatory recovery/readiness path.
               preparationTimer = setTimeout(() => {
@@ -177,13 +214,14 @@ export function useEditorPersistenceController({
     return () => {
       clearTimeout(preparationTimer)
       if (loadEpochRef.current === epoch) loadEpochRef.current += 1
+      releaseDraftSemanticBase(routeKey)
     }
   }, [
     clearSaveConflict,
     isTemplate,
     presentationId,
     routeKey,
-    adoptGeneration,
+    adoptGenerationInternal,
     resetForRoute,
     resetEditorInteraction,
     seedHistory,
@@ -202,7 +240,12 @@ export function useEditorPersistenceController({
   }, [loading, presentation, routeLoading, scheduleSave])
 
   useEffect(() => {
-    const beforeUnload = () => flush({ allowSynchronous: true })
+    const beforeUnload = (event) => {
+      if (flush({ allowSynchronous: true }) === false) {
+        event.preventDefault()
+        event.returnValue = ''
+      }
+    }
     window.addEventListener('beforeunload', beforeUnload)
     return () => {
       window.removeEventListener('beforeunload', beforeUnload)

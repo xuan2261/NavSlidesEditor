@@ -59,10 +59,7 @@ function useHarness(
   onSetGridSize = null
 ) {
   const [presentation, setPresentation] = useState(null)
-  const setGridSize = useCallback(
-    (value) => onSetGridSize?.(value),
-    [onSetGridSize]
-  )
+  const setGridSize = useCallback((value) => onSetGridSize?.(value), [onSetGridSize])
   const seedHistory = useCallback(
     (snapshotValue) => onSeedHistory?.(snapshotValue),
     [onSeedHistory]
@@ -102,22 +99,41 @@ describe('useEditorPersistenceController conflict recovery', () => {
         originalSize: { width: 9144000, height: 6858000 },
         geometryPolicy: 'native-aspect-v1',
       },
-      slides: [{ id: 'slide-1', elements: [{
-        id: 'edge', type: 'shape', shape: 'rect', x: 640, y: 490, width: 80, height: 50,
-      }] }],
+      slides: [
+        {
+          id: 'slide-1',
+          elements: [
+            {
+              id: 'edge',
+              type: 'shape',
+              shape: 'rect',
+              x: 640,
+              y: 490,
+              width: 80,
+              height: 50,
+            },
+          ],
+        },
+      ],
     }
     const seedHistory = vi.fn()
     api.getPresentation.mockResolvedValue(imported)
     api.updatePresentation.mockImplementation(async (_id, body) => ({
-      ...body, aggregateGeneration: 2,
+      ...body,
+      aggregateGeneration: 2,
     }))
     const first = renderHook(() => useHarness('deck-1', seedHistory))
     await flushMicrotasks()
     expect(first.result.current.presentation.resolution).toEqual(imported.resolution)
-    expect(first.result.current.presentation.slides[0].elements).toEqual(imported.slides[0].elements)
-    act(() => first.result.current.setPresentation({
-      ...first.result.current.presentation, title: 'Saved native import',
-    }))
+    expect(first.result.current.presentation.slides[0].elements).toEqual(
+      imported.slides[0].elements
+    )
+    act(() =>
+      first.result.current.setPresentation({
+        ...first.result.current.presentation,
+        title: 'Saved native import',
+      })
+    )
     act(() => first.result.current.controller.handleManualSave())
     await flushMicrotasks()
     const saved = api.updatePresentation.mock.calls[0][1]
@@ -135,10 +151,15 @@ describe('useEditorPersistenceController conflict recovery', () => {
     await act(async () => reopened.result.current.controller.restorePresentation('native-snapshot'))
     expect(reopened.result.current.presentation.resolution).toEqual(imported.resolution)
     expect(reopened.result.current.presentation._pptxMeta).toEqual(imported._pptxMeta)
-    expect(reopened.result.current.presentation.slides[0].elements).toEqual(imported.slides[0].elements)
-    expect(seedHistory).toHaveBeenLastCalledWith(expect.objectContaining({
-      resolution: imported.resolution, _pptxMeta: imported._pptxMeta,
-    }))
+    expect(reopened.result.current.presentation.slides[0].elements).toEqual(
+      imported.slides[0].elements
+    )
+    expect(seedHistory).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        resolution: imported.resolution,
+        _pptxMeta: imported._pptxMeta,
+      })
+    )
     reopened.unmount()
   })
 
@@ -147,16 +168,26 @@ describe('useEditorPersistenceController conflict recovery', () => {
     let finishPreparation
     const draft = { snapshot: snapshot('Interrupted local edit') }
     api.getPresentation.mockResolvedValue({
-      ...geometryProjectionFixture(), id: 'deck-1', title: 'Source-backed remote', aggregateGeneration: 1,
+      ...geometryProjectionFixture(),
+      id: 'deck-1',
+      title: 'Source-backed remote',
+      aggregateGeneration: 1,
     })
-    readEditorDraft.mockImplementationOnce(() => new Promise(resolve => { finishRead = resolve }))
+    readEditorDraft.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishRead = resolve
+        })
+    )
     const { result, unmount } = renderHook(() => useHarness())
     prepareEditorDraftBaseline.mockImplementation(() => {
       // Assert at invocation, not only after its async tail: capture/normalize
       // in the real function happens synchronously before the first await.
       expect(result.current.controller.loading).toBe(false)
       expect(result.current.controller.saveRecovery).toBe(draft)
-      return new Promise(resolve => { finishPreparation = resolve })
+      return new Promise((resolve) => {
+        finishPreparation = resolve
+      })
     })
     await flushMicrotasks()
     expect(readEditorDraft).toHaveBeenCalledWith('deck-1', false)
@@ -172,33 +203,44 @@ describe('useEditorPersistenceController conflict recovery', () => {
     expect(result.current.presentation.title).toBe('Source-backed remote')
     const isCurrent = prepareEditorDraftBaseline.mock.calls[0][2]
     expect(isCurrent()).toBe(true)
-    act(() => result.current.setPresentation({ ...result.current.presentation, aggregateGeneration: 2 }))
+    act(() =>
+      result.current.setPresentation({ ...result.current.presentation, aggregateGeneration: 2 })
+    )
     expect(isCurrent()).toBe(false)
     await act(async () => finishPreparation(false))
     unmount()
   })
 
-  it.each(['source', 'generation', 'route', 'unmount'])('fences deferred preparation after %s changes', async (change) => {
-    api.getPresentation.mockResolvedValue({
-      ...geometryProjectionFixture(), id: 'deck-1', title: 'Source-backed remote', aggregateGeneration: 1,
-    })
-    const { result, rerender, unmount } = renderHook(({ id }) => useHarness(id), {
-      initialProps: { id: 'deck-1' },
-    })
-    await flushMicrotasks()
-    expect(result.current.controller.loading).toBe(false)
-    if (change === 'unmount') unmount()
-    else if (change === 'route') {
-      api.getPresentation.mockReturnValueOnce(new Promise(() => {}))
-      rerender({ id: 'deck-2' })
-    } else act(() => result.current.setPresentation({
-      ...result.current.presentation,
-      ...(change === 'source' ? { pptxSemantic: {} } : { aggregateGeneration: 2 }),
-    }))
-    await act(async () => vi.advanceTimersByTimeAsync(0))
-    expect(prepareEditorDraftBaseline).not.toHaveBeenCalled()
-    if (change !== 'unmount') unmount()
-  })
+  it.each(['source', 'generation', 'route', 'unmount'])(
+    'fences deferred preparation after %s changes',
+    async (change) => {
+      api.getPresentation.mockResolvedValue({
+        ...geometryProjectionFixture(),
+        id: 'deck-1',
+        title: 'Source-backed remote',
+        aggregateGeneration: 1,
+      })
+      const { result, rerender, unmount } = renderHook(({ id }) => useHarness(id), {
+        initialProps: { id: 'deck-1' },
+      })
+      await flushMicrotasks()
+      expect(result.current.controller.loading).toBe(false)
+      if (change === 'unmount') unmount()
+      else if (change === 'route') {
+        api.getPresentation.mockReturnValueOnce(new Promise(() => {}))
+        rerender({ id: 'deck-2' })
+      } else
+        act(() =>
+          result.current.setPresentation({
+            ...result.current.presentation,
+            ...(change === 'source' ? { pptxSemantic: {} } : { aggregateGeneration: 2 }),
+          })
+        )
+      await act(async () => vi.advanceTimersByTimeAsync(0))
+      expect(prepareEditorDraftBaseline).not.toHaveBeenCalled()
+      if (change !== 'unmount') unmount()
+    }
+  )
 
   it('exposes an interrupted draft without replacing the loaded remote state', async () => {
     const draft = {
@@ -220,38 +262,53 @@ describe('useEditorPersistenceController conflict recovery', () => {
     expect(api.updatePresentation).not.toHaveBeenCalled()
   })
 
-  it.each(['conflict', 'network'])('settles a pre-restore %s failure before restoration and fences it from the next edit', async (failure) => {
-    let rejectOldSave
-    const stale = Object.assign(new Error('stale generation'), {
-      status: 409, reason: 'STALE_GENERATION', currentGeneration: 3,
-    })
-    api.updatePresentation
-      .mockImplementationOnce(() => new Promise((resolve, reject) => { rejectOldSave = reject }))
-      .mockImplementation(async (id, body) => {
-        if (body.aggregateGeneration !== 3) throw stale
-        return { aggregateGeneration: 4 }
+  it.each(['conflict', 'network'])(
+    'settles a pre-restore %s failure before restoration and fences it from the next edit',
+    async (failure) => {
+      let rejectOldSave
+      const stale = Object.assign(new Error('stale generation'), {
+        status: 409,
+        reason: 'STALE_GENERATION',
+        currentGeneration: 3,
       })
-    const { result } = renderHook(() => useHarness())
-    await flushMicrotasks()
-    act(() => result.current.setPresentation(snapshot('Pre-restore in flight', 1)))
-    await act(async () => vi.advanceTimersByTimeAsync(1500))
-    let pendingRestore
-    await act(async () => { pendingRestore = result.current.controller.restorePresentation('snapshot-1') })
-    expect(api.restoreSnapshot).not.toHaveBeenCalled()
-    await act(async () => {
-      rejectOldSave(failure === 'conflict' ? stale : new Error('old save failed'))
-      await pendingRestore
-    })
-    expect(api.restoreSnapshot).toHaveBeenCalledWith('deck-1', 'snapshot-1')
-    act(() => result.current.setPresentation({ ...result.current.presentation, title: 'After restore' }))
-    await act(async () => vi.advanceTimersByTimeAsync(1500))
-    await flushMicrotasks()
-    expect(usePresentationStore.getState().saveConflict).toBeNull()
-    expect(api.updatePresentation).toHaveBeenLastCalledWith(
-      'deck-1', expect.objectContaining({ title: 'After restore', aggregateGeneration: 3 })
-    )
-    expect(result.current.controller.saveStatus).toBe('saved')
-  })
+      api.updatePresentation
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve, reject) => {
+              rejectOldSave = reject
+            })
+        )
+        .mockImplementation(async (id, body) => {
+          if (body.aggregateGeneration !== 3) throw stale
+          return { aggregateGeneration: 4 }
+        })
+      const { result } = renderHook(() => useHarness())
+      await flushMicrotasks()
+      act(() => result.current.setPresentation(snapshot('Pre-restore in flight', 1)))
+      await act(async () => vi.advanceTimersByTimeAsync(1500))
+      let pendingRestore
+      await act(async () => {
+        pendingRestore = result.current.controller.restorePresentation('snapshot-1')
+      })
+      expect(api.restoreSnapshot).not.toHaveBeenCalled()
+      await act(async () => {
+        rejectOldSave(failure === 'conflict' ? stale : new Error('old save failed'))
+        await pendingRestore
+      })
+      expect(api.restoreSnapshot).toHaveBeenCalledWith('deck-1', 'snapshot-1')
+      act(() =>
+        result.current.setPresentation({ ...result.current.presentation, title: 'After restore' })
+      )
+      await act(async () => vi.advanceTimersByTimeAsync(1500))
+      await flushMicrotasks()
+      expect(usePresentationStore.getState().saveConflict).toBeNull()
+      expect(api.updatePresentation).toHaveBeenLastCalledWith(
+        'deck-1',
+        expect.objectContaining({ title: 'After restore', aggregateGeneration: 3 })
+      )
+      expect(result.current.controller.saveStatus).toBe('saved')
+    }
+  )
 
   it('does not let an unmounted editor restore dismiss the active editor conflict', async () => {
     const { result, unmount } = renderHook(() => useHarness())
@@ -276,10 +333,13 @@ describe('useEditorPersistenceController conflict recovery', () => {
     expect(result.current.presentation.title).toBe('Restored')
     expect(api.updatePresentation).not.toHaveBeenCalled()
 
-    act(() => result.current.setPresentation({ ...result.current.presentation, title: 'After restore' }))
+    act(() =>
+      result.current.setPresentation({ ...result.current.presentation, title: 'After restore' })
+    )
     await act(async () => vi.advanceTimersByTimeAsync(1500))
     expect(api.updatePresentation).toHaveBeenCalledWith(
-      'deck-1', expect.objectContaining({ title: 'After restore', aggregateGeneration: 3 })
+      'deck-1',
+      expect.objectContaining({ title: 'After restore', aggregateGeneration: 3 })
     )
   })
 
@@ -301,40 +361,56 @@ describe('useEditorPersistenceController conflict recovery', () => {
     act(() => result.current.setPresentation(snapshot('Edited B', 2, 'deck-2')))
     await act(async () => vi.advanceTimersByTimeAsync(1500))
     expect(api.updatePresentation).toHaveBeenCalledWith(
-      'deck-2', expect.objectContaining({ title: 'Edited B', aggregateGeneration: 2 })
+      'deck-2',
+      expect.objectContaining({ title: 'Edited B', aggregateGeneration: 2 })
     )
   })
 
-  it.each(['save settlement', 'restore response', 'restore failure'])('fences an active restore across a route change during %s', async (phase) => {
-    let releasePending, rejectPending
-    const pending = new Promise((resolve, reject) => { releasePending = resolve; rejectPending = reject })
-    api.getPresentation
-      .mockResolvedValueOnce(snapshot('Remote A', 1, 'deck-1'))
-      .mockResolvedValueOnce(snapshot('Remote B', 2, 'deck-2'))
-    if (phase === 'save settlement') api.updatePresentation.mockReturnValueOnce(pending)
-    else api.restoreSnapshot.mockReturnValueOnce(pending)
-    const { result, rerender } = renderHook(({ id }) => useHarness(id), { initialProps: { id: 'deck-1' } })
-    await flushMicrotasks()
-    if (phase === 'save settlement') {
-      act(() => result.current.setPresentation(snapshot('Outstanding A', 1)))
-      await act(async () => vi.advanceTimersByTimeAsync(1500))
+  it.each(['save settlement', 'restore response', 'restore failure'])(
+    'fences an active restore across a route change during %s',
+    async (phase) => {
+      let releasePending, rejectPending
+      const pending = new Promise((resolve, reject) => {
+        releasePending = resolve
+        rejectPending = reject
+      })
+      api.getPresentation
+        .mockResolvedValueOnce(snapshot('Remote A', 1, 'deck-1'))
+        .mockResolvedValueOnce(snapshot('Remote B', 2, 'deck-2'))
+      if (phase === 'save settlement') api.updatePresentation.mockReturnValueOnce(pending)
+      else api.restoreSnapshot.mockReturnValueOnce(pending)
+      const { result, rerender } = renderHook(({ id }) => useHarness(id), {
+        initialProps: { id: 'deck-1' },
+      })
+      await flushMicrotasks()
+      if (phase === 'save settlement') {
+        act(() => result.current.setPresentation(snapshot('Outstanding A', 1)))
+        await act(async () => vi.advanceTimersByTimeAsync(1500))
+      }
+      let restoring
+      await act(async () => {
+        restoring = result.current.controller.restorePresentation('snapshot-1')
+      })
+      rerender({ id: 'deck-2' })
+      await flushMicrotasks()
+      act(() =>
+        usePresentationStore.getState().setSaveConflict(snapshot('Active B', 2, 'deck-2'), 3)
+      )
+      const activeConflict = usePresentationStore.getState().saveConflict
+      await act(async () => {
+        if (phase === 'restore failure') rejectPending(new Error('old restore failed'))
+        else
+          releasePending(
+            phase === 'save settlement' ? { aggregateGeneration: 2 } : snapshot('Restored A', 3)
+          )
+        expect(await restoring).toBe(false)
+      })
+      expect(result.current.presentation.title).toBe('Remote B')
+      expect(result.current.controller.lastSaveError).toBe('')
+      expect(usePresentationStore.getState().saveConflict).toBe(activeConflict)
+      if (phase === 'save settlement') expect(api.restoreSnapshot).not.toHaveBeenCalled()
     }
-    let restoring
-    await act(async () => { restoring = result.current.controller.restorePresentation('snapshot-1') })
-    rerender({ id: 'deck-2' })
-    await flushMicrotasks()
-    act(() => usePresentationStore.getState().setSaveConflict(snapshot('Active B', 2, 'deck-2'), 3))
-    const activeConflict = usePresentationStore.getState().saveConflict
-    await act(async () => {
-      if (phase === 'restore failure') rejectPending(new Error('old restore failed'))
-      else releasePending(phase === 'save settlement' ? { aggregateGeneration: 2 } : snapshot('Restored A', 3))
-      expect(await restoring).toBe(false)
-    })
-    expect(result.current.presentation.title).toBe('Remote B')
-    expect(result.current.controller.lastSaveError).toBe('')
-    expect(usePresentationStore.getState().saveConflict).toBe(activeConflict)
-    if (phase === 'save settlement') expect(api.restoreSnapshot).not.toHaveBeenCalled()
-  })
+  )
 
   it('retains the actual recovery draft and local state when restoration fails', async () => {
     const drafts = await vi.importActual('../../utils/editor-draft-store')
@@ -342,7 +418,9 @@ describe('useEditorPersistenceController conflict recovery', () => {
     writeEditorDraft.mockImplementationOnce(drafts.writeEditorDraft)
     const restoreError = new Error('restore rejected')
     const saveError = Object.assign(new Error('save conflict'), {
-      status: 409, reason: 'STALE_GENERATION', currentGeneration: 2,
+      status: 409,
+      reason: 'STALE_GENERATION',
+      currentGeneration: 2,
     })
     api.restoreSnapshot.mockRejectedValueOnce(restoreError)
     api.updatePresentation.mockRejectedValueOnce(saveError)
@@ -350,7 +428,9 @@ describe('useEditorPersistenceController conflict recovery', () => {
     await flushMicrotasks()
     act(() => result.current.setPresentation(snapshot('Recoverable local draft', 1)))
     await act(async () => {
-      await expect(result.current.controller.restorePresentation('snapshot-1')).rejects.toBe(restoreError)
+      await expect(result.current.controller.restorePresentation('snapshot-1')).rejects.toBe(
+        restoreError
+      )
     })
     await flushMicrotasks()
     expect(result.current.presentation.title).toBe('Recoverable local draft')
@@ -389,7 +469,8 @@ describe('useEditorPersistenceController conflict recovery', () => {
 
     expect(saved).toBe(true)
     expect(api.updatePresentation).toHaveBeenCalledWith(
-      'deck-1', expect.objectContaining({ title: 'Local edit' })
+      'deck-1',
+      expect.objectContaining({ title: 'Local edit' })
     )
   })
 
@@ -398,10 +479,9 @@ describe('useEditorPersistenceController conflict recovery', () => {
       .mockResolvedValueOnce(snapshot('Remote A', 1, 'deck-1'))
       .mockResolvedValueOnce(snapshot('Remote B', 2, 'deck-2'))
     api.updatePresentation.mockResolvedValueOnce({ aggregateGeneration: 3 })
-    const { result, rerender } = renderHook(
-      ({ id }) => useHarness(id),
-      { initialProps: { id: 'deck-1' } }
-    )
+    const { result, rerender } = renderHook(({ id }) => useHarness(id), {
+      initialProps: { id: 'deck-1' },
+    })
     await flushMicrotasks()
     const staleAdopt = result.current.controller.adoptGeneration
 
@@ -412,15 +492,14 @@ describe('useEditorPersistenceController conflict recovery', () => {
     await act(async () => vi.advanceTimersByTimeAsync(1500))
 
     expect(api.updatePresentation).toHaveBeenCalledWith(
-      'deck-2', expect.objectContaining({ aggregateGeneration: 2 })
+      'deck-2',
+      expect.objectContaining({ aggregateGeneration: 2 })
     )
   })
 
   it('fails the export flush barrier when a failed retry blocks a queued successor', async () => {
     const failedSave = new Error('save failed')
-    api.updatePresentation
-      .mockRejectedValueOnce(failedSave)
-      .mockRejectedValueOnce(failedSave)
+    api.updatePresentation.mockRejectedValueOnce(failedSave).mockRejectedValueOnce(failedSave)
     const { result } = renderHook(() => useHarness())
     await flushMicrotasks()
 
@@ -683,12 +762,14 @@ describe('useEditorPersistenceController conflict recovery', () => {
   it('fences Use Remote after asynchronous draft cleanup', async () => {
     let resolveCleanup
     clearEditorDraft.mockImplementationOnce(
-      () => new Promise((resolve) => { resolveCleanup = resolve })
+      () =>
+        new Promise((resolve) => {
+          resolveCleanup = resolve
+        })
     )
-    const { result, rerender } = renderHook(
-      ({ id }) => useHarness(id),
-      { initialProps: { id: 'deck-1' } }
-    )
+    const { result, rerender } = renderHook(({ id }) => useHarness(id), {
+      initialProps: { id: 'deck-1' },
+    })
     await flushMicrotasks()
     const stale = Object.assign(new Error('stale generation'), {
       status: 409,
@@ -728,75 +809,75 @@ describe('useEditorPersistenceController conflict recovery', () => {
   it.each([
     ['Use Remote', 'useRemoteSaveConflict'],
     ['Keep Local', 'keepLocalSaveConflict'],
-  ])('ignores duplicate %s conflict actions while resolution is pending', async (_label, method) => {
-    let resolveConflictLoad
-    const conflictLoad = new Promise((resolve) => {
-      resolveConflictLoad = resolve
-    })
-    const { result } = renderHook(() => useHarness())
-    await flushMicrotasks()
-    api.getPresentation.mockImplementationOnce(() => conflictLoad)
-    act(() => {
-      usePresentationStore
-        .getState()
-        .setSaveConflict(snapshot('Local edit', 1), 2)
-    })
+  ])(
+    'ignores duplicate %s conflict actions while resolution is pending',
+    async (_label, method) => {
+      let resolveConflictLoad
+      const conflictLoad = new Promise((resolve) => {
+        resolveConflictLoad = resolve
+      })
+      const { result } = renderHook(() => useHarness())
+      await flushMicrotasks()
+      api.getPresentation.mockImplementationOnce(() => conflictLoad)
+      act(() => {
+        usePresentationStore.getState().setSaveConflict(snapshot('Local edit', 1), 2)
+      })
 
-    let firstResolution
-    let duplicateResolution
-    await act(async () => {
-      firstResolution = result.current.controller[method]()
-      duplicateResolution = result.current.controller[method]()
-      await Promise.resolve()
-    })
+      let firstResolution
+      let duplicateResolution
+      await act(async () => {
+        firstResolution = result.current.controller[method]()
+        duplicateResolution = result.current.controller[method]()
+        await Promise.resolve()
+      })
 
-    expect(api.getPresentation).toHaveBeenCalledTimes(2)
+      expect(api.getPresentation).toHaveBeenCalledTimes(2)
 
-    await act(async () => {
-      resolveConflictLoad(snapshot('Remote latest', 2))
-      await firstResolution
-      await duplicateResolution
-    })
-  })
+      await act(async () => {
+        resolveConflictLoad(snapshot('Remote latest', 2))
+        await firstResolution
+        await duplicateResolution
+      })
+    }
+  )
 
   it.each([
     ['Use Remote', 'useRemoteSaveConflict'],
     ['Keep Local', 'keepLocalSaveConflict'],
-  ])('does not apply a canceled %s resolution to a replacement conflict', async (_label, method) => {
-    let resolveConflictLoad
-    const conflictLoad = new Promise((resolve) => {
-      resolveConflictLoad = resolve
-    })
-    const { result } = renderHook(() => useHarness())
-    await flushMicrotasks()
-    api.getPresentation.mockImplementationOnce(() => conflictLoad)
-    act(() => {
-      usePresentationStore
-        .getState()
-        .setSaveConflict(snapshot('Local C1', 1), 2)
-    })
+  ])(
+    'does not apply a canceled %s resolution to a replacement conflict',
+    async (_label, method) => {
+      let resolveConflictLoad
+      const conflictLoad = new Promise((resolve) => {
+        resolveConflictLoad = resolve
+      })
+      const { result } = renderHook(() => useHarness())
+      await flushMicrotasks()
+      api.getPresentation.mockImplementationOnce(() => conflictLoad)
+      act(() => {
+        usePresentationStore.getState().setSaveConflict(snapshot('Local C1', 1), 2)
+      })
 
-    let pendingConflict
-    await act(async () => {
-      pendingConflict = result.current.controller[method]()
-      await Promise.resolve()
-    })
-    act(() => {
-      result.current.controller.clearSaveConflict()
-      usePresentationStore
-        .getState()
-        .setSaveConflict(snapshot('Local C2', 1), 3)
-    })
+      let pendingConflict
+      await act(async () => {
+        pendingConflict = result.current.controller[method]()
+        await Promise.resolve()
+      })
+      act(() => {
+        result.current.controller.clearSaveConflict()
+        usePresentationStore.getState().setSaveConflict(snapshot('Local C2', 1), 3)
+      })
 
-    await act(async () => {
-      resolveConflictLoad(snapshot('Remote C1', 2))
-      await pendingConflict
-    })
+      await act(async () => {
+        resolveConflictLoad(snapshot('Remote C1', 2))
+        await pendingConflict
+      })
 
-    expect(usePresentationStore.getState().saveConflict.local.title).toBe('Local C2')
-    expect(result.current.presentation.title).toBe('Remote')
-    expect(api.updatePresentation).not.toHaveBeenCalled()
-  })
+      expect(usePresentationStore.getState().saveConflict.local.title).toBe('Local C2')
+      expect(result.current.presentation.title).toBe('Remote')
+      expect(api.updatePresentation).not.toHaveBeenCalled()
+    }
+  )
 
   it.each([
     ['Use Remote', 'useRemoteSaveConflict'],
@@ -811,10 +892,9 @@ describe('useEditorPersistenceController conflict recovery', () => {
       .mockImplementationOnce(() => conflictLoad)
       .mockResolvedValueOnce(snapshot('Remote B', 2, 'deck-2'))
 
-    const { result, rerender } = renderHook(
-      ({ id }) => useHarness(id),
-      { initialProps: { id: 'deck-1' } }
-    )
+    const { result, rerender } = renderHook(({ id }) => useHarness(id), {
+      initialProps: { id: 'deck-1' },
+    })
     await flushMicrotasks()
     act(() => {
       usePresentationStore.getState().setSaveConflict({ id: 'deck-1' }, 1)
@@ -856,10 +936,9 @@ describe('useEditorPersistenceController conflict recovery', () => {
       .mockImplementationOnce(() => conflictLoad)
       .mockResolvedValueOnce(snapshot('Remote B', 2, 'deck-2'))
 
-    const { result, rerender } = renderHook(
-      ({ id }) => useHarness(id),
-      { initialProps: { id: 'deck-1' } }
-    )
+    const { result, rerender } = renderHook(({ id }) => useHarness(id), {
+      initialProps: { id: 'deck-1' },
+    })
     await flushMicrotasks()
     act(() => result.current.setPresentation(snapshot('Local A', 1, 'deck-1')))
     await act(async () => vi.advanceTimersByTimeAsync(1500))
@@ -909,10 +988,7 @@ describe('useEditorPersistenceController conflict recovery', () => {
           })
       )
 
-    const { rerender } = renderHook(
-      ({ id }) => useHarness(id),
-      { initialProps: { id: 'deck-1' } }
-    )
+    const { rerender } = renderHook(({ id }) => useHarness(id), { initialProps: { id: 'deck-1' } })
     await flushMicrotasks()
 
     await act(async () => {
@@ -933,5 +1009,58 @@ describe('useEditorPersistenceController conflict recovery', () => {
       await Promise.resolve()
       await Promise.resolve()
     })
+  })
+
+  it('warns on beforeunload when an oversized (>60 KB) pending save cannot be safely flushed', async () => {
+    vi.stubGlobal(
+      'XMLHttpRequest',
+      class {
+        open() {}
+        setRequestHeader() {}
+        send() {
+          throw new Error('Synchronous XHR disallowed during dismissal')
+        }
+      }
+    )
+    const { result, unmount } = renderHook(() => useHarness())
+    await flushMicrotasks()
+
+    act(() => {
+      result.current.setPresentation({
+        ...snapshot('Large PPTX edit', 1),
+        blob: 'x'.repeat(70 * 1024),
+      })
+    })
+    const event = new Event('beforeunload', { cancelable: true })
+    act(() => {
+      window.dispatchEvent(event)
+    })
+
+    expect(event.defaultPrevented).toBe(true)
+    unmount()
+    vi.unstubAllGlobals()
+  })
+
+  it('syncs live presentation.aggregateGeneration after save and adoptGeneration without re-triggering autosave', async () => {
+    api.updatePresentation.mockResolvedValueOnce({ aggregateGeneration: 2 })
+    const { result, unmount } = renderHook(() => useHarness())
+    await flushMicrotasks()
+    expect(result.current.presentation.aggregateGeneration).toBe(1)
+
+    act(() => {
+      result.current.setPresentation({ ...result.current.presentation, title: 'Saved V2' })
+    })
+    await act(async () => vi.advanceTimersByTimeAsync(1500))
+    await flushMicrotasks()
+
+    expect(api.updatePresentation).toHaveBeenCalledTimes(1)
+    expect(result.current.presentation.aggregateGeneration).toBe(2)
+
+    // Adopting a validated export generation updates live presentation without scheduling another save.
+    act(() => result.current.controller.adoptGeneration(3, 'deck-1'))
+    expect(result.current.presentation.aggregateGeneration).toBe(3)
+    await act(async () => vi.advanceTimersByTimeAsync(3000))
+    expect(api.updatePresentation).toHaveBeenCalledTimes(1)
+    unmount()
   })
 })

@@ -41,6 +41,12 @@ scripts/feature-inventory/vitest-shard-*.json
 # GitHub PAT runtime config
 server/data/github.json
 
+# Environment secrets
+.env
+.env.*
+!.env.example
+!config/production.env
+
 # Editor / OS
 .DS_Store
 Thumbs.db

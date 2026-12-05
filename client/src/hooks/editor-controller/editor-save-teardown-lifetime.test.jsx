@@ -108,4 +108,66 @@ describe('synchronous save teardown lifetime', () => {
       if (cancellation !== 'unmount') unmount()
     }
   )
+
+  it('flushes an oversized (>60 KB) pending save via non-keepalive fetch with Idempotency-Key on route switch', async () => {
+    const authority = receiptAuthority()
+    const fetchMock = vi.fn(async (_url, { body }) => {
+      const saved = authority.save(JSON.parse(body))
+      return { ok: true, json: async () => saved }
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const { result, unmount } = renderHook(() => useEditorSaveController({ isTemplate: false }))
+    act(() => {
+      result.current.scheduleSave(oversizedDeck('Oversized SPA switch'), 1500)
+    })
+    await act(async () => {
+      result.current.resetForRoute()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/presentations/replay-ordering-deck')
+    expect(init.method).toBe('PUT')
+    expect(init.keepalive).toBeUndefined()
+    const parsed = JSON.parse(init.body)
+    expect(parsed.title).toBe('Oversized SPA switch')
+    expect(parsed.idempotencyKey).toEqual(expect.any(String))
+    expect(init.headers['Idempotency-Key']).toBe(parsed.idempotencyKey)
+    expect(authority.presentation.title).toBe('Oversized SPA switch')
+    expect(await drafts.readEditorDraft('replay-ordering-deck')).toBeNull()
+    unmount()
+  })
+
+  it('includes Idempotency-Key header in synchronous XHR and reports false when sync flush fails', () => {
+    const sentHeaders = {}
+    vi.stubGlobal(
+      'XMLHttpRequest',
+      class {
+        open() {}
+        setRequestHeader(name, value) {
+          sentHeaders[name] = value
+        }
+        send() {
+          throw new Error('Sync XHR blocked during dismissal')
+        }
+      }
+    )
+
+    const { result, unmount } = renderHook(() => useEditorSaveController({ isTemplate: false }))
+    act(() => {
+      result.current.scheduleSave(oversizedDeck('Blocked sync unload'), 1500)
+    })
+    let flushed
+    act(() => {
+      flushed = result.current.flush({ allowSynchronous: true })
+    })
+
+    expect(flushed).toBe(false)
+    expect(sentHeaders['Content-Type']).toBe('application/json')
+    expect(sentHeaders['Idempotency-Key']).toEqual(expect.any(String))
+    unmount()
+  })
 })
