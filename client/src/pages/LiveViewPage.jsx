@@ -32,9 +32,13 @@ function publishTimerStates(states) {
 
 export default function LiveViewPage() {
   const { roomCode } = useParams()
+  return <LiveViewSession key={roomCode} roomCode={roomCode} />
+}
 
+function LiveViewSession({ roomCode }) {
   // Socket reference shared across callbacks
   const socketRef = useRef(null)
+  const [socket, setSocket] = useState(null)
   const presenterLeftRef = useRef(false)
   const presenterStateRevisionRef = useRef(0)
 
@@ -136,48 +140,38 @@ export default function LiveViewPage() {
   useEffect(() => {
     presenterStateRevisionRef.current += 1
     presenterLeftRef.current = false
-    setIsConnected(false)
-    setPresenterLeft(false)
-    setPresenterReconnecting(false)
-    setRoomEnded(false)
-    setHtmlContent('')
-    setLiveState({ slideIndex: 0, verticalIndex: 0, fragmentIndex: 0 })
-    setCursorPos(null)
-    setLaserPos(null)
-    setViewerCount(0)
-    setRoomNotFound(false)
-    setJoinError('')
-    setStrokesBySlide({})
 
-    const socket = io({ path: '/ws', reconnection: true })
-    socketRef.current = socket // make available for timer/event bridge hooks immediately
+    const nextSocket = io({ path: '/ws', reconnection: true })
+    socketRef.current = nextSocket // make available for timer/event bridge hooks immediately
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Socket setup intentionally publishes the external socket instance from its effect.
+    setSocket(nextSocket)
     let cancelled = false
-    const isCurrentSocket = () => !cancelled && socketRef.current === socket
+    const isCurrentSocket = () => !cancelled && socketRef.current === nextSocket
     const invalidatePresenterPoll = () => {
       if (!isCurrentSocket()) return
       presenterStateRevisionRef.current += 1
     }
 
-    socket.on('connect_error', (err) => {
+    nextSocket.on('connect_error', (err) => {
       if (!isCurrentSocket()) return
       setJoinError(err.message || 'Connection failed')
     })
 
-    socket.on('connect', () => {
+    nextSocket.on('connect', () => {
       if (!isCurrentSocket()) return
       invalidatePresenterPoll()
       setIsConnected(true)
       setJoinError('')
-      socket.emit('join-room', { roomId: roomCode, role: 'viewer' })
+      nextSocket.emit('join-room', { roomId: roomCode, role: 'viewer' })
     })
 
-    socket.on('disconnect', () => {
+    nextSocket.on('disconnect', () => {
       if (!isCurrentSocket()) return
       invalidatePresenterPoll()
       setIsConnected(false)
     })
 
-    socket.on('sync-state', (state) => {
+    nextSocket.on('sync-state', (state) => {
       if (!isCurrentSocket()) return
       setLiveState({
         slideIndex: state.slideIndex || 0,
@@ -186,38 +180,38 @@ export default function LiveViewPage() {
       })
     })
 
-    socket.on('navigate', ({ slideIndex, verticalIndex = 0, fragmentIndex = 0 }) => {
+    nextSocket.on('navigate', ({ slideIndex, verticalIndex = 0, fragmentIndex = 0 }) => {
       if (!isCurrentSocket()) return
       setLiveState({ slideIndex: slideIndex || 0, verticalIndex, fragmentIndex })
     })
 
-    socket.on('cursor-move', ({ x, y }) => {
+    nextSocket.on('cursor-move', ({ x, y }) => {
       if (!isCurrentSocket()) return
       setCursorPos({ x, y })
     })
 
-    socket.on('laser', ({ x, y, active }) => {
+    nextSocket.on('laser', ({ x, y, active }) => {
       if (!isCurrentSocket()) return
       setLaserPos(active ? { x, y } : null)
     })
 
     // Presenter disconnected (room survives, may reconnect) or left (room ended)
-    socket.on('presenter-status', ({ hasPresenter, presenterConnected }) => {
+    nextSocket.on('presenter-status', ({ hasPresenter, presenterConnected }) => {
       if (!isCurrentSocket() || presenterLeftRef.current) return
       invalidatePresenterPoll()
       setPresenterReconnecting(presenterConnected === true && hasPresenter === false)
     })
-    socket.on('presenter-disconnected', () => {
+    nextSocket.on('presenter-disconnected', () => {
       if (!isCurrentSocket() || presenterLeftRef.current) return
       invalidatePresenterPoll()
       setPresenterReconnecting(true)
     })
-    socket.on('presenter-reconnected', () => {
+    nextSocket.on('presenter-reconnected', () => {
       if (!isCurrentSocket() || presenterLeftRef.current) return
       invalidatePresenterPoll()
       setPresenterReconnecting(false)
     })
-    socket.on('presenter-left', () => {
+    nextSocket.on('presenter-left', () => {
       if (!isCurrentSocket()) return
       invalidatePresenterPoll()
       presenterLeftRef.current = true
@@ -226,23 +220,23 @@ export default function LiveViewPage() {
       setRoomNotFound(false)
       setPresenterReconnecting(false)
     })
-    socket.on('room-ended', () => {
+    nextSocket.on('room-ended', () => {
       if (!isCurrentSocket() || presenterLeftRef.current) return
       invalidatePresenterPoll()
       setRoomEnded(true)
       setPresenterReconnecting(false)
     })
 
-    socket.on('viewer-count', ({ count }) => {
+    nextSocket.on('viewer-count', ({ count }) => {
       if (!isCurrentSocket()) return
       setViewerCount(count)
     })
-    socket.on('room-not-found', () => {
+    nextSocket.on('room-not-found', () => {
       if (!isCurrentSocket()) return
       invalidatePresenterPoll()
       setRoomNotFound(true)
     })
-    socket.on('join-error', ({ message }) => {
+    nextSocket.on('join-error', ({ message }) => {
       if (!isCurrentSocket()) return
       invalidatePresenterPoll()
       setJoinError(message || 'Failed to join live room')
@@ -250,7 +244,7 @@ export default function LiveViewPage() {
     })
 
     // When we receive presentation data (HTML), render it
-    socket.on('presentation-data', (data) => {
+    nextSocket.on('presentation-data', (data) => {
       if (!isCurrentSocket() || !data.html) return
       invalidatePresenterPoll()
       setHtmlContent(data.html)
@@ -272,7 +266,9 @@ export default function LiveViewPage() {
 
     return () => {
       cancelled = true
-      socket.disconnect()
+      if (socketRef.current === nextSocket) socketRef.current = null
+      setSocket((current) => (current === nextSocket ? null : current))
+      nextSocket.disconnect()
     }
   }, [roomCode])
 
@@ -348,7 +344,7 @@ export default function LiveViewPage() {
   )
 
   useAnnotationSync({
-    socket: socketRef.current,
+    socket,
     slideIndex,
     verticalIndex,
     includeVerticalIndex: true,
@@ -382,7 +378,7 @@ export default function LiveViewPage() {
     }
   }, [])
 
-  const timerStatesRef = useLiveTimerSync(socketRef.current, undefined, handleTimerStatesChanged)
+  const timerStatesRef = useLiveTimerSync(socket, undefined, handleTimerStatesChanged)
 
   useEffect(
     () => () => {

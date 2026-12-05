@@ -106,4 +106,34 @@ describe('shared game socket hook', () => {
       vi.useRealTimers()
     }
   })
+  it('exposes connection and socket reactively and resets both to null when gameId clears', async () => {
+    const { result, rerender, unmount } = renderHook(
+      ({ gameId }) => useGameSocket(gameId, 'Alice', 'player'),
+      { initialProps: { gameId: 'g' } }
+    )
+    await act(async () => {})
+    const initialEmit = result.current.emit
+    expect(result.current.connection).not.toBeNull()
+    expect(result.current.socket).toBe(sockets[0])
+    expect(result.current.connection.socket).toBe(sockets[0])
+
+    rerender({ gameId: null })
+    await act(async () => {})
+    expect(result.current.connection).toBeNull()
+    expect(result.current.socket).toBeNull()
+    expect(result.current.emit).toBe(initialEmit)
+    expect(sockets[0].disconnect).toHaveBeenCalledTimes(1)
+
+    rerender({ gameId: 'g2' })
+    await act(async () => {})
+    expect(result.current.connection).not.toBeNull()
+    expect(result.current.socket).toBe(sockets[1])
+
+    rerender({ gameId: '' })
+    await act(async () => {})
+    expect(result.current.connection).toBeNull()
+    expect(result.current.socket).toBeNull()
+    expect(sockets[1].disconnect).toHaveBeenCalledTimes(1)
+    unmount()
+  })
 })
