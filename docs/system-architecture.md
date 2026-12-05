@@ -179,7 +179,7 @@ client/src/components/canvas/
 Constants:
 - `client/src/constants/` holds typed constants and factory functions. Each
   element group gets its own file (`*-element-*-constants.js`).
-- `game-element-types-constants.js` exports `GAME_TYPES` (10 game types), `DEFAULT_GAME_COLORS`,
+- `game-element-types-constants.js` exports `GAME_TYPES` (19 game types), `DEFAULT_GAME_COLORS`,
   `createGameElement()`, `createQuestion()`, and `createTeam()`.
 ```
 
@@ -455,22 +455,22 @@ billing, and offline sandbox inlining are not part of Phase 1.
 
 ### Shared Modules
 
-| Module | Purpose |
-| --- | --- |
-| `htmlGenerator.js` | Reveal.js HTML and print HTML generation |
-| `reveal-runtime-assets.js` | Reveal.js 6.0.2 receipt and canonical manifest for `/vendor/reveal.js/dist` core, theme, plugin, vendor, and offline assets |
-| `live-presenter-runtime.js` | Generated live presenter navigation and live-room runtime |
-| `live-presenter-game-runtime.js` | Generated presenter game bootstrap, host sockets, and bounded cleanup |
-| `transition-settings.js` | Validated presentation/slide transition resolution shared by generation and preview |
-| `element-renderers.js` | Shared element rendering helpers |
-| `design-tokens.js` | `'auto'` → `var(--ns-*)` resolver shared by both render paths (`DEFAULT_TOKENS`, `AUTO_FIELD_MAP`, `resolveAutoColor`, `isTokenVar`) |
-| `theme-presets.js` | 39 token presets (`THEME_PRESETS`), 7 categories |
-| `fx/` | 8 canvas FX modules + registry; `buildFxRuntimeScript()` emits the inlined browser runtime |
-| `slideNotes.js` | Canonical notes normalization helpers |
-| `shapeUtils.js` | SVG shape/path helpers |
-| `index.js` | Canonical color palettes, gradient presets, and `isLightColor()` helper |
-| `presenterTools.js` | Presenter UI controls and scripts |
-| `types/presentation.js` | JSDoc data model for presentation objects |
+| Module                           | Purpose                                                                                                                              |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `htmlGenerator.js`               | Reveal.js HTML and print HTML generation                                                                                             |
+| `reveal-runtime-assets.js`       | Reveal.js 6.0.2 receipt and canonical manifest for `/vendor/reveal.js/dist` core, theme, plugin, vendor, and offline assets          |
+| `live-presenter-runtime.js`      | Generated live presenter navigation and live-room runtime                                                                            |
+| `live-presenter-game-runtime.js` | Generated presenter game bootstrap, host sockets, and bounded cleanup                                                                |
+| `transition-settings.js`         | Validated presentation/slide transition resolution shared by generation and preview                                                  |
+| `element-renderers.js`           | Shared element rendering helpers                                                                                                     |
+| `design-tokens.js`               | `'auto'` → `var(--ns-*)` resolver shared by both render paths (`DEFAULT_TOKENS`, `AUTO_FIELD_MAP`, `resolveAutoColor`, `isTokenVar`) |
+| `theme-presets.js`               | 39 token presets (`THEME_PRESETS`), 7 categories                                                                                     |
+| `fx/`                            | 8 canvas FX modules + registry; `buildFxRuntimeScript()` emits the inlined browser runtime                                           |
+| `slideNotes.js`                  | Canonical notes normalization helpers                                                                                                |
+| `shapeUtils.js`                  | SVG shape/path helpers                                                                                                               |
+| `index.js`                       | Canonical color palettes, gradient presets, and `isLightColor()` helper                                                              |
+| `presenterTools.js`              | Presenter UI controls and scripts                                                                                                    |
+| `types/presentation.js`          | JSDoc data model for presentation objects                                                                                            |
 
 ### Design Token Render Path
 

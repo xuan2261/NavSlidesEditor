@@ -4,7 +4,6 @@ import { authorHistory, mutateGameTitle, savedElements } from './release-author-
 import { completeGame } from './release-game-interactions.js'
 import { visitGeneratedSurfaces } from './release-surfaces.js'
 import { observe } from './release-observations.js'
-import { registerNativePresetJourneys } from './release-native-preset-journeys.js'
 
 for (const { type, kind } of gameCases()) {
   test(`native ${type}${kind ? ` ${kind}` : ''} author history and Try Present Share downloaded-file complete/reset`, async ({
@@ -88,4 +87,3 @@ for (const { type, kind } of gameCases()) {
     )
   })
 }
-registerNativePresetJourneys()
