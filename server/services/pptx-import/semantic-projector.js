@@ -74,6 +74,32 @@ const R_URIS = new Set([
   'http://purl.oclc.org/ooxml/officeDocument/relationships',
 ])
 const value = (node, name) => (node ? decodeXml(attr(node, name) ?? '') : '')
+const CONNECTOR_LOCK_ATTRS = new Set([
+  'noGrp',
+  'noSelect',
+  'noRot',
+  'noChangeAspect',
+  'noMove',
+  'noResize',
+  'noEditPoints',
+  'noAdjustHandles',
+  'noChangeArrowheads',
+  'noChangeShapeType',
+])
+const OOXML_BOOLEAN_VALUES = new Set(['0', '1', 'false', 'true'])
+function isValidConnectorLock(entry, xml) {
+  if (entry.children.length || (!entry.selfClosing && textContent(xml, entry).trim().length))
+    return false
+  const seen = new Set()
+  for (const attribute of entry.attrs) {
+    if (attribute.name === 'xmlns' || attribute.name.startsWith('xmlns:')) continue
+    if (!CONNECTOR_LOCK_ATTRS.has(attribute.name) || seen.has(attribute.name)) return false
+    seen.add(attribute.name)
+    const decoded = decodeXml(attribute.value)
+    if (decoded === null || !OOXML_BOOLEAN_VALUES.has(decoded)) return false
+  }
+  return true
+}
 function fail(source, detail) {
   const error = new PptxImportError(
     `Semantic admission ${detail}: ${source.partUri}#${source.nativeId ?? source.id}`,
@@ -547,15 +573,7 @@ async function baselineAdapter(context) {
     )
       fail(source, 'unimplemented connector nonvisual properties')
     const locks = nonvisual.children.filter((entry) => entry.local === 'cxnSpLocks')
-    if (
-      locks.length > 1 ||
-      locks.some(
-        (entry) =>
-          entry.attrs.length ||
-          entry.children.length ||
-          (!entry.selfClosing && textContent(context.xml, entry).trim().length)
-      )
-    )
+    if (locks.length > 1 || locks.some((entry) => !isValidConnectorLock(entry, context.xml)))
       fail(source, 'unimplemented connector locks')
     const endpoints = {}
     for (const [local, end] of [
