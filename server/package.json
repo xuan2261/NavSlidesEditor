@@ -18,7 +18,7 @@
     "file-type": "^22.0.0",
     "fs-extra": "^11.2.0",
     "image-size": "file:../vendor-overrides/image-size-disabled",
-    "jsdom": "^30.1.1",
+    "jsdom": "^31.0.1",
     "jszip": "3.10.1",
     "marked": "^18.0.4",
     "multer": "^2.5.0",
