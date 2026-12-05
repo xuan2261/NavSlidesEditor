@@ -12,6 +12,8 @@ const { values } = parseArgs({
     budget: { type: 'string' },
     baseline: { type: 'string' },
     out: { type: 'string' },
+    calibrate: { type: 'boolean', default: false },
+    'raw-dir': { type: 'string' },
   },
 })
 

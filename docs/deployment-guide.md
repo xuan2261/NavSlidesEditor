@@ -159,12 +159,18 @@ On Windows PowerShell, use `$env:PORT=8080; npm start` or run the command inside
 
 ### Pre-built Packages
 
-Earlier tagged releases, including v1.16.2, may have Windows downloads on
-[Releases](https://github.com/xuan2261/NavSlidesEditor/releases). That history
-does not authorize a Windows package for the untagged v1.17.0 candidate:
-no public Windows EXE or Authenticode signing is part of its accepted release
-target. Windows is retained for private qualification. Linux and macOS
-desktop packages remain local source builds, not release assets.
+Under `release-target-policy-v5` ([`config/release-target-policy.json`](../config/release-target-policy.json)),
+the public deliverables for `v1.17.0` include the exact prebuilt Docker image
+(with `user-risk-accepted` container vulnerability advisory) and GitHub-hosted
+Windows NSIS installer (`NavSlides Editor Setup 1.17.0.exe`) and portable
+(`NavSlides Editor 1.17.0.exe`) packages on
+[Releases](https://github.com/xuan2261/NavSlidesEditor/releases). Windows
+Authenticode signing is optional: when `WINDOWS_SIGNING_*` credentials are not
+configured, unsigned Windows packages publish in `authenticode-unsigned` mode
+with mandatory release-notes disclosure, post-download SHA-256 verification, and
+GitHub Actions SLSA build provenance (`gh attestation verify`). Linux and macOS
+desktop packages remain local source builds (`not-selected` in release
+automation).
 
 ```bash
 # Linux .deb
@@ -182,7 +188,7 @@ npm install
 
 npm run electron:build:linux   # → dist-electron/ (.AppImage + .deb)
 npm run electron:build:mac     # → dist-electron/ (.zip)
-npm run electron:build:win     # → dist-electron/ (.exe installer + portable), local only
+npm run electron:build:win     # → dist-electron/ (.exe installer + portable)
 ```
 
 Dev mode (no package):
@@ -295,13 +301,17 @@ uncompressed size, bounded streamed decompressed size, and each entry's CRC32.
 CRC or resource-budget failures are fail-closed.
 
 Parser-relative corpus metrics and browser layout audits are regression signals,
-not native-complete or PowerPoint-fidelity claims. The manifest-bound
-importer-native strict lane (`npm run test:pptx:importer-qualification`) remains
-selected alongside the native edited-PPTX G0/G1/G2/G4 physical gates in the
-[release contract](#release). The Microsoft PowerPoint visual oracle in the
-[runbook](pptx-visual-evidence-runbook.md) is a future/diagnostic evidence path:
-its absence or below-policy SSIM does not block v1.17.0, and neither corpus
-success nor a local diagnostic COM screenshot constitutes a G5 pass.
+not native-complete or PowerPoint-fidelity claims. Under `release-target-policy-v5`
+in the [release contract](#release), PPTX import/export for `v1.17.0` is
+qualified by the automated Linux importer corpus
+(`npm run test:pptx:importer-qualification` / `pptx-corpus-metrics`) and browser
+suite only. Both physical Windows OfficeCLI (`officecli-physical`) and Microsoft
+PowerPoint visual-oracle G5 (`fidelity-powerpoint`) in the
+[runbook](pptx-visual-evidence-runbook.md) are **not selected** for `v1.17.0`
+(`officecliClaim: false`, `powerpointFidelityClaim: false`): their absence does
+not block `v1.17.0`, no pixel-perfect PowerPoint compatibility is claimed, and
+neither corpus success nor a local diagnostic COM screenshot constitutes a G5
+pass.
 
 ### External media
 
@@ -480,16 +490,45 @@ The repository includes GitHub Actions workflows for validation and release qual
 
 ### Release
 
+- The active qualification policy is `release-target-policy-v5`, owned by
+  [`config/release-target-policy.json`](../config/release-target-policy.json).
+  Public deliverables for `v1.17.0` are the exact prebuilt Docker image (with
+  `user-risk-accepted` container vulnerability advisory) and GitHub-hosted
+  Windows NSIS installer (`NavSlides Editor Setup 1.17.0.exe`) and portable
+  (`NavSlides Editor 1.17.0.exe`) executables.
 - Main CI builds the client once as `client-dist-v1-<full-sha>`. Playwright,
   load, Docker, and Windows Electron consumers download and verify those exact
-  bytes before use.
+  bytes before use. All 7 `linux-ci` gates (`client-manifest`, `unit-coverage`,
+  `playwright`, `load`, `docker`, `supply-chain`, `attestation`) remain
+  mandatory and fail-closed.
 - `Build & Release Electron` accepts only an existing `v<package.version>` or
   `v<package.version>-rc.N` tag whose target is the exact successful main-CI
   subject. Manual dispatch is rerun/recovery by existing tag name only.
-- Windows signing, draft staging, and final publication use separate protected
-  environments. Missing physical Office/PowerPoint receipts, signing identity,
-  trusted RFC 3161 timestamp, post-download verification, or attestation blocks
-  publication. There is no unsigned public fallback.
+- Windows packaging, draft staging, and final publication use separate protected
+  environments. Required Windows gates under `release-target-policy-v5` are
+  `electron-runtime-closure`, GitHub Actions SLSA `attestation`, and the active
+  signing gate:
+  - **Signed mode** (when all 4 `WINDOWS_SIGNING_*` / `RFC3161_TIMESTAMP_URL`
+    credentials are configured): external Authenticode signing with trusted
+    RFC 3161 timestamp and independent post-download verification
+    (`authenticode` + `post-download-authenticode`); partial credential subsets
+    fail closed.
+  - **Unsigned mode** (when `WINDOWS_SIGNING_*` credentials are unset):
+    `authenticode-unsigned` with post-download SHA-256 verification, GitHub
+    Actions SLSA provenance (`gh attestation verify`), and mandatory unsigned
+    disclosure injected into the root receipt and GitHub Release notes.
+- Physical Windows OfficeCLI (`officecli-physical`) and Microsoft PowerPoint
+  visual-oracle G5 (`fidelity-powerpoint`) are **not selected** for `v1.17.0`
+  under `release-target-policy-v5` (`officecliClaim: false`,
+  `powerpointFidelityClaim: false`). PPTX import/export in this release is
+  qualified by the automated Linux importer corpus and browser suite only; no
+  pixel-perfect PowerPoint compatibility is claimed, and the root receipt plus
+  GitHub Release notes carry the explicit `physicalQualification.disclosure`.
+  Any false physical-qualification claim or stray/tampered physical gate fails
+  closed; if a future policy opts in by adding `officecli-physical` or
+  `fidelity-powerpoint` to `targets.windows.requiredGates`, the workflows and
+  receipt validators require distinct exact-subject physical producer runs and
+  bundles fail-closed.
 - Windows attestation workflow identity is owned by
   [`windowsWorkflowIdentity`](../scripts/ci/release-receipt-canonical.mjs) in
   `release-receipt-canonical.mjs`. The runtime entry point in
@@ -502,7 +541,9 @@ The repository includes GitHub Actions workflows for validation and release qual
   is owned by [`createGreenShaRoot`](../scripts/ci/release-receipts.mjs). Changed
   trusted target policy or a legacy unbound root requires explicit requalification,
   not relabeling old evidence.
-- Linux and macOS Electron packages exist as local `electron-builder` scripts but are not part of the current release workflow.
+- Linux and macOS Electron packages exist as local `electron-builder` scripts
+  (`not-selected` in `release-target-policy-v5`) and are not part of the
+  current release workflow.
 
 The operator accepts reported Trivy **HIGH/CRITICAL** findings as an advisory
 risk for **private, single-user self-hosting only**. Preserve the raw
@@ -518,10 +559,10 @@ and [verifier](../scripts/verify-container-supply-chain.js) own scan evidence.
 The target policy alone does not prove qualification. Consult the
 [release workflow](../.github/workflows/release.yml),
 [Windows qualification workflow](../.github/workflows/reusable-windows-qualification.yml),
-and same-subject receipts before asserting the candidate is published, selected
-G0/G1/G2/G4 gates passed, or CI is green. The
+and same-subject receipts before asserting the candidate is published, all
+selected Linux CI and Windows packaging gates passed, or CI is green. The
 [release-state command](../scripts/ci/release-state.mjs) checks local
-subject/version state only; it cannot replace CI or physical evidence.
+subject/version state only; it cannot replace CI or release-workflow receipts.
 
 An existing release tag must stay immutable during rerun or recovery. If retained
 evidence expires, regenerate evidence for the **same** source SHA, never move the

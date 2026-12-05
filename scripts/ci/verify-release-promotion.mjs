@@ -29,11 +29,26 @@ export function verifyReleasePromotion(input) {
     throw new Error('Linux receipt did not pass')
   }
   if (root.children?.windows?.status !== 'passed') {
-    throw new Error('Windows receipt did not pass physical qualification')
+    throw new Error('Windows receipt did not pass qualification')
   }
   for (const host of ['linux-desktop', 'macos-desktop']) {
     if (root.children?.[host]?.status !== 'not-selected') {
       throw new Error(`${host} receipt is not explicitly unselected`)
+    }
+  }
+  if (policy.physicalQualification) {
+    const winRequiredGates = policy.targets?.windows?.requiredGates ?? []
+    const needOffice = winRequiredGates.includes('officecli-physical')
+    const needFidelity = winRequiredGates.includes('fidelity-powerpoint')
+    const pq = root.physicalQualification
+    if (
+      (!needOffice &&
+        (policy.physicalQualification.officecliClaim !== false || pq?.officecliClaim !== false)) ||
+      (!needFidelity &&
+        (policy.physicalQualification.powerpointFidelityClaim !== false ||
+          pq?.powerpointFidelityClaim !== false))
+    ) {
+      throw new Error('physical qualification claim is forbidden for unselected gates')
     }
   }
   if (!imageId.test(input.imageDigest) || scanReceipt.subject?.imageDigest !== input.imageDigest) {

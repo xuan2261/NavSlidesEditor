@@ -10,12 +10,14 @@ on:
         required: true
         type: string
       officecli_receipt_run_id:
-        description: Approved exact-subject OfficeCLI physical producer run
-        required: true
+        description: Optional exact-subject OfficeCLI physical producer run (required only if selected by release policy)
+        required: false
+        default: ''
         type: string
       fidelity_receipt_run_id:
-        description: Approved exact-subject Microsoft PowerPoint producer run
-        required: true
+        description: Optional exact-subject Microsoft PowerPoint producer run (required only if selected by release policy)
+        required: false
+        default: ''
         type: string
 
 permissions:
@@ -81,10 +83,19 @@ jobs:
           esac
           test "$CI_EVENT" = push
           test "$CI_WORKFLOW" = .github/workflows/github-actions-ci-pipeline-lint-unit-coverage-e2e-load-smoke.yml
-          [[ "$OFFICECLI_RUN" =~ ^[1-9][0-9]*$ && "$FIDELITY_RUN" =~ ^[1-9][0-9]*$ ]]
-          test "$OFFICECLI_RUN" != "$RUN_ID"
-          test "$FIDELITY_RUN" != "$RUN_ID"
-          test "$OFFICECLI_RUN" != "$FIDELITY_RUN"
+          NEED_OFFICE="$(node --input-type=module -e "import p from './config/release-target-policy.json' with {type:'json'};console.log((p.targets?.windows?.requiredGates??[]).includes('officecli-physical')?'true':'false')")"
+          NEED_FIDELITY="$(node --input-type=module -e "import p from './config/release-target-policy.json' with {type:'json'};console.log((p.targets?.windows?.requiredGates??[]).includes('fidelity-powerpoint')?'true':'false')")"
+          if [ "$NEED_OFFICE" = "true" ] || [ -n "$OFFICECLI_RUN" ]; then
+            [[ "$OFFICECLI_RUN" =~ ^[1-9][0-9]*$ ]]
+            test "$OFFICECLI_RUN" != "$RUN_ID"
+          fi
+          if [ "$NEED_FIDELITY" = "true" ] || [ -n "$FIDELITY_RUN" ]; then
+            [[ "$FIDELITY_RUN" =~ ^[1-9][0-9]*$ ]]
+            test "$FIDELITY_RUN" != "$RUN_ID"
+          fi
+          if [ -n "$OFFICECLI_RUN" ] && [ -n "$FIDELITY_RUN" ]; then
+            test "$OFFICECLI_RUN" != "$FIDELITY_RUN"
+          fi
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
           echo "head_sha=$CI_HEAD" >> "$GITHUB_OUTPUT"
           echo "officecli_run_id=$OFFICECLI_RUN" >> "$GITHUB_OUTPUT"
@@ -102,12 +113,12 @@ jobs:
     with:
       subject_sha: ${{ needs.resolve.outputs.subject_sha }}
       release_tag: ${{ needs.resolve.outputs.tag }}
-      gate_policy_version: release-target-policy-v4
+      gate_policy_version: release-target-policy-v5
       linux_ci_run_id: ${{ needs.resolve.outputs.linux_ci_run_id }}
       officecli_receipt_run_id: ${{ needs.resolve.outputs.officecli_receipt_run_id }}
       fidelity_receipt_run_id: ${{ needs.resolve.outputs.fidelity_receipt_run_id }}
-      officecli_receipt_artifact: officecli-physical-receipt-v1-${{ needs.resolve.outputs.subject_sha }}
-      fidelity_receipt_artifact: powerpoint-fidelity-receipt-v1-${{ needs.resolve.outputs.subject_sha }}
+      officecli_receipt_artifact: ${{ needs.resolve.outputs.officecli_receipt_run_id != '' && format('officecli-physical-receipt-v1-{0}', needs.resolve.outputs.subject_sha) || '' }}
+      fidelity_receipt_artifact: ${{ needs.resolve.outputs.fidelity_receipt_run_id != '' && format('powerpoint-fidelity-receipt-v1-{0}', needs.resolve.outputs.subject_sha) || '' }}
 
   container-supply-chain:
     needs: resolve
@@ -180,7 +191,7 @@ jobs:
             name: '${{ needs.verify-staged-assets.outputs.staged_artifact }}',
             path: release-assets,
           }
-      - name: Build release disclosure notes (authenticode-unsigned & advisory)
+      - name: Build release disclosure notes (authenticode-unsigned, physical qualification & advisory)
         run: |
           node --input-type=module <<'NODE'
           import { readFileSync, writeFileSync } from 'node:fs'
@@ -188,6 +199,9 @@ jobs:
           const lines = []
           if (root.signing?.mode === 'authenticode-unsigned' && root.signing.unsignedReleaseDisclosure) {
             lines.push(root.signing.unsignedReleaseDisclosure)
+          }
+          if (root.physicalQualification?.disclosure) {
+            lines.push(root.physicalQualification.disclosure)
           }
           if (root.containerSecurityAdvisory?.mode === 'user-risk-accepted') {
             lines.push('**Container vulnerability scan is advisory (`user-risk-accepted`):** Container security pass is not claimed (`securityPassClaim: false`).')
@@ -268,6 +282,9 @@ jobs:
           const disclosures = []
           if (root.signing?.mode === 'authenticode-unsigned' && root.signing.unsignedReleaseDisclosure) {
             disclosures.push(root.signing.unsignedReleaseDisclosure)
+          }
+          if (root.physicalQualification?.disclosure) {
+            disclosures.push(root.physicalQualification.disclosure)
           }
           if (root.containerSecurityAdvisory?.mode === 'user-risk-accepted') {
             disclosures.push('**Container vulnerability scan is advisory (`user-risk-accepted`):** Container security pass is not claimed (`securityPassClaim: false`).')

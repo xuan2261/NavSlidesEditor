@@ -1,13 +1,20 @@
 # PPTX PowerPoint visual-evidence runbook
 
 This runbook defines a controlled local PowerPoint visual-oracle procedure for
-future separately selected fidelity claims. PowerPoint G5 is **not selected** for
-v1.17.0; running this procedure, collecting local diagnostic COM screenshots,
+future separately selected fidelity claims. Under `release-target-policy-v5`,
+both physical Windows OfficeCLI (`officecli-physical`) and Microsoft PowerPoint
+visual-oracle G5 (`fidelity-powerpoint`) are **not selected** for v1.17.0
+(`officecliClaim: false`, `powerpointFidelityClaim: false`). PPTX import/export
+in v1.17.0 is qualified by the automated Linux importer corpus and browser suite
+only; running this procedure, collecting local diagnostic COM screenshots,
 passing importer-corpus checks, or observing editor/browser snapshots does not
-qualify this release for G5 or unqualified PowerPoint fidelity. Native edited-PPTX
-G0/G1/G2/G4 evidence remains separately required by the
-[release contract](deployment-guide.md#release). This is environment-bounded
-guidance, not independent attestation or universal PowerPoint compatibility.
+qualify this release for G5 or pixel-perfect PowerPoint compatibility. Public
+v1.17.0 deliverables (prebuilt Docker image with `user-risk-accepted` advisory
+and GitHub-hosted Windows NSIS/portable EXEs with optional Authenticode or
+disclosed `authenticode-unsigned` + SHA-256 + GitHub Actions SLSA provenance)
+are governed by the [release contract](deployment-guide.md#release). This is
+environment-bounded guidance, not independent attestation or universal
+PowerPoint compatibility.
 
 ## Authority and prerequisites
 

@@ -924,14 +924,26 @@ describe('canonical geometry actual import projection', () => {
       }
     }
   )
+  it('accepts valid OOXML connector locking boolean attributes', async () => {
+    const result = await imported(
+      custom,
+      undefined,
+      undefined,
+      straightConnector('<a:cxnSpLocks noMove="1" noChangeShapeType="1"/>') +
+        shape(2, custom) +
+        shape(3, custom)
+    )
+    expect(result.pptxSemantic).toBeTruthy()
+  })
   it.each([
-    '<a:cxnSpLocks noMove="1"/>',
+    '<a:cxnSpLocks unknownLock="1"/>',
+    '<a:cxnSpLocks noMove="maybe"/>',
     '<a:cxnSpLocks><a:extLst/></a:cxnSpLocks>',
     '<a:cxnSpLocks>unrepresented</a:cxnSpLocks>',
     '<a:cxnSpLocks/><a:cxnSpLocks/>',
     '<p:cxnSpLocks/>',
     '<a:cxnSpLocks xmlns:a="urn:wrong"/>',
-  ])('rejects nonempty, duplicate or wrong-namespace connector locks: %s', async (locks) => {
+  ])('rejects invalid, duplicate or wrong-namespace connector locks: %s', async (locks) => {
     await expect(
       imported(
         custom,

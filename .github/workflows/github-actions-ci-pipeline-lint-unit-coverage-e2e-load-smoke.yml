@@ -229,7 +229,7 @@ jobs:
         run: node scripts/ci/release-receipt-workflow.mjs capture-run evidence "$GITHUB_RUN_ID" linux
       - name: Independently verify downloaded Docker provenance
         run: node scripts/ci/release-receipt-workflow.mjs capture-attestation evidence/docker/navslides-editor-image.tar "${{ inputs.subject_sha || github.sha }}" .github/workflows/reusable-docker-qualification.yml evidence/docker/docker-verified.json
-      - run: node scripts/ci/release-receipt-workflow.mjs linux "${{ inputs.subject_sha || github.sha }}" "${{ needs.build.outputs.client_digest }}" release-target-policy-v4 evidence
+      - run: node scripts/ci/release-receipt-workflow.mjs linux "${{ inputs.subject_sha || github.sha }}" "${{ needs.build.outputs.client_digest }}" release-target-policy-v5 evidence
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           {

@@ -73,26 +73,35 @@ only after `GET /health/ready` confirms storage, package ownership, and recovery
 
 ### Desktop app
 
-Earlier tagged releases, including v1.16.2, may offer Windows packages on
-[Releases](https://github.com/xuan2261/NavSlidesEditor/releases). The untagged
-v1.17.0 candidate does **not** authorize a publicly distributed Windows EXE or
-Windows Authenticode signing. Windows remains a private qualification host for
-unpacked runtime closure and exact-source physical OfficeCLI G1 evidence. The
-selected native edited-PPTX gates are G0/G1/G2/G4, not Windows executable G3 or
-PowerPoint G5. Importer-corpus and diagnostic local COM screenshots do not
-qualify PowerPoint fidelity. The proposed release deliverable is the exact
-prebuilt Docker image with subject-bound receipts; see the
-[release contract](docs/deployment-guide.md#release) for pending gates and
-accepted container vulnerability risk.
+Under `release-target-policy-v5` ([`config/release-target-policy.json`](config/release-target-policy.json)),
+the public deliverables for `v1.17.0` are the exact prebuilt Docker image (with
+user-risk-accepted container vulnerability advisory) and GitHub-hosted Windows
+NSIS installer and portable `.exe` packages (`NavSlides Editor Setup 1.17.0.exe`
+and `NavSlides Editor 1.17.0.exe`) published on
+[Releases](https://github.com/xuan2261/NavSlidesEditor/releases). Windows
+Authenticode signing is optional: when `WINDOWS_SIGNING_*` credentials are not
+configured, unsigned Windows builds publish in `authenticode-unsigned` mode with
+release-notes disclosure, SHA-256 verification, and GitHub Actions SLSA
+provenance (`gh attestation verify`).
 
-Linux, macOS, and Windows desktop packages can still be built locally with
-Node.js >=22.22.2, >=24.15.0, or >=26; local build commands are not release distribution promises:
+Physical Windows OfficeCLI (`officecli-physical`) and Microsoft PowerPoint
+visual-oracle G5 (`fidelity-powerpoint`) gates are **not selected** for
+`v1.17.0`: PPTX import/export is qualified by the automated Linux importer
+corpus and browser suite only, with no pixel-perfect PowerPoint compatibility
+claim. See the [release contract](docs/deployment-guide.md#release) for full
+qualification gates, unsigned disclosure, and accepted container vulnerability
+risk.
+
+Linux and macOS desktop packages remain local source builds (`not-selected` in
+release automation); Windows packages can also be built locally with Node.js
+
+> =22.22.2, >=24.15.0, or >=26:
 
 ```bash
 git clone https://github.com/xuan2261/NavSlidesEditor.git && cd NavSlidesEditor && npm install
-npm run electron:build:linux   # .AppImage + .deb
-npm run electron:build:mac     # .zip
-npm run electron:build:win     # .exe, local only
+npm run electron:build:linux   # .AppImage + .deb (local build)
+npm run electron:build:mac     # .zip (local build)
+npm run electron:build:win     # .exe installer + portable
 npm run electron:dev           # development mode
 ```
 
@@ -488,7 +497,7 @@ Verification typically runs in this order:
    npm run test:pptx:browser-audit:full   # strict full 5-deck release gate
    npm run test:pptx:browser-audit:headed # headed full audit for manual inspection
    ```
-7. Microsoft PowerPoint visual oracle:
+7. Microsoft PowerPoint visual oracle (optional / **not selected** for `v1.17.0` under `release-target-policy-v5`):
 
    ```bash
    npm run test:pptx:oracle:capture -- --base-url http://127.0.0.1:3202 --corpus-manifest server/data/test-corpus/importer-qualification-manifest.json --actuals-dir <actuals-dir>
@@ -496,9 +505,11 @@ Verification typically runs in this order:
    npm run test:pptx:oracle:qualify -- --evidence-manifest <manifest> --role-receipts <receipts> --goldens-dir <goldens-dir> --actuals-dir <actuals-dir>
    ```
 
-   Only Microsoft PowerPoint goldens can satisfy this gate. Integrity success
-   does not imply fidelity success; qualification enforces the fixed
-   `phase08_full` mean/minimum SSIM policy and fails closed.
+   Only Microsoft PowerPoint goldens can satisfy this gate when explicitly
+   selected by a future policy. Integrity success does not imply fidelity
+   success; qualification enforces the fixed `phase08_full` mean/minimum SSIM
+   policy and fails closed. For `v1.17.0`, PPTX import/export is qualified by
+   the automated Linux importer corpus and browser suite only.
 
 8. Load tests with `k6`:
    ```bash

@@ -105,7 +105,10 @@ export function createGreenShaRoot(input) {
     throw new Error('Linux qualificationId mismatch')
   }
   assertLinuxLeafEvidence(linux)
-  if (policy.targets?.windows?.selected !== true || policy.targets?.['linux-ci']?.selected !== true) {
+  if (
+    policy.targets?.windows?.selected !== true ||
+    policy.targets?.['linux-ci']?.selected !== true
+  ) {
     throw new Error('Linux and Windows are mandatory release targets')
   }
   const linuxTarget = policy.targets['linux-ci']
@@ -129,56 +132,130 @@ export function createGreenShaRoot(input) {
     }
   }
   const winReceipt = input.windowsReceipt
-  const isUnsigned = winReceipt.evidence?.signingMode === 'authenticode-unsigned' || Boolean(winReceipt.gates?.['authenticode-unsigned'])
+  const isUnsigned =
+    winReceipt.evidence?.signingMode === 'authenticode-unsigned' ||
+    Boolean(winReceipt.gates?.['authenticode-unsigned'])
   const signingGates = isUnsigned
     ? (policy.targets.windows.signingGates?.unsigned ?? ['authenticode-unsigned'])
-    : (policy.targets.windows.signingGates?.signed ?? ['authenticode', 'post-download-authenticode'])
+    : (policy.targets.windows.signingGates?.signed ?? [
+        'authenticode',
+        'post-download-authenticode',
+      ])
   for (const gate of signingGates) {
     if (!winReceipt.gates[gate]) throw new Error(`windows missing required signing gate ${gate}`)
     assertHex(winReceipt.gates[gate], SHA256, `windows.gates.${gate}`)
   }
   const expectedKinds = policy.targets.windows.publicArtifacts
-  if (!Array.isArray(expectedKinds) || canonicalJson([...expectedKinds].sort()) !== canonicalJson(['nsis-exe', 'portable-exe'])) {
+  if (
+    !Array.isArray(expectedKinds) ||
+    canonicalJson([...expectedKinds].sort()) !== canonicalJson(['nsis-exe', 'portable-exe'])
+  ) {
     throw new Error('Windows NSIS and portable artifact policy is required')
   }
   const artifacts = winReceipt.artifacts
-  if (expectedKinds.length && (Object.keys(artifacts).length !== expectedKinds.length ||
-      expectedKinds.some((kind) => !artifacts[kind]))) throw new Error('Windows artifact kind set is incomplete')
+  if (
+    expectedKinds.length &&
+    (Object.keys(artifacts).length !== expectedKinds.length ||
+      expectedKinds.some((kind) => !artifacts[kind]))
+  )
+    throw new Error('Windows artifact kind set is incomplete')
   for (const kind of expectedKinds) {
     assertHex(artifacts[kind].sha256, SHA256, `windows.${kind}.sha256`)
     assertHex(artifacts[kind].evidenceHash, SHA256, `windows.${kind}.evidenceHash`)
     if (!artifacts[kind].path?.endsWith('.exe')) throw new Error('Windows artifact path is invalid')
   }
-  const producerRuns = [linux.evidence.run.id, winReceipt.evidence?.office?.producer?.run?.id,
-    winReceipt.evidence?.fidelity?.producer?.run?.id]
-  if (new Set(producerRuns).size !== 3) throw new Error('CI/OfficeCLI/PowerPoint producer run IDs must be distinct')
+  const winRequiredGates = policy.targets.windows.requiredGates ?? []
+  const needOffice = winRequiredGates.includes('officecli-physical')
+  const needFidelity = winRequiredGates.includes('fidelity-powerpoint')
+  const producerRuns = [linux.evidence.run.id]
+  if (needOffice || winReceipt.evidence?.office) {
+    producerRuns.push(winReceipt.evidence?.office?.producer?.run?.id)
+  }
+  if (needFidelity || winReceipt.evidence?.fidelity) {
+    producerRuns.push(winReceipt.evidence?.fidelity?.producer?.run?.id)
+  }
+  if (
+    producerRuns.some((id) => id === undefined || id === null) ||
+    new Set(producerRuns).size !== producerRuns.length
+  ) {
+    throw new Error('CI/OfficeCLI/PowerPoint producer run IDs must be distinct')
+  }
   assertWindowsLeafEvidence(winReceipt, input.windowsAttestationPolicy, policy)
+  let physicalQualification
+  if (policy.physicalQualification) {
+    if (
+      (!needOffice && policy.physicalQualification.officecliClaim !== false) ||
+      (!needFidelity && policy.physicalQualification.powerpointFidelityClaim !== false) ||
+      (!needOffice &&
+        winReceipt.evidence?.physicalQualification &&
+        winReceipt.evidence.physicalQualification.officecliClaim !== false) ||
+      (!needFidelity &&
+        winReceipt.evidence?.physicalQualification &&
+        winReceipt.evidence.physicalQualification.powerpointFidelityClaim !== false)
+    ) {
+      throw new Error('physical qualification claim is forbidden for unselected gates')
+    }
+    physicalQualification = {
+      officecliPhysical: needOffice
+        ? 'passed'
+        : (policy.physicalQualification.officecliPhysical ?? 'not-selected'),
+      powerpointFidelity: needFidelity
+        ? 'passed'
+        : (policy.physicalQualification.powerpointFidelity ?? 'not-selected'),
+      ...(policy.physicalQualification.scope ? { scope: policy.physicalQualification.scope } : {}),
+      officecliClaim: needOffice,
+      powerpointFidelityClaim: needFidelity,
+      ...(typeof policy.physicalQualification.disclosure === 'string' &&
+      policy.physicalQualification.disclosure.trim()
+        ? { disclosure: policy.physicalQualification.disclosure }
+        : {}),
+    }
+  }
   let containerSecurityAdvisory
   if (policy.containerSecurityAdvisory) {
-    if (policy.containerSecurityAdvisory.mode !== 'user-risk-accepted' || policy.containerSecurityAdvisory.securityPassClaim !== false) {
+    if (
+      policy.containerSecurityAdvisory.mode !== 'user-risk-accepted' ||
+      policy.containerSecurityAdvisory.securityPassClaim !== false
+    ) {
       throw new Error('security pass claim is forbidden for accepted advisory risk')
     }
     containerSecurityAdvisory = {
       mode: policy.containerSecurityAdvisory.mode,
       status: linux.evidence.supplyChainStatus ?? 'risk-accepted',
-      receiptHash: linux.evidence.files?.supplyChain?.['container-supply-chain-receipt.json'] ?? hashCanonical(linux.evidence.files?.supplyChain ?? {}),
+      receiptHash:
+        linux.evidence.files?.supplyChain?.['container-supply-chain-receipt.json'] ??
+        hashCanonical(linux.evidence.files?.supplyChain ?? {}),
       securityPassClaim: false,
     }
   }
   const signing = isUnsigned
-    ? { mode: 'authenticode-unsigned', signed: false, unsignedReleaseDisclosure: policy.authenticode.unsignedReleaseDisclosure }
-    : policy.authenticode?.mode === 'optional' ? { mode: 'signed', signed: true } : undefined
+    ? {
+        mode: 'authenticode-unsigned',
+        signed: false,
+        unsignedReleaseDisclosure: policy.authenticode.unsignedReleaseDisclosure,
+      }
+    : policy.authenticode?.mode === 'optional'
+      ? { mode: 'signed', signed: true }
+      : undefined
   return {
-    schemaVersion: linux.schemaVersion, policyVersion: linux.policyVersion, policyDigest: hashReceipt(policy),
-    qualificationId: linux.qualificationId, status: 'passed', subjectSha: linux.subjectSha,
-    clientDigest: linux.clientDigest, lockHashes: linux.lockHashes, artifacts: winReceipt.artifacts,
+    schemaVersion: linux.schemaVersion,
+    policyVersion: linux.policyVersion,
+    policyDigest: hashReceipt(policy),
+    qualificationId: linux.qualificationId,
+    status: 'passed',
+    subjectSha: linux.subjectSha,
+    clientDigest: linux.clientDigest,
+    lockHashes: linux.lockHashes,
+    artifacts: winReceipt.artifacts,
     ...(containerSecurityAdvisory ? { containerSecurityAdvisory } : {}),
+    ...(physicalQualification ? { physicalQualification } : {}),
     ...(signing ? { signing } : {}),
     ...(input.releaseTag ? { releaseTag: input.releaseTag } : {}),
     ...(input.workflow ? { workflow: input.workflow } : {}),
     children: Object.fromEntries(
       [['linux-ci', linux], ...Object.entries(receipts)].map(([host, receipt]) => [
-        host, { hash: hashReceipt(receipt), status: receipt.status },
+        host,
+        { hash: hashReceipt(receipt), status: receipt.status },
       ])
     ),
   }
@@ -196,7 +273,10 @@ async function main() {
     const load = async (path) => JSON.parse(await readFile(path, 'utf8'))
     result = createGreenShaRoot({
       policy: await load(input.policy),
-      windowsAttestationPolicy: { repository: process.env.GITHUB_REPOSITORY, ref: process.env.GITHUB_REF },
+      windowsAttestationPolicy: {
+        repository: process.env.GITHUB_REPOSITORY,
+        ref: process.env.GITHUB_REF,
+      },
       linuxReceipt: await load(input.linuxReceipt),
       windowsReceipt: await load(input.windowsReceipt),
       linuxDesktopReceipt: await load(input.linuxDesktopReceipt),

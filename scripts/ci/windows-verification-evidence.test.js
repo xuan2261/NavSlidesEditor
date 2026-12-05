@@ -4,11 +4,13 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import {
+  assertWindowsLeafEvidence,
   classifyWindowsArtifacts,
   isSupportedGhAttestationVersion,
   normalizeGhAttestations,
 } from './windows-verification-evidence.mjs'
 import { createPhysicalReleaseEnvelope } from './physical-release-envelope.mjs'
+import { createHostReceipt, createQualificationId } from './release-receipts.mjs'
 import { sha256 } from './release-receipt-canonical.mjs'
 import {
   syntheticSubject,
@@ -17,11 +19,13 @@ import {
   syntheticRun,
   syntheticArtifact,
   syntheticPhysicalReceipt,
+  syntheticWindowsLeaf,
   pinnedManifest,
 } from './release-evidence-test-support.mjs'
 import genuineGh from './fixtures/gh-v2.83.2-upstream-success.json'
 import genuineProvenance from './fixtures/gh-v2.83.2-upstream-success.provenance.json'
 const cli = resolve('scripts/ci/release-receipt-workflow.mjs')
+const realPolicy = JSON.parse(readFileSync(resolve('config/release-target-policy.json'), 'utf8'))
 const roots = []
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
@@ -209,5 +213,80 @@ describe('independent Windows verification producer', () => {
     expect(() =>
       createPhysicalReleaseEnvelope({ ...input, expected: { ...expected, runId: 303 } })
     ).toThrow()
+  })
+  it('validates Windows leaf evidence under v5 without physical envelopes and fails closed on opt-in or tampered physical claims', () => {
+    const attestationPolicy = { repository: 'example/repo', ref: 'refs/tags/v1.17.0' }
+    const makeReceipt = (options = {}) => {
+      const common = {
+        schemaVersion: 'release-receipt-v1',
+        policyVersion: realPolicy.policyVersion,
+        subjectSha: syntheticSubject,
+        clientDigest: syntheticClient,
+        lockHashes: { workspace: 'd'.repeat(64), electron: 'e'.repeat(64) },
+      }
+      return createHostReceipt({
+        ...common,
+        qualificationId: createQualificationId(common),
+        host: 'windows',
+        status: 'passed',
+        parentReceiptHash: '1'.repeat(64),
+        ...syntheticWindowsLeaf(syntheticClient, {
+          unsignedReleaseDisclosure: realPolicy.authenticode.unsignedReleaseDisclosure,
+          ...options,
+        }),
+      })
+    }
+
+    expect(() =>
+      assertWindowsLeafEvidence(makeReceipt(), attestationPolicy, realPolicy)
+    ).not.toThrow()
+    expect(() =>
+      assertWindowsLeafEvidence(makeReceipt({ unsigned: true }), attestationPolicy, realPolicy)
+    ).not.toThrow()
+
+    const missingRuntime = makeReceipt()
+    delete missingRuntime.gates['electron-runtime-closure']
+    expect(() => assertWindowsLeafEvidence(missingRuntime, attestationPolicy, realPolicy)).toThrow(
+      /electron-runtime-closure/
+    )
+
+    const falseClaim = makeReceipt()
+    falseClaim.evidence.physicalQualification.powerpointFidelityClaim = true
+    expect(() => assertWindowsLeafEvidence(falseClaim, attestationPolicy, realPolicy)).toThrow(
+      /physical qualification claim is forbidden/
+    )
+
+    const strayGate = makeReceipt()
+    strayGate.gates['officecli-physical'] = 'f'.repeat(64)
+    expect(() => assertWindowsLeafEvidence(strayGate, attestationPolicy, realPolicy)).toThrow(
+      /Windows actual leaf evidence is required/
+    )
+
+    const optInPolicy = structuredClone(realPolicy)
+    optInPolicy.targets.windows.requiredGates = [
+      'electron-runtime-closure',
+      'officecli-physical',
+      'fidelity-powerpoint',
+      'attestation',
+    ]
+    expect(() => assertWindowsLeafEvidence(makeReceipt(), attestationPolicy, optInPolicy)).toThrow(
+      /Windows actual leaf evidence is required/
+    )
+    expect(() => assertWindowsLeafEvidence(makeReceipt(), attestationPolicy, null)).toThrow(
+      /Windows actual leaf evidence is required/
+    )
+    expect(() =>
+      assertWindowsLeafEvidence(
+        makeReceipt({ includePhysical: true }),
+        attestationPolicy,
+        optInPolicy
+      )
+    ).not.toThrow()
+
+    const tamperedFidelity = makeReceipt({ includePhysical: true })
+    tamperedFidelity.evidence.fidelity.evaluation.gate.qualification.verdict = 'failed'
+    expect(() =>
+      assertWindowsLeafEvidence(tamperedFidelity, attestationPolicy, realPolicy)
+    ).toThrow(/leaf binding mismatch/)
   })
 })
