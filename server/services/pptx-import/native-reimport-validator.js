@@ -167,6 +167,9 @@ function createNativeReimportValidator({
   workspaceRoot = path.join(os.tmpdir(), 'navslides-native-reimport'),
   quarantineRoot,
   maxBytes = DEFAULT_MAX_BYTES,
+  semanticImport = true,
+  geometryInheritance = true,
+  allowMappedFallbackOnSemanticUnimplemented = true,
 } = {}) {
   if (typeof importer !== 'function') throw new TypeError('Native re-import importer is required')
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1)
@@ -201,6 +204,11 @@ function createNativeReimportValidator({
         strict: true,
         strictCountGate: true,
         strictNodeGate: true,
+        semanticImport: context.semanticImport ?? semanticImport,
+        geometryInheritance: context.geometryInheritance ?? geometryInheritance,
+        allowMappedFallbackOnSemanticUnimplemented:
+          context.allowMappedFallbackOnSemanticUnimplemented ??
+          allowMappedFallbackOnSemanticUnimplemented,
         mediaTransaction,
         sourceMapIdentity: {
           presentationId: context.presentationId,

@@ -10,8 +10,12 @@ const { evaluateTextFieldPreviews } = require('./pptx-text-field-preview')
 const { resolveGeometryColorPaint } = require('./pptx-geometry-color')
 const { findInheritanceOverride } = require('./pptx-inheritance-targets')
 const {
-  semanticInstance, semanticDefinition, semanticStyle, semanticStyles,
-  isCertifiedSemanticDocument, CATALOGS,
+  semanticInstance,
+  semanticDefinition,
+  semanticStyle,
+  semanticStyles,
+  isCertifiedSemanticDocument,
+  CATALOGS,
 } = require('./pptx-semantic-records')
 
 // An occurrence survives edits to other occurrences. Its text does not depend
@@ -30,7 +34,8 @@ function cachedOccurrence(document, instance) {
   if (!instance || !isCertifiedSemanticDocument(document)) return undefined
   const cached = cache.get(instance)
   return cached && DEPENDENCIES.every((key, index) => document[key] === cached.dependencies[index])
-    ? cached : undefined
+    ? cached
+    : undefined
 }
 function cacheOccurrence(document, instance, value) {
   if (instance && isCertifiedSemanticDocument(document)) {
@@ -45,7 +50,11 @@ function source(path) {
 }
 
 function canonicalResolved(property, result) {
-  if (['outline', 'highlight'].includes(property) && result.authored !== null && result.resolved === null)
+  if (
+    ['outline', 'highlight'].includes(property) &&
+    result.authored !== null &&
+    result.resolved === null
+  )
     throw new TypeError(`Unresolved text ${property}: ${result.unsupportedReason}`)
   if (result.resolved === null) return undefined
   if (['fontLatin', 'fontEastAsian', 'fontComplexScript', 'bulletFont'].includes(property)) {
@@ -80,7 +89,8 @@ function textTheme(theme, document, resourcesId) {
     }
   }
   if (!override || !Object.keys(override.values.colors ?? {}).length) return theme
-  const colors = { ...theme.colors }, colorAlpha = { ...theme.colorAlpha }
+  const colors = { ...theme.colors },
+    colorAlpha = { ...theme.colorAlpha }
   for (const [slot, value] of Object.entries(override.values.colors)) {
     const paint = resolveGeometryColorPaint(value)
     colors[slot] = paint.rgb
@@ -92,18 +102,26 @@ function textTheme(theme, document, resourcesId) {
 
 function materializeProperties(scope, layers, direct, path, additional = [], compositions) {
   const ownerScoped = direct.owner
-    ? Object.fromEntries(Object.entries(direct.owner).filter(([k]) => TEXT_PROPERTY_SCOPES[scope].includes(k)))
+    ? Object.fromEntries(
+        Object.entries(direct.owner).filter(([k]) => TEXT_PROPERTY_SCOPES[scope].includes(k))
+      )
     : undefined
   const localScoped = direct.local
-    ? Object.fromEntries(Object.entries(direct.local).filter(([k]) => TEXT_PROPERTY_SCOPES[scope].includes(k)))
+    ? Object.fromEntries(
+        Object.entries(direct.local).filter(([k]) => TEXT_PROPERTY_SCOPES[scope].includes(k))
+      )
     : undefined
   const sourceScoped = direct.source
-    ? Object.fromEntries(Object.entries(direct.source).filter(([k]) => TEXT_PROPERTY_SCOPES[scope].includes(k)))
+    ? Object.fromEntries(
+        Object.entries(direct.source).filter(([k]) => TEXT_PROPERTY_SCOPES[scope].includes(k))
+      )
     : undefined
   const own = { ...sourceScoped, ...ownerScoped, ...localScoped }
   if (!layers) return cloneTextData(own ?? {})
   const kind = DIRECT_KIND[scope]
-  const entries = layers.entries.filter((entry) => entry.kind !== kind && !additional.includes(entry.kind))
+  const entries = layers.entries.filter(
+    (entry) => entry.kind !== kind && !additional.includes(entry.kind)
+  )
   for (const entry of additional) {
     const properties = entry === 'paragraph' ? direct.paragraph : direct.run
     if (properties && Object.keys(properties).length)
@@ -152,19 +170,25 @@ function materializeTextDocument(document, instanceId, fieldContext) {
   }
   const directOverride = instance.overrides.components?.[sourceText.componentId]?.textDocument
   const ownerInheritanceOverride = findInheritanceOverride(document, instance)
-  const sourceRuns = sourceText.paragraphs?.flatMap((p) => p.runs).filter((r) => r.kind === 'text') || []
-  const directRuns = directOverride?.paragraphs?.flatMap((p) => p.runs).filter((r) => r.kind === 'text') || []
+  const sourceRuns =
+    sourceText.paragraphs?.flatMap((p) => p.runs).filter((r) => r.kind === 'text') || []
+  const directRuns =
+    directOverride?.paragraphs?.flatMap((p) => p.runs).filter((r) => r.kind === 'text') || []
   const sourceLabel = sourceRuns.length === 1 ? sourceRuns[0].text : null
   const directLabel = directRuns.length === 1 ? directRuns[0].text : null
-  const labelLocallyOverridden = Boolean(directOverride && sourceLabel !== null && directLabel !== sourceLabel)
+  const labelLocallyOverridden = Boolean(
+    directOverride && sourceLabel !== null && directLabel !== sourceLabel
+  )
 
   let effective = normalizeOwnedTextDocument(directOverride ?? sourceText)
   let working
-  const mutableText = () => working ??= cloneTextData(effective)
+  const mutableText = () => (working ??= cloneTextData(effective))
   if (!labelLocallyOverridden && ownerInheritanceOverride?.values?.label !== undefined) {
     const runs = effective.paragraphs?.flatMap((p) => p.runs).filter((r) => r.kind === 'text')
     if (runs?.length === 1) {
-      const mutableRuns = mutableText().paragraphs.flatMap((p) => p.runs).filter((r) => r.kind === 'text')
+      const mutableRuns = mutableText()
+        .paragraphs.flatMap((p) => p.runs)
+        .filter((r) => r.kind === 'text')
       mutableRuns[0].text = ownerInheritanceOverride.values.label
     }
   }
@@ -202,20 +226,26 @@ function materializeTextDocument(document, instanceId, fieldContext) {
       local: localDiff(directOverride?.body, sourceText.body),
       theme,
     },
-    'body', [], compositions
+    'body',
+    [],
+    compositions
   )
 
   const sourceParagraphs = new Map(
     sourceText.paragraphs.map((paragraph, index) => [paragraph.componentId, { paragraph, index }])
   )
   const directParagraphs = new Map(
-    (directOverride?.paragraphs || []).map((paragraph, index) => [paragraph.componentId, { paragraph, index }])
+    (directOverride?.paragraphs || []).map((paragraph, index) => [
+      paragraph.componentId,
+      { paragraph, index },
+    ])
   )
 
   for (const [index, paragraph] of result.paragraphs.entries()) {
     const sourceParaInfo = sourceParagraphs.get(paragraph.componentId)
     const sourcePara = sourceParaInfo?.paragraph
-    const directPara = directParagraphs.get(paragraph.componentId)?.paragraph ?? directOverride?.paragraphs?.[index]
+    const directPara =
+      directParagraphs.get(paragraph.componentId)?.paragraph ?? directOverride?.paragraphs?.[index]
     const inherited = sourceParaInfo && context.paragraphs[sourceParaInfo.index]
     if (!inherited) continue
 
@@ -228,7 +258,9 @@ function materializeTextDocument(document, instanceId, fieldContext) {
         local: localDiff(directPara?.properties, sourcePara?.properties),
         theme,
       },
-      `paragraphs[${index}].properties`, [], compositions
+      `paragraphs[${index}].properties`,
+      [],
+      compositions
     )
 
     paragraph.defaultRunProperties = materializeProperties(
@@ -241,22 +273,23 @@ function materializeTextDocument(document, instanceId, fieldContext) {
         theme,
       },
       `paragraphs[${index}].defaultRunProperties`,
-      ['run'], compositions
+      ['run'],
+      compositions
     )
 
     const sourceRunsMap = new Map(
       (sourcePara?.runs || []).map((run, sourceIndex) => [run.componentId, { run, sourceIndex }])
     )
-    const directRunsMap = new Map(
-      (directPara?.runs || []).map((run) => [run.componentId, run])
-    )
+    const directRunsMap = new Map((directPara?.runs || []).map((run) => [run.componentId, run]))
 
     for (const [runIndex, run] of paragraph.runs.entries()) {
       const sourceRunInfo = sourceRunsMap.get(run.componentId)
       const directRun = directRunsMap.get(run.componentId) ?? directPara?.runs?.[runIndex]
       const sourceIndex = sourceRunInfo?.sourceIndex
       const layers =
-        sourceIndex === undefined ? inherited.run : inherited.runs[sourceIndex]?.layers ?? inherited.run
+        sourceIndex === undefined
+          ? inherited.run
+          : (inherited.runs[sourceIndex]?.layers ?? inherited.run)
 
       run.properties = materializeProperties(
         'run',
@@ -269,7 +302,8 @@ function materializeTextDocument(document, instanceId, fieldContext) {
           theme,
         },
         `paragraphs[${index}].runs[${runIndex}].properties`,
-        ['paragraph'], compositions
+        ['paragraph'],
+        compositions
       )
     }
 
@@ -285,7 +319,8 @@ function materializeTextDocument(document, instanceId, fieldContext) {
           theme,
         },
         `paragraphs[${index}].endRunProperties`,
-        ['paragraph'], compositions
+        ['paragraph'],
+        compositions
       )
     }
   }
@@ -307,4 +342,189 @@ function materializeTextTheme(document, instanceId) {
   return theme
 }
 
-module.exports = { materializeTextDocument, materializeTextTheme }
+async function materializeTextDocumentAsync(
+  document,
+  instanceId,
+  fieldContext,
+  { maybeYield, signal } = {}
+) {
+  const instance = semanticInstance(document, instanceId)
+  const cached = cachedOccurrence(document, instance)
+  if (cached && Object.hasOwn(cached, 'text')) {
+    if (cached.text === undefined) return undefined
+    return fieldContext ? evaluateTextFieldPreviews(cached.text, fieldContext) : cached.text
+  }
+  const definition = semanticDefinition(document, instance?.definitionId)
+  const sourceText = definition?.content.textDocument
+  if (!sourceText) {
+    cacheOccurrence(document, instance, { ...cached, text: undefined })
+    return undefined
+  }
+  const directOverride = instance.overrides.components?.[sourceText.componentId]?.textDocument
+  const ownerInheritanceOverride = findInheritanceOverride(document, instance)
+  const sourceRuns =
+    sourceText.paragraphs?.flatMap((p) => p.runs).filter((r) => r.kind === 'text') || []
+  const directRuns =
+    directOverride?.paragraphs?.flatMap((p) => p.runs).filter((r) => r.kind === 'text') || []
+  const sourceLabel = sourceRuns.length === 1 ? sourceRuns[0].text : null
+  const directLabel = directRuns.length === 1 ? directRuns[0].text : null
+  const labelLocallyOverridden = Boolean(
+    directOverride && sourceLabel !== null && directLabel !== sourceLabel
+  )
+
+  const effective = normalizeOwnedTextDocument(directOverride ?? sourceText)
+  let working
+  const mutableText = () => (working ??= cloneTextData(effective))
+  if (!labelLocallyOverridden && ownerInheritanceOverride?.values?.label !== undefined) {
+    const runs = effective.paragraphs?.flatMap((p) => p.runs).filter((r) => r.kind === 'text')
+    if (runs?.length === 1) {
+      const mutableRuns = mutableText()
+        .paragraphs.flatMap((p) => p.runs)
+        .filter((r) => r.kind === 'text')
+      mutableRuns[0].text = ownerInheritanceOverride.values.label
+    }
+  }
+
+  const payload = semanticStyle(document, instance.textSourceBinding?.contextId)?.payload
+  if (!payload) {
+    const normalized = working ? normalizeOwnedTextDocument(working) : effective
+    cacheOccurrence(document, instance, { ...cached, text: normalized })
+    return fieldContext ? evaluateTextFieldPreviews(normalized, fieldContext) : normalized
+  }
+  const context = expandTextContext(payload, { styles: document.styles })
+  const theme = textTheme(context.theme, document, payload.resourcesId)
+  const result = mutableText()
+
+  function localDiff(directObj = {}, sourceObj = {}) {
+    if (!directOverride) return {}
+    const diff = {}
+    for (const [key, val] of Object.entries(directObj || {})) {
+      if (val !== undefined && JSON.stringify(val) !== JSON.stringify(sourceObj?.[key])) {
+        diff[key] = val
+      }
+    }
+    return diff
+  }
+
+  const ownerTextStyle = ownerInheritanceOverride?.values?.textStyle
+  const compositions = new Map()
+
+  result.body = materializeProperties(
+    'body',
+    context.body,
+    {
+      source: sourceText.body ?? {},
+      owner: ownerTextStyle,
+      local: localDiff(directOverride?.body, sourceText.body),
+      theme,
+    },
+    'body',
+    [],
+    compositions
+  )
+
+  const sourceParagraphs = new Map(
+    sourceText.paragraphs.map((paragraph, index) => [paragraph.componentId, { paragraph, index }])
+  )
+  const directParagraphs = new Map(
+    (directOverride?.paragraphs || []).map((paragraph, index) => [
+      paragraph.componentId,
+      { paragraph, index },
+    ])
+  )
+
+  for (const [index, paragraph] of result.paragraphs.entries()) {
+    if (maybeYield) await maybeYield(signal)
+    const sourceParaInfo = sourceParagraphs.get(paragraph.componentId)
+    const sourcePara = sourceParaInfo?.paragraph
+    const directPara =
+      directParagraphs.get(paragraph.componentId)?.paragraph ?? directOverride?.paragraphs?.[index]
+    const inherited = sourceParaInfo && context.paragraphs[sourceParaInfo.index]
+    if (!inherited) continue
+
+    paragraph.properties = materializeProperties(
+      'paragraph',
+      inherited.paragraph,
+      {
+        source: sourcePara?.properties ?? {},
+        owner: ownerTextStyle,
+        local: localDiff(directPara?.properties, sourcePara?.properties),
+        theme,
+      },
+      `paragraphs[${index}].properties`,
+      [],
+      compositions
+    )
+
+    paragraph.defaultRunProperties = materializeProperties(
+      'run',
+      inherited.run,
+      {
+        source: sourcePara?.defaultRunProperties ?? {},
+        owner: ownerTextStyle,
+        local: localDiff(directPara?.defaultRunProperties, sourcePara?.defaultRunProperties),
+        theme,
+      },
+      `paragraphs[${index}].defaultRunProperties`,
+      ['run'],
+      compositions
+    )
+
+    const sourceRunsMap = new Map(
+      (sourcePara?.runs || []).map((run, sourceIndex) => [run.componentId, { run, sourceIndex }])
+    )
+    const directRunsMap = new Map((directPara?.runs || []).map((run) => [run.componentId, run]))
+
+    for (const [runIndex, run] of paragraph.runs.entries()) {
+      if (maybeYield && (runIndex & 7) === 7) await maybeYield(signal)
+      const sourceRunInfo = sourceRunsMap.get(run.componentId)
+      const directRun = directRunsMap.get(run.componentId) ?? directPara?.runs?.[runIndex]
+      const sourceIndex = sourceRunInfo?.sourceIndex
+      const layers =
+        sourceIndex === undefined
+          ? inherited.run
+          : (inherited.runs[sourceIndex]?.layers ?? inherited.run)
+
+      run.properties = materializeProperties(
+        'run',
+        layers,
+        {
+          source: sourceRunInfo?.run?.properties ?? {},
+          owner: ownerTextStyle,
+          local: localDiff(directRun?.properties, sourceRunInfo?.run?.properties),
+          paragraph: paragraph.defaultRunProperties,
+          theme,
+        },
+        `paragraphs[${index}].runs[${runIndex}].properties`,
+        ['paragraph'],
+        compositions
+      )
+    }
+
+    if (paragraph.endRunProperties) {
+      paragraph.endRunProperties = materializeProperties(
+        'run',
+        inherited.run,
+        {
+          source: sourcePara?.endRunProperties ?? {},
+          owner: ownerTextStyle,
+          local: localDiff(directPara?.endRunProperties, sourcePara?.endRunProperties),
+          paragraph: paragraph.defaultRunProperties,
+          theme,
+        },
+        `paragraphs[${index}].endRunProperties`,
+        ['paragraph'],
+        compositions
+      )
+    }
+  }
+  const normalized = normalizeOwnedTextDocument(result)
+  cacheOccurrence(document, instance, { ...cached, text: normalized, theme })
+  return fieldContext ? evaluateTextFieldPreviews(normalized, fieldContext) : normalized
+}
+
+module.exports = {
+  materializeTextDocument,
+  materializeTextDocumentAsync,
+  materializeTextTheme,
+}

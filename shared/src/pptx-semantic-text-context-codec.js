@@ -95,7 +95,11 @@ function expandTextContext(
     const pool = styles?.[context.resourcesId]
     if (pool?.kind !== 'text-context-resources' || pool.origin !== 'source')
       fail('shared resource pool')
-    fields(pool.payload, ['schemaVersion', 'records', 'fontDescriptors'], ['schemaVersion', 'records'])
+    fields(
+      pool.payload,
+      ['schemaVersion', 'records', 'fontDescriptors'],
+      ['schemaVersion', 'records']
+    )
     const records = pool.payload.records
     const fontDescriptors = pool.payload.fontDescriptors
     if (
@@ -226,4 +230,48 @@ function expandTextContext(
   return result
 }
 
-module.exports = { compactTextContext, compactTextContexts, expandTextContext }
+async function compactTextContextsAsync(contexts, resourcesId, { maybeYield, signal } = {}) {
+  const records = {},
+    ids = new Map(),
+    fontDescriptors = []
+  const intern = (kind, value) => {
+    const key = JSON.stringify([kind, value])
+    if (!ids.has(key)) {
+      const id = `record-${ids.size}`
+      ids.set(key, id)
+      records[id] = { kind, value }
+    }
+    return ids.get(key)
+  }
+  const compactedContexts = []
+  for (const context of contexts) {
+    if (maybeYield) await maybeYield(signal)
+    const compact = compactTextContext(context)
+    compactedContexts.push({
+      ...compact,
+      schemaVersion: 3,
+      resourcesId,
+      theme: intern('theme', compact.theme),
+      provenance: compact.provenance.map((value) => intern('provenance', value)),
+      fontRequests: compact.fontRequests.map((value) => intern('font', value)),
+      declarations: Object.fromEntries(
+        Object.entries(compact.declarations).map(([id, value]) => [
+          id,
+          intern('declaration', value),
+        ])
+      ),
+    })
+  }
+  return {
+    contexts: compactedContexts,
+    records,
+    fontDescriptors,
+  }
+}
+
+module.exports = {
+  compactTextContext,
+  compactTextContexts,
+  compactTextContextsAsync,
+  expandTextContext,
+}

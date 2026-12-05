@@ -1,5 +1,8 @@
 // Identity receipts belong only to descriptor-checked, internally allocated clones.
-const { isCheckedImmutableSemanticValue, checkedCloneBudgetMetrics } = require('./pptx-semantic-records.js')
+const {
+  isCheckedImmutableSemanticValue,
+  checkedCloneBudgetMetrics,
+} = require('./pptx-semantic-records.js')
 const ownKeys = Reflect.ownKeys
 const descriptor = Object.getOwnPropertyDescriptor
 const prototype = Object.getPrototypeOf
@@ -9,12 +12,29 @@ const arrayPrototype = Array.prototype
 const { jsonStringByteLength, primitiveCloneMetrics } = require('./pptx-semantic-clone-metrics.js')
 const receipts = new WeakMap()
 const forbidden = new Set([
-  '__proto__', 'constructor', 'prototype', 'sourceAuthority', 'sourceRef', 'sourceMap',
-  'packagePath', 'originalPath', 'packageRevisionId', 'aggregateGeneration',
-  'fencingEpoch', 'adapterQualified', 'transactionEligible', 'level4Promoted',
-  'controlCapabilityHash', 'capabilityHash',
+  '__proto__',
+  'constructor',
+  'prototype',
+  'sourceAuthority',
+  'sourceRef',
+  'sourceMap',
+  'packagePath',
+  'originalPath',
+  'packageRevisionId',
+  'aggregateGeneration',
+  'fencingEpoch',
+  'adapterQualified',
+  'transactionEligible',
+  'level4Promoted',
+  'controlCapabilityHash',
+  'capabilityHash',
 ])
-const defaults = { maxInstances: 100000, maxComponents: 100000, maxDepth: 256, maxBytes: 8 * 1024 * 1024 }
+const defaults = {
+  maxInstances: 100000,
+  maxComponents: 100000,
+  maxDepth: 256,
+  maxBytes: 8 * 1024 * 1024,
+}
 function defaultFail(message) {
   const error = new Error(message)
   error.name = 'PptxSemanticValidationError'
@@ -44,7 +64,11 @@ function safeDispatch(fail) {
  * inventory, or relationship validation, nor document certification.
  */
 function chargeSemanticBudget(value, options = {}, ErrorConstructor) {
-  const fail = ErrorConstructor ? message => { throw new ErrorConstructor(message) } : defaultFail
+  const fail = ErrorConstructor
+    ? (message) => {
+        throw new ErrorConstructor(message)
+      }
+    : defaultFail
   const limits = { ...defaults, ...options }
   for (const n of Object.values(limits))
     if (!Number.isSafeInteger(n) || n < 1) fail('Invalid semantic budget')
@@ -55,9 +79,16 @@ function chargeSemanticBudget(value, options = {}, ErrorConstructor) {
   // Preserve raw charge error order. Descend when a receipt fails a bound.
   function charge(v, depth) {
     const object = v !== null && typeof v === 'object'
-    const r = object && isCheckedImmutableSemanticValue(v) && (checkedCloneBudgetMetrics(v) || receipts.get(v))
-    if (r && depth + r.maxRelativeDepth <= limits.maxDepth &&
-        nodes + r.nodeCount <= maxNodes && r.maxArrayLength <= limits.maxComponents) {
+    const r =
+      object &&
+      isCheckedImmutableSemanticValue(v) &&
+      (checkedCloneBudgetMetrics(v) || receipts.get(v))
+    if (
+      r &&
+      depth + r.maxRelativeDepth <= limits.maxDepth &&
+      nodes + r.nodeCount <= maxNodes &&
+      r.maxArrayLength <= limits.maxComponents
+    ) {
       nodes += r.nodeCount
       return
     }
@@ -78,7 +109,11 @@ function chargeSemanticBudget(value, options = {}, ErrorConstructor) {
 
 function measureSemanticBudget(value, options = {}, ErrorConstructor) {
   chargeSemanticBudget(value, options, ErrorConstructor)
-  const fail = ErrorConstructor ? message => { throw new ErrorConstructor(message) } : defaultFail
+  const fail = ErrorConstructor
+    ? (message) => {
+        throw new ErrorConstructor(message)
+      }
+    : defaultFail
   const limits = { ...defaults, ...options }
   function measure(v) {
     if (v === null || ['string', 'boolean', 'number'].includes(typeof v)) {
@@ -87,17 +122,22 @@ function measureSemanticBudget(value, options = {}, ErrorConstructor) {
       return { ...primitiveCloneMetrics(v), immutable: true }
     }
     if (!v || typeof v !== 'object') fail('Semantic content must be JSON data')
-    const cached = isCheckedImmutableSemanticValue(v) && (checkedCloneBudgetMetrics(v) || receipts.get(v))
+    const cached =
+      isCheckedImmutableSemanticValue(v) && (checkedCloneBudgetMetrics(v) || receipts.get(v))
     if (cached) return { ...cached, immutable: true }
     const array = isArray(v)
     const proto = prototype(v)
     if (!array && proto !== objectPrototype && proto !== null)
       fail('Semantic content must be a plain data record')
-    const keys = ownKeys(v).filter(key => !array || key !== 'length')
+    const keys = ownKeys(v).filter((key) => !array || key !== 'length')
     if (array && keys.length !== v.length) fail('Invalid sparse semantic array')
     const immutable = isCheckedImmutableSemanticValue(v)
-    const r = { nodeCount: 1, maxRelativeDepth: 0, maxArrayLength: array ? v.length : 0,
-      jsonBytes: 2 + Math.max(0, keys.length - 1) }
+    const r = {
+      nodeCount: 1,
+      maxRelativeDepth: 0,
+      maxArrayLength: array ? v.length : 0,
+      jsonBytes: 2 + Math.max(0, keys.length - 1),
+    }
     for (const key of keys) {
       if (typeof key !== 'string' || forbidden.has(key)) fail('Forbidden semantic authority key')
       const d = descriptor(v, key)
@@ -119,4 +159,63 @@ function measureSemanticBudget(value, options = {}, ErrorConstructor) {
   if (result.jsonBytes > limits.maxBytes) fail('Semantic byte budget exceeded')
   return Object.freeze(result)
 }
-module.exports = { chargeSemanticBudget, measureSemanticBudget }
+async function chargeSemanticBudgetAsync(
+  value,
+  options = {},
+  ErrorConstructor,
+  { maybeYield, signal } = {}
+) {
+  const fail = ErrorConstructor
+    ? (message) => {
+        throw new ErrorConstructor(message)
+      }
+    : defaultFail
+  const limits = { ...defaults, ...options }
+  for (const n of Object.values(limits))
+    if (!Number.isSafeInteger(n) || n < 1) fail('Invalid semantic budget')
+  safeDispatch(fail)
+  const maxNodes = limits.maxInstances + limits.maxComponents * 10
+  let nodes = 0
+  const ancestors = new Set()
+  const stack = []
+  function pushNode(v, depth) {
+    const object = v !== null && typeof v === 'object'
+    const r =
+      object &&
+      isCheckedImmutableSemanticValue(v) &&
+      (checkedCloneBudgetMetrics(v) || receipts.get(v))
+    if (
+      r &&
+      depth + r.maxRelativeDepth <= limits.maxDepth &&
+      nodes + r.nodeCount <= maxNodes &&
+      r.maxArrayLength <= limits.maxComponents
+    ) {
+      nodes += r.nodeCount
+      return
+    }
+    if (depth > limits.maxDepth || ++nodes > maxNodes) fail('Semantic data budget exceeded')
+    if (!object) return
+    if (ancestors.has(v)) fail('Semantic content cycle')
+    if (isArray(v) && v.length > limits.maxComponents) fail('Semantic array budget exceeded')
+    ancestors.add(v)
+    stack.push({ v, depth, array: isArray(v), keys: ownKeys(v), index: 0 })
+  }
+  pushNode(value, 0)
+  while (stack.length) {
+    const frame = stack[stack.length - 1]
+    if (frame.index >= frame.keys.length) {
+      ancestors.delete(frame.v)
+      stack.pop()
+      continue
+    }
+    const key = frame.keys[frame.index++]
+    if (frame.array && key === 'length') continue
+    const d = descriptor(frame.v, key)
+    if (d && 'value' in d) {
+      pushNode(d.value, frame.depth + 1)
+      if (maybeYield && (nodes & 1023) === 0) await maybeYield(signal)
+    }
+  }
+}
+
+module.exports = { chargeSemanticBudget, chargeSemanticBudgetAsync, measureSemanticBudget }

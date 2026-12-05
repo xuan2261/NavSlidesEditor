@@ -149,7 +149,7 @@ async function readSemanticTextStyleContext({ zip, inventory, occurrenceId }) {
   const factory = createContextSourceFactory(zip, inventory)
   return readContext(factory.inventory, factory.createSource(), occurrenceId, factory.indexes)
 }
-async function readContext(inventory, graph, occurrenceId, indexes) {
+async function readContext(inventory, graph, occurrenceId, indexes, { maybeYield, signal } = {}) {
   const occurrences = indexes
     ? indexes.occurrencesById.get(occurrenceId) || []
     : inventory.occurrences.filter((o) => o.id === occurrenceId)
@@ -352,7 +352,9 @@ async function readContext(inventory, graph, occurrenceId, indexes) {
   )
   for (const scope of ['paragraph', 'run']) shared[scope].push(...defaults[scope])
   const standalone = standaloneEquationTopology(own.node)
-  const paragraphs = own.paragraphs.map((paragraph) => {
+  const paragraphs = []
+  for (const paragraph of own.paragraphs) {
+    if (maybeYield) await maybeYield(signal)
     const direct = paragraphDeclaration(owner, paragraph, 'paragraph')
     const target = {
       ...(own.ph ? { placeholder: own.ph } : {}),
@@ -377,16 +379,17 @@ async function readContext(inventory, graph, occurrenceId, indexes) {
           ],
         },
       }))
-    return {
+    paragraphs.push({
       source: owner.location(paragraph),
       paragraph: layers('paragraph'),
       run: layers('run'),
       runs,
-    }
-  })
+    })
+  }
   const fontRequests = themeData.declarations.filter((d) => d.typeface.length > 0)
   const seenFontRequests = new Set(fontRequests.map((r) => `${r.id}\0${r.property ?? ''}`))
   for (const paragraph of paragraphs) {
+    if (maybeYield) await maybeYield(signal)
     const runLayers = paragraph.run.entries
     for (const layer of runLayers) {
       for (const key of ['fontLatin', 'fontEastAsian', 'fontComplexScript']) {
@@ -460,7 +463,10 @@ async function buildSemanticTextStyleContexts({ zip, inventory, occurrenceIds, s
   for (const occurrenceId of selected) {
     await maybeYield(signal)
     contexts.push(
-      await readContext(factory.inventory, factory.createSource(), occurrenceId, factory.indexes)
+      await readContext(factory.inventory, factory.createSource(), occurrenceId, factory.indexes, {
+        maybeYield,
+        signal,
+      })
     )
   }
   return contexts

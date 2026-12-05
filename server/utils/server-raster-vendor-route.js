@@ -1,7 +1,7 @@
 const fs = require('node:fs/promises')
 const path = require('node:path')
 
-const RASTER_ORIGIN = 'http://navslides-raster.invalid'
+const RASTER_ORIGIN = 'http://navslides-raster.localhost'
 const VENDOR_DIR = path.resolve(__dirname, '..', 'vendor')
 const CDN_TO_VENDOR = [
   [/cdn\.jsdelivr\.net\/npm\/d3(?:@[^/"']*)?/i, '/vendor/d3/dist/d3.min.js'],
@@ -93,6 +93,9 @@ function vendorFilePath(vendorPath) {
 
 async function installVendorRoute(page, baseUrl) {
   const normalizedBaseUrl = normalizeBaseUrl(baseUrl)
+  if (typeof page.routeWebSocket === 'function') {
+    await page.routeWebSocket('**/*', (ws) => ws.close({ code: 1008, reason: 'Blocked' }))
+  }
   await page.route('**/*', async (route) => {
     const request = route.request()
     const requestUrl = request.url()

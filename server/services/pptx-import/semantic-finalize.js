@@ -1,12 +1,86 @@
 const { createHash } = require('node:crypto')
-const { compactTextContexts } = require('revealjs-shared/src/pptx-semantic-text-context-codec')
-const { compactSemanticGraph } = require('revealjs-shared/src/pptx-semantic-source-graph')
-const { normalizeSemanticPresentation } = require('revealjs-shared/src/pptx-semantic-presentation')
-const { materializeTextDocument } = require('revealjs-shared/src/pptx-text-materialization')
+const { compactTextContextsAsync } = require('revealjs-shared/src/pptx-semantic-text-context-codec')
+const { compactSemanticGraphAsync } = require('revealjs-shared/src/pptx-semantic-source-graph')
+const {
+  normalizeSemanticPresentationAsync,
+} = require('revealjs-shared/src/pptx-semantic-presentation')
+const { materializeTextDocumentAsync } = require('revealjs-shared/src/pptx-text-materialization')
 const { textDocumentHtml } = require('revealjs-shared/src/pptx-shape-label')
 const { PptxImportError } = require('./diagnostics')
 
 const TEXT_MATERIALIZE_STYLE_KINDS = new Set(['theme', 'theme-override', 'inheritance-override'])
+const SEMANTIC_COMPACTION_BYTE_THRESHOLD = 8388608
+
+async function hashJsonValueAsync(hash, value, maybeYield, signal, depth = 0) {
+  if (!value || typeof value !== 'object' || depth >= 3) {
+    hash.update(JSON.stringify(value))
+    return
+  }
+  if (Array.isArray(value)) {
+    hash.update('[')
+    for (let i = 0; i < value.length; i++) {
+      if (maybeYield && (i & 15) === 0) await maybeYield(signal)
+      if (i > 0) hash.update(',')
+      const item = value[i]
+      if (item === undefined) hash.update('null')
+      else await hashJsonValueAsync(hash, item, maybeYield, signal, depth + 1)
+    }
+    hash.update(']')
+    return
+  }
+  hash.update('{')
+  let first = true
+  let count = 0
+  for (const [key, entry] of Object.entries(value)) {
+    if (entry === undefined) continue
+    if (maybeYield && (count++ & 15) === 0) await maybeYield(signal)
+    if (!first) hash.update(',')
+    first = false
+    hash.update(JSON.stringify(key))
+    hash.update(':')
+    await hashJsonValueAsync(hash, entry, maybeYield, signal, depth + 1)
+  }
+  hash.update('}')
+}
+
+async function hashJsonObjectAsync(obj, maybeYield, signal) {
+  const hash = createHash('sha256')
+  await hashJsonValueAsync(hash, obj || {}, maybeYield, signal, 0)
+  return hash.digest('hex')
+}
+
+async function measureJsonBytesAsync(value, limit, maybeYield, signal, depth = 0) {
+  if (!value || typeof value !== 'object' || depth >= 3) {
+    return Buffer.byteLength(JSON.stringify(value))
+  }
+  if (Array.isArray(value)) {
+    let total = 2
+    for (let i = 0; i < value.length; i++) {
+      if (maybeYield && (i & 15) === 0) await maybeYield(signal)
+      if (i > 0) total += 1
+      const item = value[i]
+      total +=
+        item === undefined
+          ? 4
+          : await measureJsonBytesAsync(item, limit - total, maybeYield, signal, depth + 1)
+      if (total > limit) return total
+    }
+    return total
+  }
+  let total = 2
+  let first = true
+  let count = 0
+  for (const [key, entry] of Object.entries(value)) {
+    if (entry === undefined) continue
+    if (maybeYield && (count++ & 15) === 0) await maybeYield(signal)
+    if (!first) total += 1
+    first = false
+    total += Buffer.byteLength(JSON.stringify(key)) + 1
+    total += await measureJsonBytesAsync(entry, limit - total, maybeYield, signal, depth + 1)
+    if (total > limit) return total
+  }
+  return total
+}
 
 function admissionFail(source, detail) {
   const error = new PptxImportError(
@@ -79,7 +153,10 @@ async function finalizeSemanticProjectionAsync(
       const instance = document.instances[element.pptxInstanceId]
       if (!document.definitions[instance?.definitionId]?.content.textDocument) continue
       try {
-        const text = materializeTextDocument(textMatDoc, instance.id)
+        const text = await materializeTextDocumentAsync(textMatDoc, instance.id, undefined, {
+          maybeYield,
+          signal,
+        })
         if (
           text.paragraphs.some((paragraph) => paragraph.runs.some((run) => run.kind === 'equation'))
         ) {
@@ -98,15 +175,21 @@ async function finalizeSemanticProjectionAsync(
   }
   if (maybeYield) await maybeYield(signal)
 
-  const resourcesId = `text-context-resources:${createHash('sha256')
-    .update(JSON.stringify(textStyleContexts))
-    .digest('hex')}`
-  const compacted = compactTextContexts(Object.values(textStyleContexts), resourcesId)
+  const resourcesId = `text-context-resources:${await hashJsonObjectAsync(
+    textStyleContexts,
+    maybeYield,
+    signal
+  )}`
+  const compacted = await compactTextContextsAsync(Object.values(textStyleContexts), resourcesId, {
+    maybeYield,
+    signal,
+  })
   if (maybeYield) await maybeYield(signal)
   const addedStyles = {}
   const styles = Object.isFrozen(document.styles) ? { ...document.styles } : document.styles
   if (styles !== document.styles) document = { ...document, styles }
   for (const context of compacted.contexts) {
+    if (maybeYield) await maybeYield(signal)
     const source = textContextSources[context.occurrenceId]
     const styleId = `text-context:${context.occurrenceId}`
     const record = {
@@ -137,25 +220,39 @@ async function finalizeSemanticProjectionAsync(
   }
   if (maybeYield) await maybeYield(signal)
 
-  const rawBytes = Buffer.byteLength(JSON.stringify(document))
-  const finalDoc = rawBytes > 8388608 ? compactSemanticGraph(document) : document
+  const rawBytes = await measureJsonBytesAsync(
+    document,
+    SEMANTIC_COMPACTION_BYTE_THRESHOLD,
+    maybeYield,
+    signal
+  )
+  const finalDoc =
+    rawBytes > SEMANTIC_COMPACTION_BYTE_THRESHOLD
+      ? await compactSemanticGraphAsync(document, { maybeYield, signal })
+      : document
   if (maybeYield) await maybeYield(signal)
-  const normalized = normalizeSemanticPresentation({
-    ...presentation,
-    slides,
-    ...resolution,
-    resolution,
-    pptxSlideSize,
-    pptxSemantic: finalDoc,
-    _pptxMeta: {
-      ...presentation._pptxMeta,
-      layoutProvenance: {
-        source: 'pptx-native-master',
-        treatment: 'semantic-linked-occurrences',
+  const normalized = await normalizeSemanticPresentationAsync(
+    {
+      ...presentation,
+      slides,
+      ...resolution,
+      resolution,
+      pptxSlideSize,
+      pptxSemantic: finalDoc,
+      _pptxMeta: {
+        ...presentation._pptxMeta,
+        layoutProvenance: {
+          source: 'pptx-native-master',
+          treatment: 'semantic-linked-occurrences',
+        },
       },
     },
-  })
+    { maybeYield, signal }
+  )
   return { presentation: normalized, addedStyles }
 }
 
-module.exports = { finalizeSemanticProjectionAsync }
+module.exports = {
+  finalizeSemanticProjectionAsync,
+  __private: { hashJsonObjectAsync, measureJsonBytesAsync },
+}

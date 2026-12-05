@@ -2,7 +2,16 @@ const { getCurvedLineRasterGeometry } = require('revealjs-shared/src/curved-line
 const { captureCurvedLine } = require('./server-curved-line-capture.js')
 const {
   prepareStaticRasterPresentation,
+  resolveStaticRasterSlides,
 } = require('revealjs-shared/src/education/static-raster-targets.js')
+const { familyDescriptor } = require('revealjs-shared/src/pptx-family-operations.js')
+const {
+  semanticDefinition,
+  semanticInstance,
+} = require('revealjs-shared/src/pptx-semantic-records.js')
+const {
+  prepareSemanticOutputResources,
+} = require('../services/pptx-import/semantic-output-resources')
 const { chromium } = require('playwright')
 const crypto = require('crypto')
 const {
@@ -24,7 +33,10 @@ const {
 
 const DEFAULT_WIDTH = 960
 const DEFAULT_HEIGHT = 540
+const MAX_RESOLUTION_DIMENSION = 8192
+const MAX_RESOLUTION_AREA = 32_000_000
 const SCREENSHOT_SCALE = Number(process.env.NAVSLIDES_PPTX_SCALE || 2)
+const SEMANTIC_MOUNT_FAMILIES = new Set(['table', 'chart', 'smartart', 'omml'])
 const DEFAULT_RASTER_TYPES = new Set([
   'html',
   'latex',
@@ -40,14 +52,22 @@ const DEFAULT_RASTER_TYPES = new Set([
 ])
 
 function getResolution(presentation) {
-  return {
-    width:
-      Number(presentation && presentation.resolution && presentation.resolution.width) ||
-      DEFAULT_WIDTH,
-    height:
-      Number(presentation && presentation.resolution && presentation.resolution.height) ||
-      DEFAULT_HEIGHT,
+  const rawWidth = Number(presentation?.resolution?.width)
+  const rawHeight = Number(presentation?.resolution?.height)
+  let width =
+    Number.isFinite(rawWidth) && rawWidth > 0
+      ? Math.max(1, Math.min(MAX_RESOLUTION_DIMENSION, Math.round(rawWidth)))
+      : DEFAULT_WIDTH
+  let height =
+    Number.isFinite(rawHeight) && rawHeight > 0
+      ? Math.max(1, Math.min(MAX_RESOLUTION_DIMENSION, Math.round(rawHeight)))
+      : DEFAULT_HEIGHT
+  if (width * height > MAX_RESOLUTION_AREA) {
+    const ratio = Math.sqrt(MAX_RESOLUTION_AREA / (width * height))
+    width = Math.max(1, Math.floor(width * ratio))
+    height = Math.max(1, Math.floor(height * ratio))
   }
+  return { width, height }
 }
 
 function getLaunchOptions() {
@@ -161,9 +181,19 @@ async function captureRasters(html, targets, { resolution, scale, baseUrl }) {
       const page = await context.newPage()
       await loadRasterHTML(page, html, baseUrl)
       if (signal.aborted) throw signal.reason || new Error('Raster capture aborted')
-      await page.waitForFunction('window.__navslidesExportReady === true', null, {
-        timeout: Math.max(1, Math.min(15000, remainingMs())),
-      })
+      await page.waitForFunction(
+        'window.__navslidesExportReady === true || Boolean(window.__navslidesExportError)',
+        null,
+        {
+          timeout: Math.max(1, Math.min(15000, remainingMs())),
+        }
+      )
+      const exportError = await page.evaluate('window.__navslidesExportError || null')
+      if (exportError) {
+        throw new Error(
+          `Raster page semantic export failed: ${exportError.message || exportError.code || 'unknown error'}`
+        )
+      }
       await page.evaluate('document.fonts && document.fonts.ready ? document.fonts.ready : true')
       await page.waitForTimeout(150)
 
@@ -224,6 +254,93 @@ async function captureRasters(html, targets, { resolution, scale, baseUrl }) {
   })
 }
 
+function targetRequiresSemanticOutput(presentation, targets) {
+  const semantic = presentation?.pptxSemantic
+  if (!semantic) return false
+  const slides = presentation.slides || []
+  for (const target of targets) {
+    const element = (slides[target.slideIndex]?.elements || []).find(
+      (item) => item && item.id === target.id
+    )
+    if (!element?.pptxInstanceId) continue
+    const instance = semanticInstance(semantic, element.pptxInstanceId)
+    const definition = instance && semanticDefinition(semantic, instance.definitionId)
+    const descriptor = definition && familyDescriptor(definition)
+    if (descriptor && SEMANTIC_MOUNT_FAMILIES.has(descriptor[0])) {
+      if (descriptor[0] === 'chart' && element.chartData) continue
+      return true
+    }
+    if (element.pptxTextDocument && ['text', 'shape'].includes(element.type)) return true
+  }
+  return false
+}
+
+function hasSemanticSvgTarget(presentation, targets) {
+  const semantic = presentation?.pptxSemantic
+  if (!semantic) return false
+  const slides = presentation.slides || []
+  return targets.some((target) => {
+    if (target.type !== 'svg') return false
+    const element = (slides[target.slideIndex]?.elements || []).find(
+      (item) => item && item.id === target.id
+    )
+    if (!element?.pptxInstanceId) return false
+    const instance = semanticInstance(semantic, element.pptxInstanceId)
+    const definition = instance && semanticDefinition(semantic, instance.definitionId)
+    const descriptor = definition && familyDescriptor(definition)
+    return descriptor?.[0] === 'svg'
+  })
+}
+
+function restoreHiddenSemanticElements(presentation, normalizedSource) {
+  const sourceSlides = resolveStaticRasterSlides(normalizedSource)
+  if (sourceSlides.length !== (presentation.slides || []).length) return presentation
+  let changed = false
+  const slides = presentation.slides.map((slide, index) => {
+    const hiddenSemantic = (sourceSlides[index]?.slide?.elements || []).filter(
+      (element) => element?.hidden && element.pptxInstanceId
+    )
+    if (!hiddenSemantic.length) return slide
+    changed = true
+    return { ...slide, elements: [...(slide.elements || []), ...hiddenSemantic] }
+  })
+  return changed ? { ...presentation, slides } : presentation
+}
+
+async function resolveSemanticPrintOptions(
+  presentation,
+  normalizedSource,
+  targets,
+  providedResources
+) {
+  if (!presentation.pptxSemantic) {
+    return { printPresentation: presentation, semanticOutputResources: undefined }
+  }
+  const stripSemantic = () => {
+    const { pptxSemantic: _omitted, ...withoutSemantic } = presentation
+    return { printPresentation: withoutSemantic, semanticOutputResources: undefined }
+  }
+  if (hasSemanticSvgTarget(presentation, targets)) {
+    return stripSemantic()
+  }
+  if (providedResources !== undefined && providedResources !== null) {
+    return {
+      printPresentation: restoreHiddenSemanticElements(presentation, normalizedSource),
+      semanticOutputResources: providedResources,
+    }
+  }
+  try {
+    const semanticOutputResources = await prepareSemanticOutputResources(presentation)
+    return {
+      printPresentation: restoreHiddenSemanticElements(presentation, normalizedSource),
+      semanticOutputResources,
+    }
+  } catch (error) {
+    if (targetRequiresSemanticOutput(presentation, targets)) throw error
+    return stripSemantic()
+  }
+}
+
 // `cache` is an optional per-export Map for memoization. It defaults to a fresh
 // Map per call so concurrent exports never share or wipe each other's entries
 // (the previous global cache + end-of-export clear caused a cross-export race).
@@ -237,12 +354,12 @@ async function getServerRasters(
     rasterTypes: customRasterTypes,
     cache = new Map(),
     capture = captureRasters,
+    semanticOutputResources: providedSemanticOutputResources,
   } = {}
 ) {
   const normalizedBaseUrl = normalizeBaseUrl(baseUrl)
-  const presentation = prepareStaticRasterPresentation(
-    normalizePresentationNotes(sourcePresentation || {})
-  )
+  const normalizedSource = normalizePresentationNotes(sourcePresentation || {})
+  const presentation = prepareStaticRasterPresentation(normalizedSource)
   const rasterTypes = customRasterTypes ? new Set(customRasterTypes) : DEFAULT_RASTER_TYPES
   const targets = collectRasterTargets(presentation, rasterTypes)
   if (!targets.length) return {}
@@ -252,7 +369,13 @@ async function getServerRasters(
 
   const resolution = getResolution(presentation)
   const scale = Math.min(4, Math.max(1, SCREENSHOT_SCALE || 2))
-  const html = generatePrintHTML(presentation, {
+  const { printPresentation, semanticOutputResources } = await resolveSemanticPrintOptions(
+    presentation,
+    normalizedSource,
+    targets,
+    providedSemanticOutputResources
+  )
+  const html = generatePrintHTML(printPresentation, {
     autoPrint: false,
     includePrintBar: false,
     fragmentMode: 'final',
@@ -260,6 +383,7 @@ async function getServerRasters(
     exportElementIds: true,
     exportReadyDelayMs: 300,
     teacherReveal: teacherReveal === true,
+    ...(semanticOutputResources !== undefined ? { semanticOutputResources } : {}),
   })
 
   const rasters = await capture(html, targets, { resolution, scale, baseUrl: normalizedBaseUrl })
@@ -279,7 +403,9 @@ module.exports = {
   __private: {
     canPassThroughRequest,
     collectRasterTargets,
+    getResolution,
     installVendorRoute,
+    resolveSemanticPrintOptions,
     resolveVendorPath,
     validateRasterTargetIds,
   },

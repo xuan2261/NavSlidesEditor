@@ -4,9 +4,13 @@ import snapshotModule from './package-authority-snapshot.js'
 import hashModule from './evidence/canonical-hash.js'
 
 const {
+  MAX_VERIFIED_JOURNAL_CACHE_ENTRIES,
   readPackageAuthoritySnapshot,
   publicPackageAuthoritySnapshot,
   samePackageAuthority,
+  recordVerifiedJournal,
+  invalidateVerifiedJournalCache,
+  __verifiedJournalCacheForTests,
 } = snapshotModule
 const { hashCanonical } = hashModule
 
@@ -45,27 +49,33 @@ describe('package authority snapshots', () => {
       originalSha256: crypto.createHash('sha256').update(bytes).digest('hex'),
       originalByteLength: bytes.length,
     })
-    expect(snapshot.packageHeadHash).toBe(hashCanonical({
-      presentationId: 'deck',
-      originalRevisionId: 'r0-original',
-      packageRevisionId: 'r1-package',
-      generation: 3,
-    }))
+    expect(snapshot.packageHeadHash).toBe(
+      hashCanonical({
+        presentationId: 'deck',
+        originalRevisionId: 'r0-original',
+        packageRevisionId: 'r1-package',
+        generation: 3,
+      })
+    )
     expect(snapshot.originalBytes).toEqual(bytes)
   })
 
   it('fails closed when the original owner or blob is unavailable', async () => {
     const bytes = Buffer.from('immutable-r0')
-    await expect(readPackageAuthoritySnapshot('deck', {
-      store: fakeStore(bytes, {
-        state: { owners: [] },
-      }),
-    })).rejects.toMatchObject({ code: 'CURRENT_SOURCE_AUTHORITY_UNAVAILABLE', status: 422 })
+    await expect(
+      readPackageAuthoritySnapshot('deck', {
+        store: fakeStore(bytes, {
+          state: { owners: [] },
+        }),
+      })
+    ).rejects.toMatchObject({ code: 'CURRENT_SOURCE_AUTHORITY_UNAVAILABLE', status: 422 })
 
     const store = fakeStore(bytes)
     store.readBlob.mockRejectedValueOnce(new Error('missing'))
-    await expect(readPackageAuthoritySnapshot('deck', { store }))
-      .rejects.toMatchObject({ code: 'IMMUTABLE_ORIGINAL_BLOB_UNAVAILABLE', status: 422 })
+    await expect(readPackageAuthoritySnapshot('deck', { store })).rejects.toMatchObject({
+      code: 'IMMUTABLE_ORIGINAL_BLOB_UNAVAILABLE',
+      status: 422,
+    })
   })
 
   it('publishes only safe identity fields and compares all authority coordinates', () => {
@@ -89,12 +99,55 @@ describe('package authority snapshots', () => {
     expect(publicSnapshot).not.toHaveProperty('originalBytes')
     expect(samePackageAuthority(snapshot, { ...snapshot })).toBe(true)
     expect(samePackageAuthority(snapshot, { ...snapshot, aggregateGeneration: 4 })).toBe(false)
-    expect(samePackageAuthority(snapshot, { ...snapshot, originalSha256: 'c'.repeat(64) })).toBe(false)
+    expect(samePackageAuthority(snapshot, { ...snapshot, originalSha256: 'c'.repeat(64) })).toBe(
+      false
+    )
     expect(samePackageAuthority(snapshot, { ...snapshot, originalByteLength: 13 })).toBe(false)
     expect(samePackageAuthority(publicSnapshot, { ...publicSnapshot })).toBe(true)
-    expect(samePackageAuthority(publicSnapshot, {
-      ...publicSnapshot,
-      original: { ...publicSnapshot.original, sha256: 'c'.repeat(64) },
-    })).toBe(false)
+    expect(
+      samePackageAuthority(publicSnapshot, {
+        ...publicSnapshot,
+        original: { ...publicSnapshot.original, sha256: 'c'.repeat(64) },
+      })
+    ).toBe(false)
+  })
+
+  it('bounds verifiedJournalCache to 32 entries (LRU) and invalidates by presentationId', () => {
+    invalidateVerifiedJournalCache()
+    expect(MAX_VERIFIED_JOURNAL_CACHE_ENTRIES).toBe(32)
+
+    for (let i = 0; i < 40; i++) {
+      recordVerifiedJournal({
+        presentationId: `deck-${i}`,
+        generation: 2,
+        packageRevisionId: `rev-${i}`,
+        matrixAuthorityEpoch: 1,
+        previousProjection: { id: `deck-${i}`, slides: [] },
+        currentProjection: { id: `deck-${i}`, slides: [] },
+        previousSourceMap: { entries: {} },
+        journal: { operations: [] },
+        operationIds: [],
+      })
+    }
+
+    expect(__verifiedJournalCacheForTests.size).toBe(32)
+    // Oldest entries (0..7) should be evicted; newest (8..39) retained.
+    expect(__verifiedJournalCacheForTests.has(JSON.stringify(['deck-0', 2, 'rev-0', 1]))).toBe(
+      false
+    )
+    expect(__verifiedJournalCacheForTests.has(JSON.stringify(['deck-8', 2, 'rev-8', 1]))).toBe(true)
+    expect(__verifiedJournalCacheForTests.has(JSON.stringify(['deck-39', 2, 'rev-39', 1]))).toBe(
+      true
+    )
+
+    // Invalidating one presentation removes only its entries.
+    invalidateVerifiedJournalCache('deck-39')
+    expect(__verifiedJournalCacheForTests.has(JSON.stringify(['deck-39', 2, 'rev-39', 1]))).toBe(
+      false
+    )
+    expect(__verifiedJournalCacheForTests.size).toBe(31)
+
+    invalidateVerifiedJournalCache()
+    expect(__verifiedJournalCacheForTests.size).toBe(0)
   })
 })

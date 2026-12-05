@@ -47,6 +47,9 @@ async function exportToFile(sourcePresentation, filePath, options = {}) {
     baseUrl,
     cache: rasterCache,
     teacherReveal: options.teacherReveal === true,
+    ...(options.semanticOutputResources !== undefined
+      ? { semanticOutputResources: options.semanticOutputResources }
+      : {}),
   })
 
   for (const [index, { slide: sourceSlide, effectiveSlideId }] of resolveStaticRasterSlides(
