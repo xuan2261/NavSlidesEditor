@@ -238,7 +238,7 @@ Current lane ownership is maintained here as evergreen release evidence. Archive
 
 | Gate                    | Lane                | Local reproduction                                                                                                                                        |
 | ----------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Visual snapshots        | Merge full lane     | `npx playwright test tests/e2e/visual/ tests/e2e/visual-regression.spec.js --project=chromium` in the pinned Linux Playwright container                   |
+| Visual snapshots        | Merge full lane     | `npx playwright test tests/e2e/visual/ tests/e2e/visual-regression.spec.js --project=chromium-visual` in the pinned Linux Playwright container            |
 | Keyboard/axe/touch a11y | Merge full lane     | `npx playwright test tests/e2e/a11y/ --project=chromium` and `PLAYWRIGHT_MOBILE_CHROMIUM=1 npx playwright test tests/e2e/a11y/ --project=mobile-chromium` |
 | k6 smoke                | Merge full lane     | `npm run test:load:api:smoke` and `npm run test:load:ws:smoke` against loopback only                                                                      |
 | k6 load/stress profiles | Release strict lane | `npm run test:load:api:load`, `npm run test:load:ws:load`, and stress variants after operator approval                                                    |

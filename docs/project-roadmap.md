@@ -18,44 +18,44 @@ boundaries.
 
 ### What Works
 
-| Area                                               | Status                                                                                                    |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| WYSIWYG editing (core element set, including game) | Done                                                                                                      |
-| Undo/redo (50-step)                                | Done                                                                                                      |
-| Auto-save (debounced)                              | Done                                                                                                      |
-| Smart guides + snapping                            | Done                                                                                                      |
-| Fragment animations + timeline                     | Done                                                                                                      |
-| Animation Preview modal                            | Done (accessible dialog, narrow viewport checked)                                                         |
-| Slide templates (20+ layouts)                      | Done                                                                                                      |
-| Interactive and quiz templates                     | Done                                                                                                      |
-| Footer system (basic + sequence)                   | Done                                                                                                      |
-| Present mode (reveal.js)                           | Done                                                                                                      |
-| Export HTML                                        | Done (CDN-backed deck)                                                                                    |
-| Export PDF                                         | Done                                                                                                      |
-| Export PPTX                                        | Done (hybrid native + high-res raster fallback, structured export-gap warnings/report)                    |
-| Project export/import (.navslides)                 | Done (manifest v1.1, partial media skip warnings)                                                         |
+| Area                                               | Status                                                                                                                                                                                                                                           |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| WYSIWYG editing (core element set, including game) | Done                                                                                                                                                                                                                                             |
+| Undo/redo (50-step)                                | Done                                                                                                                                                                                                                                             |
+| Auto-save (debounced)                              | Done                                                                                                                                                                                                                                             |
+| Smart guides + snapping                            | Done                                                                                                                                                                                                                                             |
+| Fragment animations + timeline                     | Done                                                                                                                                                                                                                                             |
+| Animation Preview modal                            | Done (accessible dialog, narrow viewport checked)                                                                                                                                                                                                |
+| Slide templates (20+ layouts)                      | Done                                                                                                                                                                                                                                             |
+| Interactive and quiz templates                     | Done                                                                                                                                                                                                                                             |
+| Footer system (basic + sequence)                   | Done                                                                                                                                                                                                                                             |
+| Present mode (reveal.js)                           | Done                                                                                                                                                                                                                                             |
+| Export HTML                                        | Done (CDN-backed deck)                                                                                                                                                                                                                           |
+| Export PDF                                         | Done                                                                                                                                                                                                                                             |
+| Export PPTX                                        | Done (hybrid native + high-res raster fallback, structured export-gap warnings/report)                                                                                                                                                           |
+| Project export/import (.navslides)                 | Done (manifest v1.1, partial media skip warnings)                                                                                                                                                                                                |
 | Import PPTX                                        | Done (editable best-effort projection through the `pptxtojson`-only runtime; the current manifest-bound strict importer qualification passes 11/11 decks, while OfficeCLI/edited-package/PowerPoint claim gates remain separate and fail-closed) |
-| Offline HTML export                                | Done (self-contained)                                                                                     |
-| Shareable links (with password option)             | Done                                                                                                      |
-| GitHub push integration                            | Done                                                                                                      |
-| rclone cloud sync                                  | Done                                                                                                      |
-| Version history (snapshots)                        | Done                                                                                                      |
-| Docker deployment                                  | Done                                                                                                      |
-| Electron desktop (Linux/macOS/Windows)             | Done                                                                                                      |
-| Dark/light editor theme                            | Done                                                                                                      |
-| AI copywriting + translation                       | Done                                                                                                      |
-| Media library (Unsplash, Giphy)                    | Done                                                                                                      |
-| Gamification Game Controls (10 game types)         | Done                                                                                                      |
-| Game socket remediation                             | Done (dedicated `/games` namespace, stable player identity, host authz, duplicate-answer guard, room cleanup) |
-| Ribbon UI migration                                 | Done (replaced Toolbar.jsx, InsertMenu.jsx, EditorMenuBar.jsx with tab-based ribbon; Advanced direct actions and portal popup overlay hardening complete) |
-| Parallax feature port                               | Done (font-weight, line-height, timeline element, video controls, LaTeX improvements)                    |
-| Upstream selective port                             | Done (merged 2026-05-14; copy URL context menu, typography/export consistency)                            |
-| Local plugin runtime Phase 1                        | Done (bundled plugin discovery, sandbox canvas runtime, Animated Counter sample, export fallback)         |
-| Design-token system (themes/FX/Design Ideas)        | Done (39 token presets × 7 categories, 8 FX backgrounds, Design Ideas panel, 35-layout library)          |
-| Ribbon UI polish                                    | Done (contextual Format tab, RibbonBigButton hierarchy, zoom slider, view switcher)                       |
-| EditorPage hardening + vertical slides              | Done (~1356 LOC, EditorModals extracted, use-element-creation/use-export-actions/use-ai-actions hooks, vertical slides first-class) |
-| Feature-coverage traceability matrix                | Done (100 editor-core capabilities, 100 PASS / 0 ALLOWED, extended domain inventory, CI warn-first gate, `[cap:<id>]` annotation convention, warn-first `depth:*` assertion-depth labels)    |
-| Monorepo review remediation                         | Done (8 TDD phases, 2474 Vitest tests passed, lint/build green, PPTX corpus/browser-audit gates passed for import/export phases) |
+| Offline HTML export                                | Done (self-contained)                                                                                                                                                                                                                            |
+| Shareable links (with password option)             | Done                                                                                                                                                                                                                                             |
+| GitHub push integration                            | Done                                                                                                                                                                                                                                             |
+| rclone cloud sync                                  | Done                                                                                                                                                                                                                                             |
+| Version history (snapshots)                        | Done                                                                                                                                                                                                                                             |
+| Docker deployment                                  | Done                                                                                                                                                                                                                                             |
+| Electron desktop (Linux/macOS/Windows)             | Done                                                                                                                                                                                                                                             |
+| Dark/light editor theme                            | Done                                                                                                                                                                                                                                             |
+| AI copywriting + translation                       | Done                                                                                                                                                                                                                                             |
+| Media library (Unsplash, Giphy)                    | Done                                                                                                                                                                                                                                             |
+| Gamification Game Controls (19 game types)         | Done                                                                                                                                                                                                                                             |
+| Game socket remediation                            | Done (dedicated `/games` namespace, stable player identity, host authz, duplicate-answer guard, room cleanup)                                                                                                                                    |
+| Ribbon UI migration                                | Done (replaced Toolbar.jsx, InsertMenu.jsx, EditorMenuBar.jsx with tab-based ribbon; Advanced direct actions and portal popup overlay hardening complete)                                                                                        |
+| Parallax feature port                              | Done (font-weight, line-height, timeline element, video controls, LaTeX improvements)                                                                                                                                                            |
+| Upstream selective port                            | Done (merged 2026-05-14; copy URL context menu, typography/export consistency)                                                                                                                                                                   |
+| Local plugin runtime Phase 1                       | Done (bundled plugin discovery, sandbox canvas runtime, Animated Counter sample, export fallback)                                                                                                                                                |
+| Design-token system (themes/FX/Design Ideas)       | Done (39 token presets × 7 categories, 8 FX backgrounds, Design Ideas panel, 35-layout library)                                                                                                                                                  |
+| Ribbon UI polish                                   | Done (contextual Format tab, RibbonBigButton hierarchy, zoom slider, view switcher)                                                                                                                                                              |
+| EditorPage hardening + vertical slides             | Done (~1356 LOC, EditorModals extracted, use-element-creation/use-export-actions/use-ai-actions hooks, vertical slides first-class)                                                                                                              |
+| Feature-coverage traceability matrix               | Done (100 editor-core capabilities, 100 PASS / 0 ALLOWED, extended domain inventory, CI warn-first gate, `[cap:<id>]` annotation convention, warn-first `depth:*` assertion-depth labels)                                                        |
+| Monorepo review remediation                        | Done (8 TDD phases, 2474 Vitest tests passed, lint/build green, PPTX corpus/browser-audit gates passed for import/export phases)                                                                                                                 |
 
 ### What's New in v1.5.x / v1.6.x (Security & Architecture Refactor)
 
@@ -283,6 +283,7 @@ Completed full execution plan `260426-2128-pptx-import-coordinate-fidelity-harde
 Full design-system layer from `plans/260530-2219-html-ppt-skill-native-integration`.
 
 **Delivered:**
+
 - `shared/src/design-tokens.js`: `DEFAULT_TOKENS`, `AUTO_FIELD_MAP`, `resolveAutoColor`, `tokensToCssVars`, `tokensToStyleObject`, `mergeTokens`, `presentationUsesTokens`
 - `shared/src/theme-presets.js`: 39 token presets across 7 categories
 - `shared/src/fx/`: 8 animated canvas FX modules + registry (`buildFxRuntimeScript`)
@@ -297,6 +298,7 @@ Full design-system layer from `plans/260530-2219-html-ppt-skill-native-integrati
 PowerPoint familiar-feel gaps closed from `plans/260530-1647-editor-powerpoint-familiar-feel-ui-polish-tdd`.
 
 **Delivered:**
+
 - Contextual Format tab via `ui-store.formatContext`; `effectiveTab` guard prevents empty-panel flash
 - `RibbonBigButton` component for icon-over-label primary actions
 - `StatusBar` zoom range slider bound to `ui-store.zoom`; view switcher via `editor-store.viewMode`
@@ -309,6 +311,7 @@ PowerPoint familiar-feel gaps closed from `plans/260530-1647-editor-powerpoint-f
 TDD refactor from `plans/260529-2256-editorpage-hardening-refactor-tdd`.
 
 **Delivered:**
+
 - EditorPage: 2071 → ~1356 LOC; modal flags centralized in `ui-store`
 - `EditorModals.jsx` + `editor-modals-secondary.jsx` extracted
 - `use-element-creation`, `use-export-actions`, `use-ai-actions` hooks extracted
@@ -406,16 +409,18 @@ Refactored clipboard operations (copy/cut/paste/duplicate) to pure functions in 
 Added Anime.js template selector modal for animation presets. Core Anime.js runtime integration for UI and live overlays deferred.
 
 **Delivered:**
+
 - `anime-js-animation-template-selector-modal.jsx` component for animation template selection
 
 **Deferred (future enhancement):**
+
 - UI editor animations (modal entrance/exit, toolbar stagger, timeline feedback)
 - Live overlay animations (cursor dot spring physics, laser pointer glow, annotation drawing)
 - No changes to reveal.js, fragment system, or HTML generation pipeline
 
 **Status:** Template selector complete — runtime hooks deferred to P2
 
-**Current animation system:** Reveal.js 5.1.0 powers all slide transitions (6 types) and fragment animations (12 built-in CSS classes). Client UI uses only Tailwind CSS transitions. Live presentation overlays use raw CSS `transition` properties. No Framer Motion, GSAP, or anime.js runtime integration yet.
+**Current animation system:** Reveal.js 6.0.2 powers all slide transitions (6 types) and fragment animations (12 built-in CSS classes). Client UI uses only Tailwind CSS transitions. Live presentation overlays use raw CSS `transition` properties. No Framer Motion, GSAP, or anime.js runtime integration yet.
 
 **Anime.js context:** v4.3.6 (Feb 2026), ~67.5k GitHub stars, MIT. API: `import { animate, stagger } from 'animejs'`. Bundle: ESM/UMD/CJS/IIFE. Pros: tiny footprint, clean API, CSS/SVG/JS animation. Cons: fewer features than GSAP, smaller community.
 
@@ -517,6 +522,7 @@ Full execution of `plans/260427-0900-deep-feature-hardening-master-plan/`.
 Replaced legacy toolbar/menu system with tab-based ribbon interface.
 
 **Delivered:**
+
 - `RibbonHeaderBar` with 6 tabs: Home, Insert, Design, Transitions, Animations, View
 - `RibbonPanel` with tab-specific controls
 - Active tab state in `ui-store.activeTab` with localStorage persistence
@@ -530,6 +536,7 @@ Replaced legacy toolbar/menu system with tab-based ribbon interface.
 Ported upstream parallax features and enhancements.
 
 **Delivered:**
+
 - TipTap extensions: `tiptap-font-weight-extension.js`, `tiptap-line-height-extension.js`
 - Timeline element type with renderer
 - Video URL/trim/speed controls

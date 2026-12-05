@@ -2,10 +2,10 @@
 
 ## Deployment Options
 
-| Method               | Best For                        | Requirements                      |
-| -------------------- | ------------------------------- | --------------------------------- |
-| Docker (recommended) | Server / VPS                    | Docker 20.10+, Docker Compose v2+ |
-| Node.js from source  | Development, lightweight server | Node.js >=22.22.2, >=24.15.0, or >=26; npm |
+| Method               | Best For                        | Requirements                                       |
+| -------------------- | ------------------------------- | -------------------------------------------------- |
+| Docker (recommended) | Server / VPS                    | Docker 20.10+, Docker Compose v2+                  |
+| Node.js from source  | Development, lightweight server | Node.js >=22.22.2, >=24.15.0, or >=26; npm         |
 | Electron desktop     | Single-user desktop app         | Node.js >=22.22.2, >=24.15.0, or >=26 (build only) |
 
 ---
@@ -455,18 +455,22 @@ The repository includes GitHub Actions workflows for validation and release qual
 
 ### Required CI Jobs (blocking)
 
-| Job               | What it runs                               |
-| ----------------- | ------------------------------------------ |
-| `lint`            | ESLint across all packages                 |
-| `unit-coverage`   | Vitest with coverage thresholds            |
-| `build`           | `npm run build` (React → client/dist/)     |
-| `e2e-chromium`    | Playwright E2E, 4 shards                   |
-| `e2e-live`        | Playwright live presentation flows         |
-| `e2e-mobile`      | Playwright mobile / a11y                   |
-| `e2e-visual`      | Playwright visual regression               |
-| `pptx-corpus`     | PPTX semantic fidelity + round-trip corpus |
-| `load-smoke`      | k6 REST + WebSocket load smoke             |
-| `required-checks` | Fan-in gate — all above must pass          |
+| Job                         | What it runs                                                       |
+| --------------------------- | ------------------------------------------------------------------ |
+| `lint`                      | ESLint across all packages                                         |
+| `unit-coverage`             | Vitest with coverage thresholds                                    |
+| `vitest-performance-budget` | Vitest CI wall-clock performance budget (`npm run test:ci-budget`) |
+| `build`                     | `npm run build` (React → client/dist/)                             |
+| `e2e-chromium`              | Playwright E2E, 4 shards                                           |
+| `e2e-pptx-import`           | Playwright PPTX import E2E (`workers:1`)                           |
+| `e2e-live`                  | Playwright live presentation flows                                 |
+| `e2e-mobile`                | Playwright mobile / a11y                                           |
+| `e2e-visual`                | Playwright visual regression                                       |
+| `pptx-corpus-metrics`       | PPTX semantic fidelity + round-trip corpus                         |
+| `load-smoke`                | k6 REST + WebSocket load smoke                                     |
+| `docker-artifact`           | Docker image build and runtime qualification                       |
+| `container-supply-chain`    | Container SBOM (Syft) + vulnerability scan (Trivy) verification    |
+| `required-checks`           | Fan-in gate — all above must pass                                  |
 
 ### Non-Required (warn-first)
 

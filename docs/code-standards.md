@@ -5,23 +5,23 @@
 | Layer                  | Technology              | Version                                               |
 | ---------------------- | ----------------------- | ----------------------------------------------------- |
 | Frontend framework     | React                   | 18                                                    |
-| Routing                | React Router DOM        | 7.14.1                                                |
-| Build tool             | Vite                    | 5                                                     |
-| Styling                | Tailwind CSS            | 3.4.19                                                |
+| Routing                | React Router DOM        | 7.18.7                                                |
+| Build tool             | Vite                    | 8.3.8                                                 |
+| Styling                | Tailwind CSS            | 4.3.5                                                 |
 | State management       | Zustand                 | 5.0.12                                                |
-| Rich text              | TipTap                  | 2.6.6                                                 |
-| Presentation engine    | reveal.js               | 5.1.0 (CDN)                                           |
+| Rich text              | TipTap                  | 3.35.1                                                |
+| Presentation engine    | reveal.js               | 6.0.2 (local vendor)                                  |
 | Math rendering         | KaTeX                   | 0.16.40 (local npm)                                   |
-| Diagrams               | TikZJax                 | CDN                                                   |
+| Diagrams               | TikZJax                 | @drgrice1/tikzjax (local vendor)                      |
 | Charts                 | Chart.js                | 4.5.1 (local npm)                                     |
 | Syntax highlighting    | highlight.js            | 11.11.1 (local npm)                                   |
-| Markdown               | marked.js               | 18.0.0 (local npm)                                    |
+| Markdown               | marked.js               | 18.0.4 (local npm)                                    |
 | PowerPoint export      | pptxgenjs               | 4.0.1 (local npm)                                     |
-| Icons (editor UI)      | Lucide                  | 0.441.0 (local npm)                                   |
+| Icons (editor UI)      | Lucide                  | 1.47.0 (local npm)                                    |
 | Backend                | Express                 | 4                                                     |
-| Request validation     | Zod                     | 4.3.6                                                 |
+| Request validation     | Zod                     | 4.6.7                                                 |
 | Runtime                | Node.js                 | >=22.22.2, >=24.15.0, or >=26 (CI/container: 22.23.3) |
-| Desktop                | Electron                | 42                                                    |
+| Desktop                | Electron                | 44.11.5                                               |
 | Cloud sync             | rclone                  | system / Docker                                       |
 | Storage                | JSON files + filesystem | -                                                     |
 | Testing                | Vitest, Playwright      | -                                                     |
@@ -176,18 +176,40 @@ const selectedElements = useEditorStore((s) => s.selectedElements)
   - `/remote/:roomCode` → `RemoteControlPage`
   - `/speaker/:roomCode` → `SpeakerViewPage`
   - `/player/:slideId/:elementId` → `game-player-join-page.jsx`
+  - `/game/join` → `game-player-join-page.jsx`
 - Route-aware pages live in `client/src/pages/`, not in a global page-state switch.
 
 ### Custom Hooks
 
 Logic extracted from `EditorPage` lives in `hooks/`.
 
-| Hook                             | File                                   | Purpose                                                      |
-| -------------------------------- | -------------------------------------- | ------------------------------------------------------------ |
-| `useAutosave`                    | `use-autosave.js`                      | Debounced auto-save (1500ms)                                 |
-| `useClipboard`                   | `use-clipboard.js`                     | Copy/cut/paste/duplicate elements                            |
-| `useEditorPersistenceController` | `use-editor-persistence-controller.js` | Route-aware autosave, manual save, and conflict actions      |
-| `useEditorRecoveryController`    | `use-editor-recovery-controller.js`    | Durable browser-draft reconciliation after interrupted saves |
+| Hook                             | File                                                       | Purpose                                                      |
+| -------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------ |
+| `useAutosave`                    | `use-autosave.js`                                          | Debounced auto-save (1500ms)                                 |
+| `useClipboard`                   | `use-clipboard.js`                                         | Copy/cut/paste/duplicate elements                            |
+| `useEditorPersistenceController` | `use-editor-persistence-controller.js`                     | Route-aware autosave, manual save, and conflict actions      |
+| `useEditorRecoveryController`    | `use-editor-recovery-controller.js`                        | Durable browser-draft reconciliation after interrupted saves |
+| `useKeyboard`                    | `use-keyboard.js`                                          | Keyboard shortcut dispatch                                   |
+| `useLivePresentation`            | `use-live-presentation.js`                                 | Socket.IO live mode                                          |
+| `useLiveTimer`                   | `use-live-timer.js`                                        | Presenter timer UI state                                     |
+| `useLiveTimerSync`               | `use-live-timer-sync.js`                                   | Socket timer sync                                            |
+| `useSlideOperations`             | `use-slide-operations.js`                                  | Slide CRUD + element manipulation                            |
+| `useRevealPreviewFrame`          | `use-reveal-preview-frame.js`                              | Reveal iframe management for present mode                    |
+| `useAnnotationSync`              | `use-annotation-sync.js`                                   | Presenter annotation sync                                    |
+| `useGameSocket`                  | `use-game-socket.js`                                       | Game player Socket.IO join/updates                           |
+| `useTouchGestures`               | `use-touch-gestures.js`                                    | Touch gesture normalization                                  |
+| `useSwipeNavigation`             | `use-swipe-navigation.js`                                  | Swipe navigation                                             |
+| `usePinchZoom`                   | `use-pinch-zoom.js`                                        | Pinch zoom                                                   |
+| `useCanvasPointerInteraction`    | `use-canvas-pointer-interaction.js`                        | Canvas drag/resize/rotate routing                            |
+| `useCanvasResizeRotate`          | `use-canvas-resize-rotate.js`                              | Resize math + rotation snap                                  |
+| `useCanvasSnappingHelpers`       | `use-canvas-snapping-helpers-for-grid-and-smart-guides.js` | Snap + smart guide math                                      |
+| `useCanvasRubberBandDrag`        | `use-canvas-rubber-band-drag-selection.js`                 | Rubber-band selection                                        |
+| `useElementCreation`             | `use-element-creation.js`                                  | Element insertion handlers (extracted from EditorPage)       |
+| `useExportActions`               | `use-export-actions.js`                                    | Export handlers (HTML/PDF/PPTX/offline)                      |
+| `useAiActions`                   | `use-ai-actions.js`                                        | AI copywriter/translate/generate handlers                    |
+
+Rule: new editor logic goes into a hook or store. `EditorPage` handles
+composition.
 
 ### Element lock, cut, table merge, find-replace
 
@@ -196,27 +218,6 @@ Logic extracted from `EditorPage` lives in `hooks/`.
 - **Rich table authority:** `{ html: string }` is the sole rich-cell content authority; do not mirror independent plaintext/style fields. Use the canonical access/mutation helpers in [`table-cell-utils.js`](../shared/src/table-cell-utils.js) and [`table-cell-document.js`](../shared/src/table-cell-document.js). Primitive cells remain literal text, not inferred HTML.
 - **Find/replace types:** text, code, markdown, latex, html, shape text, and **table cells** (`data[r][c]`). Keep collect + replace paths in sync via `collectElementSearchMatches`.
 - **Geometry floor:** canvas resize / multi-select W-H fan-out uses `MIN_SIZE` (40). New callout defaults are ≥ 40.
-  | `useKeyboard` | `use-keyboard.js` | Keyboard shortcut dispatch |
-  | `useLivePresentation` | `use-live-presentation.js` | Socket.IO live mode |
-  | `useLiveTimer` | `use-live-timer.js` | Presenter timer UI state |
-  | `useLiveTimerSync` | `use-live-timer-sync.js` | Socket timer sync |
-  | `useSlideOperations` | `use-slide-operations.js` | Slide CRUD + element manipulation |
-  | `useRevealPreviewFrame` | `use-reveal-preview-frame.js` | Reveal iframe management for present mode |
-  | `useAnnotationSync` | `use-annotation-sync.js` | Presenter annotation sync |
-  | `useGameSocket` | `use-game-socket.js` | Game player Socket.IO join/updates |
-  | `useTouchGestures` | `use-touch-gestures.js` | Touch gesture normalization |
-  | `useSwipeNavigation` | `use-swipe-navigation.js` | Swipe navigation |
-  | `usePinchZoom` | `use-pinch-zoom.js` | Pinch zoom |
-  | `useCanvasPointerInteraction` | `use-canvas-pointer-interaction.js` | Canvas drag/resize/rotate routing |
-  | `useCanvasResizeRotate` | `use-canvas-resize-rotate.js` | Resize math + rotation snap |
-  | `useCanvasSnappingHelpers` | `use-canvas-snapping-helpers-for-grid-and-smart-guides.js` | Snap + smart guide math |
-  | `useCanvasRubberBandDrag` | `use-canvas-rubber-band-drag-selection.js` | Rubber-band selection |
-  | `useElementCreation` | `use-element-creation.js` | Element insertion handlers (extracted from EditorPage) |
-  | `useExportActions` | `use-export-actions.js` | Export handlers (HTML/PDF/PPTX/offline) |
-  | `useAiActions` | `use-ai-actions.js` | AI copywriter/translate/generate handlers |
-
-Rule: new editor logic goes into a hook or store. `EditorPage` handles
-composition.
 
 ## Component Patterns
 
