@@ -50,6 +50,11 @@ function commandTarget(markup) {
   root.innerHTML = markup
   document.body.append(root)
   focusRoots.push(root)
+  const popover = root.querySelector('[popover]')
+  if (popover) {
+    if (typeof popover.showPopover === 'function') popover.showPopover()
+    else popover.style.display = 'block'
+  }
   const target = root.querySelector('button, input, [contenteditable]')
   target.focus()
   return target
@@ -73,13 +78,18 @@ describe('explicit authoring history boundaries', () => {
   it('isolates mutable public undo/redo shells from retained snapshots', () => {
     vi.useFakeTimers()
     const { result } = renderHook(useHistoryHarness)
-    const original = { ...deck([{ id: 'text', style: { color: 'red' } }]), settings: { values: [1] } }
+    const original = {
+      ...deck([{ id: 'text', style: { color: 'red' } }]),
+      settings: { values: [1] },
+    }
     act(() => {
       result.current.seedHistory(original)
       result.current.setPresentation(original)
     })
     original.settings.values.push(2)
-    act(() => result.current.setPresentation({ ...deck([{ id: 'next' }]), settings: { values: [3] } }))
+    act(() =>
+      result.current.setPresentation({ ...deck([{ id: 'next' }]), settings: { values: [3] } })
+    )
     act(() => vi.advanceTimersByTime(500))
     act(() => result.current.handleUndo())
     expect(result.current.presentation.settings.values).toEqual([1])
@@ -96,10 +106,16 @@ describe('explicit authoring history boundaries', () => {
 
   it('still rejects a certified but invalid semantic root at restoration', () => {
     vi.useFakeTimers()
-    const original = semantic.normalizeSemanticPresentation({ ...geometryProjectionFixture(), id: 'certified-history' })
-    const invalid = { ...original, pptxSemantic: replaceSemanticRecords(original.pptxSemantic, {
-      instances: { i1: { ...original.pptxSemantic.instances.i1, slideId: 'unknown' } },
-    }) }
+    const original = semantic.normalizeSemanticPresentation({
+      ...geometryProjectionFixture(),
+      id: 'certified-history',
+    })
+    const invalid = {
+      ...original,
+      pptxSemantic: replaceSemanticRecords(original.pptxSemantic, {
+        instances: { i1: { ...original.pptxSemantic.instances.i1, slideId: 'unknown' } },
+      }),
+    }
     const { result } = renderHook(useHistoryHarness)
     act(() => {
       result.current.seedHistory(invalid)
@@ -111,50 +127,65 @@ describe('explicit authoring history boundaries', () => {
     expect(result.current.canUndo).toBe(true)
     expect(result.current.canRedo).toBe(false)
   })
-  it.each(['undo', 'redo'])('keeps restored native source declarations immutable after %s', (transition) => {
-    vi.useFakeTimers()
-    const original = semantic.normalizeSemanticPresentation({ ...geometryProjectionFixture(), id: 'source-history' })
-    const before = structuredClone(original.pptxSemantic)
-    const { result } = renderHook(useHistoryHarness)
-    act(() => {
-      result.current.seedHistory(original)
-      result.current.setPresentation(original)
-    })
-    act(() => result.current.setPresentation({ ...original, title: 'Authored title' }))
-    act(() => result.current.handleUndo())
-    if (transition === 'redo') act(() => result.current.handleRedo())
-    const restored = result.current.presentation
-    expect(restored.title).toBe(transition === 'undo' ? original.title : 'Authored title')
-    expect(() => { restored.pptxSemantic.definitions.definition.source.nativeId = 'forged' }).toThrow(TypeError)
-    expect(restored.pptxSemantic).toEqual(before)
-    expect(original.pptxSemantic).toEqual(before)
-  })
-  it.each(['undo', 'redo'])('keeps the document and subsequent snapshot capture intact after rejected %s', (transition) => {
-    vi.useFakeTimers()
-    const original = semantic.normalizeSemanticPresentation({ ...geometryProjectionFixture(), id: 'atomic-history' })
-    const invalid = JSON.parse(JSON.stringify(original))
-    invalid.pptxSemantic.schemaVersion = 99
-    const { result } = renderHook(useHistoryHarness)
-    act(() => {
-      result.current.seedHistory(transition === 'undo' ? invalid : original)
-      result.current.setPresentation(transition === 'undo' ? invalid : original)
-    })
-    act(() => result.current.setPresentation(transition === 'undo' ? original : invalid))
-    if (transition === 'redo') act(() => result.current.handleUndo())
-    const before = result.current.presentation
-    expect(() => act(() => result.current[transition === 'undo' ? 'handleUndo' : 'handleRedo']()))
-      .toThrow(/Unsupported semantic schema/)
-    expect(result.current.presentation).toBe(before)
-    expect(result.current.canUndo).toBe(transition === 'undo')
-    expect(result.current.canRedo).toBe(transition === 'redo')
-    act(() => result.current.setPresentation({ ...before, title: 'Edit after rejection' }))
-    expect(result.current.canUndo).toBe(true)
-    expect(result.current.canRedo).toBe(false)
-    act(() => result.current.handleUndo())
-    expect(result.current.presentation).toEqual(before)
-    act(() => result.current.handleRedo())
-    expect(result.current.presentation.title).toBe('Edit after rejection')
-  })
+  it.each(['undo', 'redo'])(
+    'keeps restored native source declarations immutable after %s',
+    (transition) => {
+      vi.useFakeTimers()
+      const original = semantic.normalizeSemanticPresentation({
+        ...geometryProjectionFixture(),
+        id: 'source-history',
+      })
+      const before = structuredClone(original.pptxSemantic)
+      const { result } = renderHook(useHistoryHarness)
+      act(() => {
+        result.current.seedHistory(original)
+        result.current.setPresentation(original)
+      })
+      act(() => result.current.setPresentation({ ...original, title: 'Authored title' }))
+      act(() => result.current.handleUndo())
+      if (transition === 'redo') act(() => result.current.handleRedo())
+      const restored = result.current.presentation
+      expect(restored.title).toBe(transition === 'undo' ? original.title : 'Authored title')
+      expect(() => {
+        restored.pptxSemantic.definitions.definition.source.nativeId = 'forged'
+      }).toThrow(TypeError)
+      expect(restored.pptxSemantic).toEqual(before)
+      expect(original.pptxSemantic).toEqual(before)
+    }
+  )
+  it.each(['undo', 'redo'])(
+    'keeps the document and subsequent snapshot capture intact after rejected %s',
+    (transition) => {
+      vi.useFakeTimers()
+      const original = semantic.normalizeSemanticPresentation({
+        ...geometryProjectionFixture(),
+        id: 'atomic-history',
+      })
+      const invalid = JSON.parse(JSON.stringify(original))
+      invalid.pptxSemantic.schemaVersion = 99
+      const { result } = renderHook(useHistoryHarness)
+      act(() => {
+        result.current.seedHistory(transition === 'undo' ? invalid : original)
+        result.current.setPresentation(transition === 'undo' ? invalid : original)
+      })
+      act(() => result.current.setPresentation(transition === 'undo' ? original : invalid))
+      if (transition === 'redo') act(() => result.current.handleUndo())
+      const before = result.current.presentation
+      expect(() =>
+        act(() => result.current[transition === 'undo' ? 'handleUndo' : 'handleRedo']())
+      ).toThrow(/Unsupported semantic schema/)
+      expect(result.current.presentation).toBe(before)
+      expect(result.current.canUndo).toBe(transition === 'undo')
+      expect(result.current.canRedo).toBe(transition === 'redo')
+      act(() => result.current.setPresentation({ ...before, title: 'Edit after rejection' }))
+      expect(result.current.canUndo).toBe(true)
+      expect(result.current.canRedo).toBe(false)
+      act(() => result.current.handleUndo())
+      expect(result.current.presentation).toEqual(before)
+      act(() => result.current.handleRedo())
+      expect(result.current.presentation.title).toBe('Edit after rejection')
+    }
+  )
   it('keeps two rapid multi-element bundle inserts independently undoable and redoable', () => {
     vi.useFakeTimers()
     const { result } = renderHook(useHistoryHarness)
