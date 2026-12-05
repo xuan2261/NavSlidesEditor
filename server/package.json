@@ -15,7 +15,7 @@
     "dompurify": "^3.5.0",
     "express": "^4.22.3",
     "express-rate-limit": "^8.7.0",
-    "file-type": "^22.0.0",
+    "file-type": "^22.3.0",
     "fs-extra": "^11.2.0",
     "image-size": "file:../vendor-overrides/image-size-disabled",
     "jsdom": "^31.0.1",
