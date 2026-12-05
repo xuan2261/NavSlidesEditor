@@ -25,6 +25,11 @@ extraResources:
       - '!data/**'
       - '!uploads/**'
       - '!node_modules/**'
+      - '!**/*.test.*'
+      - '!**/*.spec.*'
+      - '!**/__tests__/**'
+      - '!**/__snapshots__/**'
+      - '!**/__fixtures__/**'
   - from: server/node_modules/
     to: server/node_modules/
     filter:

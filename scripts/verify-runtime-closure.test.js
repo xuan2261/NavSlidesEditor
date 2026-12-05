@@ -171,4 +171,26 @@ describe('runtime closure verifier', () => {
       })
     ).toThrow(/Client artifact (?:size|hash) mismatch/)
   })
+
+  it('excludes server tests/fixtures in electron-builder.yml so packaged requires stay closed', async () => {
+    const repoRoot = path.resolve(__dirname, '..')
+    const yml = fs.readFileSync(path.join(repoRoot, 'electron-builder.yml'), 'utf8')
+    const serverBlock = yml.match(
+      /- from: server\/\r?\n\s+to: server\/\r?\n\s+filter:\r?\n((?:\s+- .+\r?\n)+)/
+    )
+    expect(serverBlock).toBeTruthy()
+    const filters = [...serverBlock[1].matchAll(/'([^']+)'/g)].map((m) => m[1])
+    const { FileMatcher } = await import('app-builder-lib/out/fileMatcher')
+    const serverDir = path.join(repoRoot, 'server')
+    const filter = new FileMatcher(serverDir, 'server', (it) => it, filters).createFilter()
+    const stagedRoot = makeRoot()
+    fs.cpSync(serverDir, path.join(stagedRoot, 'server'), {
+      recursive: true,
+      filter: (src) => src === serverDir || filter(src, fs.lstatSync(src)),
+    })
+    expect(fs.existsSync(path.join(stagedRoot, 'server', 'index-health.test.js'))).toBe(false)
+    expect(() =>
+      verifier.verifyLocalRequireClosure(path.join(stagedRoot, 'server'), stagedRoot)
+    ).not.toThrow()
+  })
 })
