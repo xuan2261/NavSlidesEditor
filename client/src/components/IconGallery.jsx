@@ -13,12 +13,16 @@ function useIconPaths() {
   useEffect(() => {
     if (_iconPathsCache) return
     let cancelled = false
-    import('../data/icon-paths.json').then((m) => {
-      if (cancelled) return
-      _iconPathsCache = m.default || m
-      setPaths(_iconPathsCache)
-    }).catch(() => {})
-    return () => { cancelled = true }
+    import('../../../shared/data/icon-paths.json')
+      .then((m) => {
+        if (cancelled) return
+        _iconPathsCache = m.default || m
+        setPaths(_iconPathsCache)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   return paths
@@ -45,7 +49,13 @@ export function IconSvgPreview({ name, paths, size = 16, color = 'currentColor' 
   )
 }
 
-export default function IconGallery({ open, anchorRef, onSelect, onClose, iconPaths: injectedPaths }) {
+export default function IconGallery({
+  open,
+  anchorRef,
+  onSelect,
+  onClose,
+  iconPaths: injectedPaths,
+}) {
   const [search, setSearch] = useState('')
   const fetched = useIconPaths()
   const paths = injectedPaths || fetched
@@ -105,10 +115,7 @@ export default function IconGallery({ open, anchorRef, onSelect, onClose, iconPa
         data-testid="icon-gallery-search"
       />
 
-      <div
-        className="overflow-y-auto max-h-80"
-        data-testid="icon-gallery-grid"
-      >
+      <div className="overflow-y-auto max-h-80" data-testid="icon-gallery-grid">
         {totalCount === 0 ? (
           <div className="text-[11px] text-text-muted p-4 text-center">Loading icons...</div>
         ) : noMatch ? (
