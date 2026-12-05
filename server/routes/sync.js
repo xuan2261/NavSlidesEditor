@@ -21,6 +21,7 @@ const { withPackageStore } = require('../services/pptx-import/package-store-runt
 const { toExternalPresentationDto } = require('../services/pptx-import/package-store/dto')
 const { hashRecord } = require('../services/pptx-import/package-store/schemas')
 const { getServingBaseUrl } = require('../utils/serving-origin')
+const { isSafeUploadFilename, resolveUploadFilePath } = require('../utils/safe-upload-path')
 const {
   prepareSemanticOutputResources,
   assertSemanticOutputArtifact,
@@ -160,10 +161,21 @@ function presentationFolderName(presentation, occupiedNames = new Set()) {
   return folderName
 }
 
+function decodeSafeUploadFilename(raw) {
+  if (typeof raw !== 'string') return null
+  let decoded
+  try {
+    decoded = decodeURIComponent(raw)
+  } catch {
+    return null
+  }
+  return isSafeUploadFilename(decoded) ? decoded : null
+}
+
 function getUploadFilenameFromUrl(value) {
   if (typeof value !== 'string') return null
   const match = value.match(/\/uploads\/([^?#]+)/)
-  return match ? path.basename(decodeURIComponent(match[1])) : null
+  return match ? decodeSafeUploadFilename(match[1]) : null
 }
 
 function collectUploadRefs(presentations) {
@@ -174,10 +186,8 @@ function collectUploadRefs(presentations) {
       if (direct) refs.add(direct)
       const matches = value.matchAll(/\/uploads\/([^?#"'\s<>]+)/g)
       for (const match of matches) {
-        try {
-          const filename = path.basename(decodeURIComponent(match[1]))
-          if (filename) refs.add(filename)
-        } catch {}
+        const filename = decodeSafeUploadFilename(match[1])
+        if (filename) refs.add(filename)
       }
       return
     }
@@ -196,8 +206,10 @@ function collectUploadRefs(presentations) {
 function copyUploadRefs(refs, destination) {
   fs.ensureDirSync(destination)
   for (const filename of refs) {
-    const source = path.join(UPLOADS_DIR, filename)
-    if (fs.existsSync(source)) fs.copyFileSync(source, path.join(destination, filename))
+    const source = resolveUploadFilePath(UPLOADS_DIR, filename)
+    if (!source || !fs.existsSync(source)) continue
+    if (!fs.lstatSync(source).isFile()) continue
+    fs.copyFileSync(source, path.join(destination, filename))
   }
 }
 

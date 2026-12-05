@@ -1,10 +1,6 @@
 const express = require('express')
 const uuidv4 = () => require('node:crypto').randomUUID()
-const {
-  readPresentations,
-  readShareTokens,
-  withPresentations,
-} = require('../services/storage')
+const { readPresentations, readShareTokens, withPresentations } = require('../services/storage')
 const {
   duplicatePackageOwner,
   packagePresentationExists,
@@ -17,6 +13,13 @@ const {
 const { toPresentationEditorDto } = require('../services/pptx-import/package-store/dto')
 
 const router = express.Router()
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
+function isValidShareToken(token) {
+  return (
+    typeof token === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(token) && !FORBIDDEN_KEYS.has(token)
+  )
+}
 
 function sanitizeToken(tokenData) {
   if (typeof tokenData === 'string') {
@@ -32,37 +35,39 @@ router.get('/', async (req, res) => {
 
     // In our simplified model, "public" implies any presentation with at least one active shared link
     // that isn't password protected or expired.
-    const publicShares = Object.values(tokens)
-      .map(sanitizeToken)
-      .filter((t) => !t.password && (!t.expiresAt || new Date(t.expiresAt) > new Date()))
+    const publicShares = Object.entries(tokens)
+      .filter(([key]) => !FORBIDDEN_KEYS.has(key))
+      .map(([, value]) => sanitizeToken(value))
+      .filter((t) => t && !t.password && (!t.expiresAt || new Date(t.expiresAt) > new Date()))
 
     // Collect unique presentation IDs
     const uniqueIds = [...new Set(publicShares.map((t) => t.presentationId))]
 
     const storedPresentations = await readPresentations()
     const publicIdSet = new Set(uniqueIds)
-    const publicCandidates = storedPresentations.filter((presentation) =>
-      presentation && !presentation.deletedAt && publicIdSet.has(presentation.id)
+    const publicCandidates = storedPresentations.filter(
+      (presentation) => presentation && !presentation.deletedAt && publicIdSet.has(presentation.id)
     )
     // Explore policy: omit quarantined/missing-head decks from public list (no list-wide 500).
     const quarantine = []
     const authoritative = await readAuthoritativePresentations(publicCandidates, {
       collectQuarantine: quarantine,
     })
-    const authoritativeById = new Map(authoritative.map(({ presentation }) => [
-      presentation.id,
-      presentation,
-    ]))
-    const publicDecks = uniqueIds.map((id) => {
-      const presentation = authoritativeById.get(id)
-      if (!presentation) return null
-      return {
-        id: presentation.id,
-        title: presentation.title || 'Untitled Presentation',
-        slideCount: presentation.slides ? presentation.slides.length : 0,
-        createdAt: presentation.createdAt || new Date().toISOString(),
-      }
-    }).filter(Boolean)
+    const authoritativeById = new Map(
+      authoritative.map(({ presentation }) => [presentation.id, presentation])
+    )
+    const publicDecks = uniqueIds
+      .map((id) => {
+        const presentation = authoritativeById.get(id)
+        if (!presentation) return null
+        return {
+          id: presentation.id,
+          title: presentation.title || 'Untitled Presentation',
+          slideCount: presentation.slides ? presentation.slides.length : 0,
+          createdAt: presentation.createdAt || new Date().toISOString(),
+        }
+      })
+      .filter(Boolean)
 
     if (quarantine.length > 0) {
       res.set('X-Explore-Quarantined-Count', String(quarantine.length))
@@ -76,8 +81,13 @@ router.get('/', async (req, res) => {
 // POST /api/explore/:token/fork - Fork a presentation from a share token
 router.post('/:token/fork', async (req, res) => {
   try {
+    const token = req.params.token
+    if (!isValidShareToken(token)) {
+      return res.status(404).json({ error: 'Share link not found' })
+    }
     const tokens = await readShareTokens()
-    const tokenData = sanitizeToken(tokens[req.params.token])
+    const rawToken = Object.hasOwn(tokens, token) ? tokens[token] : null
+    const tokenData = sanitizeToken(rawToken)
 
     if (!tokenData) return res.status(404).json({ error: 'Share link not found' })
 
@@ -87,7 +97,7 @@ router.post('/:token/fork', async (req, res) => {
     }
 
     // Check password if needed
-    if (tokenData.password && !req.body.password) {
+    if (tokenData.password && !req.body?.password) {
       return res.status(401).json({ error: 'Password required to fork' })
     }
 
@@ -116,21 +126,21 @@ router.post('/:token/fork', async (req, res) => {
     const expectedSourceHead = resolved.presentation.pptxAggregateHead || null
     try {
       packageLifecycleAttempted = true
-      packageHead = await duplicatePackageOwner(
-        tokenData.presentationId,
-        forkedPresentation.id,
-        {
-          projection: forkedPresentation,
-          expectedSourceHead,
-        }
-      )
+      packageHead = await duplicatePackageOwner(tokenData.presentationId, forkedPresentation.id, {
+        projection: forkedPresentation,
+        expectedSourceHead,
+      })
       if (expectedSourceHead && !packageHead) {
         throw Object.assign(new Error('Package-backed source head is unavailable'), {
           code: 'PRESENTATION_PACKAGE_HEAD_UNAVAILABLE',
           status: 409,
         })
       }
-      if (!expectedSourceHead && !packageHead && await packagePresentationExists(tokenData.presentationId)) {
+      if (
+        !expectedSourceHead &&
+        !packageHead &&
+        (await packagePresentationExists(tokenData.presentationId))
+      ) {
         throw Object.assign(new Error('Presentation package head appeared while forking'), {
           code: 'STALE_GENERATION',
           status: 409,
@@ -154,13 +164,13 @@ router.post('/:token/fork', async (req, res) => {
         try {
           await quarantinePackageOwnerWithRetry(forkedPresentation.id)
         } catch (rollbackError) {
-          throw Object.assign(new AggregateError(
-            [error, rollbackError],
-            'Explore fork and package rollback failed'
-          ), {
-            code: 'PACKAGE_LIFECYCLE_ROLLBACK_FAILED',
-            status: 503,
-          })
+          throw Object.assign(
+            new AggregateError([error, rollbackError], 'Explore fork and package rollback failed'),
+            {
+              code: 'PACKAGE_LIFECYCLE_ROLLBACK_FAILED',
+              status: 503,
+            }
+          )
         }
       }
       throw error

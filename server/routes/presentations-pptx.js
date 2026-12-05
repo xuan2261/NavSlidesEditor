@@ -30,12 +30,34 @@ const router = express.Router()
 // rasterizer (each slide spins up headless rendering work).
 const MAX_RASTER_SLIDES = 500
 const MAX_RASTER_ELEMENTS = 5000
+const MAX_RASTER_DIMENSION = 8192
+const MAX_RASTER_PIXELS = 32_000_000
 
 router.post('/raster-elements', async (req, res) => {
   try {
     const presentation = req.body?.presentation
     if (!presentation || !Array.isArray(presentation.slides)) {
       return res.status(400).json({ error: 'Invalid presentation payload' })
+    }
+    if (presentation.resolution !== undefined && presentation.resolution !== null) {
+      if (typeof presentation.resolution !== 'object' || Array.isArray(presentation.resolution)) {
+        return res.status(400).json({ error: 'Invalid presentation resolution' })
+      }
+      const rawWidth = presentation.resolution.width
+      const rawHeight = presentation.resolution.height
+      const width = rawWidth === undefined || rawWidth === null ? 960 : Number(rawWidth)
+      const height = rawHeight === undefined || rawHeight === null ? 540 : Number(rawHeight)
+      if (
+        !Number.isFinite(width) ||
+        !Number.isFinite(height) ||
+        width <= 0 ||
+        height <= 0 ||
+        width > MAX_RASTER_DIMENSION ||
+        height > MAX_RASTER_DIMENSION ||
+        width * height > MAX_RASTER_PIXELS
+      ) {
+        return res.status(400).json({ error: 'Presentation resolution exceeds allowed limits' })
+      }
     }
     const options = req.body?.options
     if (
@@ -67,6 +89,9 @@ router.post('/raster-elements', async (req, res) => {
     logger.error('PPTX element rasterization failed:', err)
     if (err && err.code === 'INVALID_RASTER_TARGETS') {
       return res.status(400).json({ error: err.message, code: err.code })
+    }
+    if (err && (err.status === 503 || err.status === 504)) {
+      return res.status(err.status).json({ error: err.message, code: err.code })
     }
     res.status(500).json({ error: 'PPTX element rasterization failed', details: err.message })
   }

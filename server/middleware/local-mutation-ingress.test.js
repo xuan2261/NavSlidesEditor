@@ -237,6 +237,50 @@ describe('local mutation ingress policy', () => {
       expect(result.nextCalled).toBe(true)
     })
   })
+
+  describe('Sec-Fetch-Site enforcement', () => {
+    it.each(['cross-site', 'same-site', 'none', ''])(
+      'rejects Sec-Fetch-Site: %s even when Origin is absent or matches Host',
+      async (fetchSite) => {
+        const { app, mutationCount } = createApp()
+
+        const withoutOrigin = await request(app)
+          .post('/api/pptx/import')
+          .set('Host', 'localhost:3002')
+          .set('Sec-Fetch-Site', fetchSite)
+        expectSafeDenial(withoutOrigin)
+
+        const withOrigin = await request(app)
+          .post('/api/pptx/import')
+          .set('Host', 'localhost:3002')
+          .set('Origin', 'http://localhost:3002')
+          .set('Sec-Fetch-Site', fetchSite)
+        expectSafeDenial(withOrigin)
+
+        expect(mutationCount()).toBe(0)
+      }
+    )
+
+    it('allows Sec-Fetch-Site: same-origin and explicitly allowedOrigins override', async () => {
+      const { app, mutationCount } = createApp()
+      const sameOrigin = await request(app)
+        .post('/api/pptx/import')
+        .set('Host', 'localhost:3002')
+        .set('Origin', 'http://localhost:3002')
+        .set('Sec-Fetch-Site', 'same-origin')
+      expect(sameOrigin.status).toBe(202)
+      expect(mutationCount()).toBe(1)
+
+      const configured = createApp({ allowedOrigins: ['http://localhost:3002'] })
+      const explicitAllowed = await request(configured.app)
+        .post('/api/pptx/import')
+        .set('Host', 'localhost:3002')
+        .set('Origin', 'http://localhost:3002')
+        .set('Sec-Fetch-Site', 'cross-site')
+      expect(explicitAllowed.status).toBe(202)
+      expect(configured.mutationCount()).toBe(1)
+    })
+  })
 })
 
 describe('socket origin policy', () => {
@@ -255,7 +299,7 @@ describe('socket origin policy', () => {
     expect(
       runSocketAllow(allowRequest, {
         headers: { host: 'localhost:3002', origin: 'http://localhost:3002' },
-        socket: { remoteAddress: '127.0.0.1' },
+        socket: { remoteAddress: '127.0.0.1', localAddress: '127.0.0.1' },
       })
     ).toEqual({ err: null, allowed: true })
 
@@ -263,6 +307,13 @@ describe('socket origin policy', () => {
       runSocketAllow(allowRequest, {
         headers: { host: '192.168.1.20:3002', origin: 'http://192.168.1.20:3002' },
         socket: { remoteAddress: '192.168.1.44' },
+      })
+    ).toEqual({ err: null, allowed: true })
+
+    expect(
+      runSocketAllow(allowRequest, {
+        headers: { host: '192.168.1.20:3002', origin: 'http://192.168.1.20:3002' },
+        socket: { remoteAddress: '192.168.1.44', localAddress: '192.168.1.20' },
       })
     ).toEqual({ err: null, allowed: true })
   })
@@ -276,6 +327,7 @@ describe('socket origin policy', () => {
     ['origin with query', 'http://localhost:3002?a=1'],
     ['origin with whitespace', ' http://localhost:3002'],
     ['non-http scheme', 'file://localhost:3002'],
+    ['scheme mismatch against plain http', 'https://localhost:3002'],
   ])('rejects %s', (_label, origin) => {
     const allowRequest = createSocketAllowRequest()
     expect(
@@ -286,7 +338,39 @@ describe('socket origin policy', () => {
     ).toEqual({ err: 'Origin not allowed', allowed: false })
   })
 
-  it('honors x-forwarded-host only from trustedProxyAddresses', () => {
+  it('enforces scheme equality for encrypted sockets and trusted proxies', () => {
+    const allowRequest = createSocketAllowRequest({
+      trustedProxyAddresses: ['10.0.0.2'],
+    })
+
+    expect(
+      runSocketAllow(allowRequest, {
+        headers: { host: 'localhost:3002', origin: 'https://localhost:3002' },
+        socket: { remoteAddress: '127.0.0.1', localAddress: '127.0.0.1', encrypted: true },
+      })
+    ).toEqual({ err: null, allowed: true })
+
+    expect(
+      runSocketAllow(allowRequest, {
+        headers: { host: 'localhost:3002', origin: 'http://localhost:3002' },
+        socket: { remoteAddress: '127.0.0.1', localAddress: '127.0.0.1', encrypted: true },
+      })
+    ).toEqual({ err: 'Origin not allowed', allowed: false })
+
+    expect(
+      runSocketAllow(allowRequest, {
+        headers: {
+          host: 'internal:3002',
+          'x-forwarded-host': 'slides.local:3002',
+          'x-forwarded-proto': 'http',
+          origin: 'https://slides.local:3002',
+        },
+        socket: { remoteAddress: '10.0.0.2' },
+      })
+    ).toEqual({ err: 'Origin not allowed', allowed: false })
+  })
+
+  it('honors x-forwarded-host and x-forwarded-proto only from trustedProxyAddresses', () => {
     const allowRequest = createSocketAllowRequest({
       trustedProxyAddresses: ['10.0.0.2'],
     })
@@ -296,6 +380,7 @@ describe('socket origin policy', () => {
         headers: {
           host: 'internal:3002',
           'x-forwarded-host': 'slides.local:3002',
+          'x-forwarded-proto': 'https',
           origin: 'https://slides.local:3002',
         },
         socket: { remoteAddress: '::ffff:10.0.0.2' },
@@ -307,11 +392,91 @@ describe('socket origin policy', () => {
         headers: {
           host: 'localhost:3002',
           'x-forwarded-host': 'slides.local:3002',
+          'x-forwarded-proto': 'https',
           origin: 'https://slides.local:3002',
         },
         socket: { remoteAddress: '10.0.0.99' },
       })
     ).toEqual({ err: 'Origin not allowed', allowed: false })
+  })
+
+  it.each([
+    [
+      'comma in x-forwarded-host',
+      { 'x-forwarded-host': 'slides.local:3002, evil.example', 'x-forwarded-proto': 'https' },
+    ],
+    [
+      'whitespace in x-forwarded-host',
+      { 'x-forwarded-host': ' slides.local:3002', 'x-forwarded-proto': 'https' },
+    ],
+    [
+      'comma in x-forwarded-proto',
+      { 'x-forwarded-host': 'slides.local:3002', 'x-forwarded-proto': 'https, http' },
+    ],
+    [
+      'whitespace in x-forwarded-proto',
+      { 'x-forwarded-host': 'slides.local:3002', 'x-forwarded-proto': 'https ' },
+    ],
+  ])('rejects %s', (_label, forwardedHeaders) => {
+    const allowRequest = createSocketAllowRequest({
+      trustedProxyAddresses: ['10.0.0.2'],
+    })
+    expect(
+      runSocketAllow(allowRequest, {
+        headers: {
+          host: 'internal:3002',
+          ...forwardedHeaders,
+          origin: 'https://slides.local:3002',
+        },
+        socket: { remoteAddress: '10.0.0.2' },
+      })
+    ).toEqual({ err: 'Origin not allowed', allowed: false })
+  })
+
+  it('blocks DNS rebinding hosts against loopback sockets while allowing trusted proxy and custom allowedHosts', () => {
+    const defaultAllow = createSocketAllowRequest()
+
+    expect(
+      runSocketAllow(defaultAllow, {
+        headers: { host: 'rebind.attacker:3002', origin: 'http://rebind.attacker:3002' },
+        socket: { remoteAddress: '127.0.0.1', localAddress: '127.0.0.1' },
+      })
+    ).toEqual({ err: 'Origin not allowed', allowed: false })
+
+    expect(
+      runSocketAllow(defaultAllow, {
+        headers: { host: 'rebind.attacker:3002', origin: 'http://rebind.attacker:3002' },
+        socket: { remoteAddress: '::1', localAddress: '::1' },
+      })
+    ).toEqual({ err: 'Origin not allowed', allowed: false })
+
+    const customAllow = createSocketAllowRequest({ allowedHosts: ['dev.local'] })
+    expect(
+      runSocketAllow(customAllow, {
+        headers: { host: 'dev.local:3002', origin: 'http://dev.local:3002' },
+        socket: { remoteAddress: '127.0.0.1', localAddress: '127.0.0.1' },
+      })
+    ).toEqual({ err: null, allowed: true })
+
+    expect(
+      runSocketAllow(customAllow, {
+        headers: { host: 'rebind.attacker:3002', origin: 'http://rebind.attacker:3002' },
+        socket: { remoteAddress: '127.0.0.1' },
+      })
+    ).toEqual({ err: 'Origin not allowed', allowed: false })
+
+    const proxyAllow = createSocketAllowRequest({ trustedProxyAddresses: ['127.0.0.1'] })
+    expect(
+      runSocketAllow(proxyAllow, {
+        headers: {
+          host: '127.0.0.1:3002',
+          'x-forwarded-host': 'slides.example',
+          'x-forwarded-proto': 'https',
+          origin: 'https://slides.example',
+        },
+        socket: { remoteAddress: '127.0.0.1', localAddress: '127.0.0.1' },
+      })
+    ).toEqual({ err: null, allowed: true })
   })
 
   it('allows explicitly configured allowedOrigins', () => {

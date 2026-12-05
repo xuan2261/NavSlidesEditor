@@ -44,9 +44,18 @@ function assertPrivateEditorOrigin(req, { allowReadNavigation = false } = {}) {
     } catch {
       throw originError()
     }
+    let decodedPathname
+    try {
+      decodedPathname = decodeURIComponent(refererUrl.pathname)
+    } catch {
+      throw originError()
+    }
+    const untrustedRefererRe =
+      /^\/+(?:share|live|remote|speaker|player|game|api\/presentations\/[^/]+\/present)(?:\/|$)/iu
     if (
       refererUrl.origin !== parsed.origin ||
-      /^\/(?:share|live|remote|speaker|player|game)(?:\/|$)/u.test(refererUrl.pathname)
+      untrustedRefererRe.test(refererUrl.pathname) ||
+      untrustedRefererRe.test(decodedPathname)
     ) {
       throw originError()
     }

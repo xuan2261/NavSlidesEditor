@@ -5,7 +5,9 @@ const router = express.Router()
 function respond(res, settings) {
   const ai = { ...(settings.ai || {}) }
   if (ai.apiKey) ai.apiKey = '***configured***'
-  return res.set('ETag', `"${settings.settingsRevision}"`).json({ ...settings, ai })
+  const payload = { ...settings, ai }
+  if (payload.aiApiKey) payload.aiApiKey = '***configured***'
+  return res.set('ETag', `"${settings.settingsRevision}"`).json(payload)
 }
 
 router.get('/', async (req, res, next) => {
@@ -20,11 +22,13 @@ router.get('/', async (req, res, next) => {
 router.put('/', async (req, res, next) => {
   try {
     const header = req.get('If-Match')
-    if (header === undefined) return res.status(428).json({ error: 'If-Match settings revision is required' })
+    if (header === undefined)
+      return res.status(428).json({ error: 'If-Match settings revision is required' })
     if (!/^"\d+"$/.test(header) || !Number.isSafeInteger(Number(header.slice(1, -1)))) {
       return res.status(400).json({ error: 'If-Match must be a quoted integer settings revision' })
     }
-    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
+    const body =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
     if (Object.hasOwn(body, 'settingsRevision')) {
       return res.status(400).json({ error: 'settingsRevision is server-owned' })
     }
@@ -36,6 +40,9 @@ router.put('/', async (req, res, next) => {
         if (incoming.apiKey === '***configured***' || incoming.apiKey === undefined) {
           result.ai.apiKey = existing.ai?.apiKey
         }
+      }
+      if (body.aiApiKey === '***configured***') {
+        result.aiApiKey = existing.aiApiKey
       }
       return result
     })

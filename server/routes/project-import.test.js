@@ -106,4 +106,23 @@ describe('project import routes', () => {
     expect(published.status).toBe(201)
     expect(published.body).toMatchObject({ status: 'committed' })
   })
+
+  it.each([
+    '/SHARE/abc',
+    '/Live/ROOM1',
+    '/%73hare/abc',
+    '/api/presentations/1/present',
+    '/API/Presentations/1/PRESENT',
+  ])('rejects untrusted Referer path %s', async (refererPath) => {
+    const response = await request(app)
+      .post('/api/project-imports/preflight')
+      .set('Host', 'localhost')
+      .set('Origin', 'http://localhost')
+      .set('Referer', `http://localhost${refererPath}`)
+      .set('Sec-Fetch-Site', 'same-origin')
+      .attach('file', await deck(), 'deck.navslides')
+
+    expect(response.status).toBe(403)
+    expect(response.body.code).toBe('PROJECT_IMPORT_ORIGIN_REJECTED')
+  })
 })
