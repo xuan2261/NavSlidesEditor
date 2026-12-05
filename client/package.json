@@ -9,7 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@radix-ui/react-tabs": "^1.1.13",
+    "@radix-ui/react-tabs": "^1.2.1",
     "@tiptap/core": "3.35.1",
     "@tiptap/extension-color": "3.35.1",
     "@tiptap/extension-font-family": "3.35.1",
