@@ -182,23 +182,25 @@ describe('semantic output client caller contract', () => {
     const original = document.createElement.bind(document)
     let frame
     const dispose = vi.fn()
+    const handle = { state: 'error', ready: Promise.reject(new Error('font mismatch')), dispose }
+    handle.ready.catch(() => {})
     vi.spyOn(document, 'createElement').mockImplementation((tag) => {
       const element = original(tag)
-      if (tag === 'iframe') frame = element
+      if (tag === 'iframe') {
+        frame = element
+        Object.defineProperty(element, 'contentWindow', {
+          configurable: true,
+          value: { __navslidesSemanticOutput: handle },
+        })
+        Object.defineProperty(element, 'contentDocument', {
+          configurable: true,
+          value: { defaultView: element.contentWindow },
+        })
+      }
       return element
     })
     const pending = validateSemanticOutputHTML('<p>semantic</p>')
-    const handle = { state: 'error', ready: Promise.reject(new Error('font mismatch')), dispose }
-    handle.ready.catch(() => {})
-    Object.defineProperty(frame, 'contentWindow', {
-      configurable: true,
-      value: { __navslidesSemanticOutput: handle },
-    })
-    Object.defineProperty(frame, 'contentDocument', {
-      configurable: true,
-      value: { defaultView: frame.contentWindow },
-    })
-    frame.onload()
+    frame.onload?.()
     await expect(pending).rejects.toThrow('font mismatch')
     expect(dispose).toHaveBeenCalledOnce()
     expect(frame.isConnected).toBe(false)
