@@ -33,7 +33,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "chart.js": "^4.5.1",
+    "chart.js": "^4.6.2",
     "d3": "^7.9.2",
     "highlight.js": "^11.11.1",
     "katex": "^0.16.11",
