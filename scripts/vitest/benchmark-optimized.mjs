@@ -21,8 +21,8 @@ import {
 } from './benchmark-support.mjs'
 import { runVitestSample } from './benchmark-runner.mjs'
 
-function runnerClass(facts) {
-  if (process.env.VITEST_RUNNER_CLASS) return process.env.VITEST_RUNNER_CLASS
+function runnerClass(facts, env = process.env) {
+  if (env.VITEST_RUNNER_CLASS) return env.VITEST_RUNNER_CLASS
   // Linux MemTotal excludes hypervisor/kernel-reserved pages (~380-700 MiB on 16 GiB CI VMs),
   // so AWS (15.33 GiB) and Azure (15.62 GiB) ubuntu-latest runners both map to nominal 16gb.
   const memoryGb = Math.ceil(facts.host.totalMemoryBytes / 1024 ** 3)
@@ -31,7 +31,7 @@ function runnerClass(facts) {
     facts.host.arch,
     `${facts.host.logicalCpuCount}cpu`,
     `${memoryGb}gb`,
-    process.env.CI ? 'ci' : 'local',
+    env.CI ? 'ci' : 'local',
   ].join('-')
 }
 
@@ -52,23 +52,68 @@ function defaultOutput(mode) {
   return path.join(repoRoot, '.tmp', `vitest-${mode}-benchmark.json`)
 }
 
+export function resolveTargetRunCount({
+  mode,
+  runCount,
+  configuredBudget = null,
+  budgetAuthority = { valid: false },
+  calibrate = false,
+  enforceRunsEnv = process.env.VITEST_CI_BUDGET_ENFORCE_RUNS,
+}) {
+  const enforcingMeasured =
+    mode === 'ci-budget' &&
+    configuredBudget?.status === 'measured' &&
+    budgetAuthority?.valid === true &&
+    !calibrate
+  if (!enforcingMeasured) {
+    return {
+      enforcingMeasured: false,
+      targetRuns: runCount,
+      enforcementMode: 'full-sample',
+    }
+  }
+  if (enforceRunsEnv == null || enforceRunsEnv === '') {
+    return {
+      enforcingMeasured: true,
+      targetRuns: 1,
+      enforcementMode: 'measured-enforce',
+    }
+  }
+  const trimmed = String(enforceRunsEnv).trim()
+  const parsed = /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > runCount) {
+    throw new Error(`VITEST_CI_BUDGET_ENFORCE_RUNS must be an integer between 1 and ${runCount}`)
+  }
+  return {
+    enforcingMeasured: true,
+    targetRuns: parsed,
+    enforcementMode: 'measured-enforce',
+  }
+}
+
 export function writeBenchmarkReceipt(outputPath, receipt) {
   mkdirSync(path.dirname(outputPath), { recursive: true })
   writeFileSync(outputPath, `${JSON.stringify(receipt, null, 2)}\n`)
   return receipt.valid ? 0 : 2
 }
 
-export async function runOptimizedBenchmark(values) {
+export async function runOptimizedBenchmark(values, deps = {}) {
+  const env = deps.env || process.env
+  const readFacts = deps.captureFacts || captureFacts
+  const discoverFiles = deps.discoverVitestFiles || discoverVitestFiles
+  const buildTopology = deps.buildVitestTopology || buildVitestTopology
+  const runSample = deps.runVitestSample || runVitestSample
+
   const mode = values.mode
   const runCount = Number(values.runs || (mode === 'ci-budget' ? 5 : 3))
   const minimum = mode === 'ci-budget' ? 5 : 3
   if (!Number.isInteger(runCount) || runCount < minimum) {
     throw new Error(`--runs must be at least ${minimum} for ${mode}`)
   }
-  const facts = captureFacts()
+  const facts = readFacts()
   const configPath = path.join(repoRoot, 'vitest.config.mjs')
   const configHash = hashFile(configPath)
-  const topology = buildVitestTopology({ files: discoverVitestFiles() })
+  const topology = buildTopology({ files: discoverFiles() })
   let inventory = currentInventory(topology)
   let extraArgs = []
   let frozenInventoryPath = null
@@ -78,7 +123,7 @@ export async function runOptimizedBenchmark(values) {
     const frozenReceipt = JSON.parse(readFileSync(frozenInventoryPath, 'utf8'))
     frozenInventoryHash = frozenReceipt.inventory.hash
     const frozenPaths = frozenReceipt.inventory.files.map((entry) => entry.path)
-    const frozenTopology = buildVitestTopology({ files: frozenPaths })
+    const frozenTopology = buildTopology({ files: frozenPaths })
     inventory = currentInventory(frozenTopology)
     assertFrozenInventory(frozenReceipt, inventory)
     const frozenSet = new Set(frozenPaths)
@@ -87,7 +132,11 @@ export async function runOptimizedBenchmark(values) {
       .flatMap((entry) => ['--exclude', entry.path])
   }
   const laneByPath = new Map(topology.files.map((entry) => [entry.path, entry.lane]))
-  const rawRoot = path.join(repoRoot, '.tmp', `vitest-${mode}-raw`)
+  const rawRoot = values['raw-dir']
+    ? path.resolve(repoRoot, values['raw-dir'])
+    : values.rawDir
+      ? path.resolve(repoRoot, values.rawDir)
+      : path.join(repoRoot, '.tmp', `vitest-${mode}-raw`)
   mkdirSync(rawRoot, { recursive: true })
   const subject = {
     commit: facts.commit,
@@ -102,12 +151,12 @@ export async function runOptimizedBenchmark(values) {
     frozenInventoryPath: frozenInventoryPath
       ? path.relative(repoRoot, frozenInventoryPath).replaceAll('\\', '/')
       : null,
-    runnerClass: runnerClass(facts),
+    runnerClass: runnerClass(facts, env),
     versions: facts.versions,
     host: facts.host,
     browserInstallation: facts.browserInstallation,
   }
-  const ciEquivalent = process.env.CI === 'true' || process.env.VITEST_CI_EQUIVALENT === '1'
+  const ciEquivalent = env.CI === 'true' || env.VITEST_CI_EQUIVALENT === '1'
   const budgetAuthority = evaluateBudgetAuthority({
     dirty: subject.dirty,
     ciEquivalent,
@@ -143,6 +192,14 @@ export async function runOptimizedBenchmark(values) {
       preflightEnforced = precheck.enforced
     }
   }
+  const { targetRuns, enforcementMode } = resolveTargetRunCount({
+    mode,
+    runCount,
+    configuredBudget,
+    budgetAuthority,
+    calibrate: Boolean(values.calibrate),
+    enforceRunsEnv: env.VITEST_CI_BUDGET_ENFORCE_RUNS,
+  })
   const runs = []
   if (preflightBlockers.length > 0) {
     // Keep a marker inside rawRoot so CI artifact upload (`if-no-files-found: error`) always succeeds.
@@ -151,8 +208,8 @@ export async function runOptimizedBenchmark(values) {
       `${JSON.stringify({ blockers: preflightBlockers }, null, 2)}\n`
     )
   } else {
-    for (let index = 1; index <= runCount; index += 1) {
-      const sample = await runVitestSample({
+    for (let index = 1; index <= targetRuns; index += 1) {
+      const sample = await runSample({
         label: `${mode}-run-${index}`,
         rawRoot,
         extraArgs,
@@ -255,14 +312,20 @@ export async function runOptimizedBenchmark(values) {
     kind: `vitest-${mode}-benchmark`,
     capturedAt: new Date().toISOString(),
     subject,
-    protocol: { requestedRuns: runCount, completedRuns: runs.length, serialSamples: true },
+    protocol: {
+      requestedRuns: runCount,
+      targetRuns,
+      completedRuns: runs.length,
+      enforcementMode,
+      serialSamples: true,
+    },
     runs,
     ...summary,
     executionInventory,
     comparison,
     budget,
     valid:
-      runs.length === runCount &&
+      runs.length === targetRuns &&
       summary.green &&
       executionInventory.valid &&
       (comparison?.protocolCompatible ?? true) &&
@@ -319,4 +382,5 @@ export async function runOptimizedBenchmark(values) {
     }
     process.exitCode = receiptExitCode
   }
+  return { receipt, exitCode: receiptExitCode }
 }
