@@ -1,3 +1,5 @@
+const net = require('net')
+
 const LOCAL_MUTATION_INGRESS_DENIAL_CODE = 'local-mutation-ingress-denied'
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
@@ -34,7 +36,10 @@ const MUTATION_ROUTE_FAMILIES = Object.freeze([
 
 function csv(value, fallback = []) {
   if (value === undefined || value === '') return fallback
-  return String(value).split(',').map((item) => item.trim()).filter(Boolean)
+  return String(value)
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
 }
 
 function parseBoolean(value, fallback) {
@@ -43,11 +48,22 @@ function parseBoolean(value, fallback) {
 }
 
 function normalizeAddress(value) {
-  return String(value).toLowerCase().replace(/^::ffff:/, '')
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^::ffff:/, '')
+}
+
+function isLoopbackAddress(address) {
+  if (!address) return false
+  const normalized = normalizeAddress(address)
+  if (normalized === '::1' || normalized === '127.0.0.1') return true
+  return net.isIPv4(normalized) && normalized.startsWith('127.')
 }
 
 function parseHost(value) {
-  if (typeof value !== 'string' || !value || value.includes(',') || /[\s/?#@]/.test(value)) return null
+  if (typeof value !== 'string' || !value || value.includes(',') || /[\s/?#@]/.test(value))
+    return null
   try {
     const url = new URL(`http://${value}`)
     if (url.username || url.password || url.pathname !== '/' || url.search || url.hash) return null
@@ -58,11 +74,26 @@ function parseHost(value) {
 }
 
 function parseOrigin(value) {
-  if (typeof value !== 'string' || !value || value === 'null' || value.includes(',') || /\s/.test(value)) return null
+  if (
+    typeof value !== 'string' ||
+    !value ||
+    value === 'null' ||
+    value.includes(',') ||
+    /\s/.test(value)
+  )
+    return null
   try {
     const url = new URL(value)
-    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
-      url.pathname !== '/' || url.search || url.hash || url.origin !== value) return null
+    if (
+      !['http:', 'https:'].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      url.pathname !== '/' ||
+      url.search ||
+      url.hash ||
+      url.origin !== value
+    )
+      return null
     return url.origin
   } catch {
     return null
@@ -70,8 +101,12 @@ function parseOrigin(value) {
 }
 
 function hostMatches(host, allowedHost) {
-  return host && allowedHost && host.hostname === allowedHost.hostname &&
+  return (
+    host &&
+    allowedHost &&
+    host.hostname === allowedHost.hostname &&
     (allowedHost.port === null || allowedHost.port === host.port)
+  )
 }
 
 function originFor(protocol, host) {
@@ -86,14 +121,26 @@ function safeDeny(res) {
 }
 
 function createLocalMutationIngressPolicy(options = {}) {
-  const allowedHosts = (options.allowedHosts || csv(process.env.NAVSLIDES_LOCAL_ALLOWED_HOSTS,
-    ['localhost', '127.0.0.1', '[::1]'])).map(parseHost).filter(Boolean)
-  const allowedOrigins = (options.allowedOrigins || csv(process.env.NAVSLIDES_LOCAL_ALLOWED_ORIGINS))
-    .map(parseOrigin).filter(Boolean)
-  const trustedProxyAddresses = new Set((options.trustedProxyAddresses ||
-    csv(process.env.NAVSLIDES_TRUSTED_PROXY_ADDRESSES)).map(normalizeAddress))
-  const allowMissingOrigin = options.allowMissingOrigin ??
-    parseBoolean(process.env.NAVSLIDES_ALLOW_MISSING_ORIGIN, true)
+  const allowedHosts = (
+    options.allowedHosts ||
+    csv(process.env.NAVSLIDES_LOCAL_ALLOWED_HOSTS, ['localhost', '127.0.0.1', '[::1]'])
+  )
+    .map(parseHost)
+    .filter(Boolean)
+  const allowedOrigins = (
+    options.allowedOrigins || csv(process.env.NAVSLIDES_LOCAL_ALLOWED_ORIGINS)
+  )
+    .map(parseOrigin)
+    .filter(Boolean)
+  const trustedProxyAddresses = new Set(
+    (options.trustedProxyAddresses || csv(process.env.NAVSLIDES_TRUSTED_PROXY_ADDRESSES)).map(
+      normalizeAddress
+    )
+  )
+  const allowMissingOrigin =
+    options.allowMissingOrigin ?? parseBoolean(process.env.NAVSLIDES_ALLOW_MISSING_ORIGIN, true)
+  const requireLoopback =
+    options.requireLoopback ?? parseBoolean(process.env.NAVSLIDES_REQUIRE_LOOPBACK_MUTATIONS, false)
 
   return (req, res, next) => {
     const requestPath = typeof req.path === 'string' ? req.path.toLowerCase() : ''
@@ -101,29 +148,37 @@ function createLocalMutationIngressPolicy(options = {}) {
 
     const remoteAddress = normalizeAddress(req.socket?.remoteAddress)
     const trustedProxy = trustedProxyAddresses.has(remoteAddress)
-    const requestedHost = trustedProxy && req.get('x-forwarded-host')
-      ? req.get('x-forwarded-host')
-      : req.get('host')
+    if (requireLoopback && !trustedProxy && !isLoopbackAddress(remoteAddress)) return safeDeny(res)
+    const requestedHost =
+      trustedProxy && req.get('x-forwarded-host') ? req.get('x-forwarded-host') : req.get('host')
     const host = parseHost(requestedHost)
     if (!allowedHosts.some((allowedHost) => hostMatches(host, allowedHost))) return safeDeny(res)
 
     const forwardedProtocol = trustedProxy ? req.get('x-forwarded-proto') : null
     const protocol = forwardedProtocol || 'http'
-    if (!['http', 'https'].includes(protocol) || (forwardedProtocol && forwardedProtocol.includes(','))) {
+    if (
+      !['http', 'https'].includes(protocol) ||
+      (forwardedProtocol && forwardedProtocol.includes(','))
+    ) {
       return safeDeny(res)
     }
 
     const rawOrigin = req.get('origin')
     if (!rawOrigin) return allowMissingOrigin ? next() : safeDeny(res)
     const origin = parseOrigin(rawOrigin)
-    if (!origin || origin !== originFor(protocol, host) ||
-      (allowedOrigins.length && !allowedOrigins.includes(origin))) return safeDeny(res)
+    if (
+      !origin ||
+      origin !== originFor(protocol, host) ||
+      (allowedOrigins.length && !allowedOrigins.includes(origin))
+    )
+      return safeDeny(res)
     return next()
   }
 }
 
 module.exports = {
   createLocalMutationIngressPolicy,
+  isLoopbackAddress,
   LOCAL_MUTATION_INGRESS_DENIAL_CODE,
   MUTATION_ROUTE_FAMILIES,
 }
