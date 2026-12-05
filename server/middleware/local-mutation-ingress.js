@@ -164,8 +164,17 @@ function createLocalMutationIngressPolicy(options = {}) {
     }
 
     const rawOrigin = req.get('origin')
+    const origin = rawOrigin ? parseOrigin(rawOrigin) : null
+    const fetchSite = req.get('sec-fetch-site')
+    if (
+      fetchSite !== undefined &&
+      fetchSite !== 'same-origin' &&
+      !(origin && allowedOrigins.includes(origin))
+    ) {
+      return safeDeny(res)
+    }
+
     if (!rawOrigin) return allowMissingOrigin ? next() : safeDeny(res)
-    const origin = parseOrigin(rawOrigin)
     if (
       !origin ||
       origin !== originFor(protocol, host) ||

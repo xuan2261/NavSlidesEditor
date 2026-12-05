@@ -9,8 +9,15 @@ const hash = (value) =>
     .createHash('sha256')
     .update(String(value || ''))
     .digest('hex')
-const validToken = (digest, value) =>
-  typeof value === 'string' && value.length <= 128 && Boolean(digest) && digest === hash(value)
+const validToken = (digest, value) => {
+  if (typeof digest !== 'string' || typeof value !== 'string' || !digest || value.length > 128) {
+    return false
+  }
+  const expected = Buffer.from(digest, 'utf8')
+  const actual = Buffer.from(hash(value), 'utf8')
+  if (expected.length !== actual.length) return false
+  return crypto.timingSafeEqual(expected, actual)
+}
 const isId = (value) => typeof value === 'string' && value.length > 0 && value.length <= 128
 function ownerValue(owner) {
   if (

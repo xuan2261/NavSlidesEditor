@@ -1161,4 +1161,222 @@ describe('exportPptx', () => {
     )
     expect(directSlide.addShape.mock.calls[0][1].rectRadius).toBeCloseTo(0.45, 2)
   })
+
+  it('exports SmartArt diagram, semantic chartDocument, and OMML textbox without grey placeholders or silent drops', async () => {
+    const ommlEquation = {
+      schemaVersion: 1,
+      root: {
+        componentId: 'eq-root',
+        namespaceUri: 'http://schemas.openxmlformats.org/officeDocument/2006/math',
+        type: 'oMath',
+        attributes: [],
+        children: [
+          {
+            componentId: 'eq-r1',
+            namespaceUri: 'http://schemas.openxmlformats.org/officeDocument/2006/math',
+            type: 'r',
+            attributes: [],
+            children: [
+              {
+                componentId: 'eq-t1',
+                namespaceUri: 'http://schemas.openxmlformats.org/officeDocument/2006/math',
+                type: 't',
+                attributes: [],
+                children: [],
+                text: 'E=mc',
+              },
+            ],
+          },
+          {
+            componentId: 'eq-sup',
+            namespaceUri: 'http://schemas.openxmlformats.org/officeDocument/2006/math',
+            type: 'sSup',
+            attributes: [],
+            children: [
+              {
+                componentId: 'eq-base',
+                namespaceUri: 'http://schemas.openxmlformats.org/officeDocument/2006/math',
+                type: 'e',
+                attributes: [],
+                children: [],
+              },
+              {
+                componentId: 'eq-exp',
+                namespaceUri: 'http://schemas.openxmlformats.org/officeDocument/2006/math',
+                type: 'sup',
+                attributes: [],
+                children: [
+                  {
+                    componentId: 'eq-exp-t',
+                    namespaceUri: 'http://schemas.openxmlformats.org/officeDocument/2006/math',
+                    type: 't',
+                    attributes: [],
+                    children: [],
+                    text: '2',
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    }
+
+    const warnings = await exportToPptx({
+      title: 'Semantic PPTX-C1 fidelity',
+      pptxSemantic: {
+        schemaVersion: 1,
+        definitions: {
+          'def-omml-text': {
+            id: 'def-omml-text',
+            kind: 'shape',
+            content: {
+              textDocument: {
+                schemaVersion: 1,
+                componentId: 'tb-1',
+                paragraphs: [
+                  {
+                    componentId: 'p-1',
+                    runs: [
+                      { componentId: 'r-1', kind: 'text', text: 'Energy: ' },
+                      { componentId: 'r-2', kind: 'equation', ommlDocument: ommlEquation },
+                    ],
+                  },
+                ],
+              },
+            },
+          },
+        },
+        instances: {
+          'inst-omml-text': {
+            id: 'inst-omml-text',
+            slideId: 's1',
+            definitionId: 'def-omml-text',
+            overrides: {},
+          },
+        },
+      },
+      slides: [
+        {
+          id: 's1',
+          elements: [
+            {
+              id: 'diag-1',
+              type: 'diagram',
+              x: 20,
+              y: 20,
+              width: 320,
+              height: 120,
+              smartArtDocument: {
+                schemaVersion: 1,
+                componentId: 'sa-1',
+                points: [
+                  { componentId: 'sa-doc', modelId: '0', type: 'doc', properties: [] },
+                  {
+                    componentId: 'sa-n1',
+                    modelId: '1',
+                    type: 'node',
+                    properties: [],
+                    textDocument: {
+                      schemaVersion: 1,
+                      componentId: 'sa-t1',
+                      paragraphs: [
+                        {
+                          componentId: 'sa-p1',
+                          runs: [{ componentId: 'sa-r1', kind: 'text', text: 'Step 1' }],
+                        },
+                      ],
+                    },
+                  },
+                ],
+                connections: [],
+                relationships: [],
+              },
+            },
+            {
+              id: 'chart-sem-1',
+              type: 'chart',
+              x: 360,
+              y: 20,
+              width: 360,
+              height: 220,
+              chartDocument: {
+                schemaVersion: 1,
+                source: { partUri: 'ppt/charts/chart1.xml', ownerDefinitionId: 'chart-sem-1' },
+                options: {},
+                plots: [
+                  {
+                    id: 'plot-1',
+                    family: 'barChart',
+                    axisIds: ['1', '2'],
+                    options: {},
+                    series: [
+                      {
+                        id: 's1',
+                        index: 0,
+                        order: 0,
+                        options: {},
+                        data: {
+                          tx: { kind: 'text', value: 'Sales' },
+                          cat: {
+                            kind: 'strRef',
+                            cache: {
+                              count: 2,
+                              points: [
+                                { index: 0, value: '2025' },
+                                { index: 1, value: '2026' },
+                              ],
+                            },
+                          },
+                          val: {
+                            kind: 'numRef',
+                            cache: {
+                              count: 2,
+                              points: [
+                                { index: 0, value: 12 },
+                                { index: 1, value: 24 },
+                              ],
+                            },
+                          },
+                        },
+                      },
+                    ],
+                  },
+                ],
+                axes: [
+                  { id: '1', kind: 'catAx', options: { axPos: 'b' }, scaling: {} },
+                  { id: '2', kind: 'valAx', options: { axPos: 'l' }, scaling: {} },
+                ],
+              },
+            },
+            {
+              id: 'text-omml-1',
+              type: 'text',
+              pptxInstanceId: 'inst-omml-text',
+              x: 20,
+              y: 180,
+              width: 320,
+              height: 60,
+            },
+          ],
+        },
+      ],
+    })
+
+    expect(slides[0].addImage).toHaveBeenCalledTimes(1)
+    expect(slides[0].addImage.mock.calls[0][0].data).toMatch(
+      /^data:image\/(?:png|svg\+xml);base64,/
+    )
+    expect(slides[0].addChart).toHaveBeenCalledTimes(1)
+    expect(slides[0].addChart.mock.calls[0][0]).toBe('bar')
+    expect(slides[0].addChart.mock.calls[0][1]).toEqual([
+      { name: 'Sales', labels: ['2025', '2026'], values: [12, 24] },
+    ])
+    expect(slides[0].addText).toHaveBeenCalledTimes(1)
+    const exportedText = JSON.stringify(slides[0].addText.mock.calls[0][0])
+    expect(exportedText).toContain('Energy: ')
+    expect(exportedText).toContain('E=mc^2')
+    expect(warnings.join('\n')).not.toContain('placeholder for diagram')
+    expect(warnings.join('\n')).not.toContain('export failed')
+  })
 })

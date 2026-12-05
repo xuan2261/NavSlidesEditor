@@ -2,6 +2,17 @@ const express = require('express')
 const { readShareTokens, readAnalytics, withAnalytics } = require('../services/storage')
 
 const router = express.Router()
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+const VALID_ID_RE = /^[a-zA-Z0-9_-]{1,200}$/
+
+function isValidAnalyticsId(id) {
+  return typeof id === 'string' && VALID_ID_RE.test(id) && !FORBIDDEN_KEYS.has(id)
+}
+
+router.param('id', (req, res, next, val) => {
+  if (!isValidAnalyticsId(val)) return res.status(400).json({ error: 'Invalid ID format' })
+  next()
+})
 
 function getReferrerHost(value) {
   if (!value) return ''
@@ -14,7 +25,13 @@ function getReferrerHost(value) {
 }
 
 function getLinkLabel(token, shareTokens) {
-  const tokenData = shareTokens[token]
+  const tokenData =
+    typeof token === 'string' &&
+    !FORBIDDEN_KEYS.has(token) &&
+    shareTokens &&
+    Object.hasOwn(shareTokens, token)
+      ? shareTokens[token]
+      : null
   if (tokenData && typeof tokenData === 'object' && tokenData.name) {
     return String(tokenData.name).slice(0, 200)
   }
@@ -23,8 +40,9 @@ function getLinkLabel(token, shareTokens) {
 
 // Record a view event (called internally from share route)
 async function recordView(presentationId, token, referrer = '') {
+  if (!isValidAnalyticsId(presentationId)) return
   await withAnalytics((analytics) => {
-    if (!analytics[presentationId]) {
+    if (!Object.hasOwn(analytics, presentationId) || !analytics[presentationId]) {
       analytics[presentationId] = { totalViews: 0, events: [] }
     }
     analytics[presentationId].totalViews++
@@ -45,8 +63,11 @@ async function recordView(presentationId, token, referrer = '') {
 // analytics capabilities.
 router.get('/:id', async (req, res) => {
   try {
+    const id = req.params.id
+    if (!isValidAnalyticsId(id)) return res.status(400).json({ error: 'Invalid ID format' })
     const [analytics, shareTokens] = await Promise.all([readAnalytics(), readShareTokens()])
-    const data = analytics[req.params.id] || { totalViews: 0, events: [] }
+    const data =
+      Object.hasOwn(analytics, id) && analytics[id] ? analytics[id] : { totalViews: 0, events: [] }
     const events = Array.isArray(data.events) ? data.events : []
 
     const dailyMap = new Map()

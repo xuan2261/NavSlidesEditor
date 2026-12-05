@@ -71,13 +71,22 @@ router.get('/', async (req, res, next) => {
   }
 })
 
+const FORBIDDEN_MEDIA_IDS = new Set(['__proto__', 'constructor', 'prototype'])
+
+function isValidMediaId(id) {
+  return isSafeUploadFilename(id) && id.length <= 255 && !FORBIDDEN_MEDIA_IDS.has(id)
+}
+
 // PUT /api/media/:id — update tags/name
 router.put('/:id', async (req, res, next) => {
   try {
+    if (!isValidMediaId(req.params.id)) {
+      return res.status(400).json({ error: 'Invalid media ID' })
+    }
     await withMediaDb((db) => {
       const records = Array.isArray(db) ? db : []
       const idx = records.findIndex((m) => m.id === req.params.id || m.filename === req.params.id)
-      const update = { tags: req.body.tags, originalName: req.body.originalName }
+      const update = { tags: req.body?.tags, originalName: req.body?.originalName }
 
       if (idx >= 0) {
         records[idx] = { ...records[idx], ...update }
@@ -104,7 +113,7 @@ router.put('/:id', async (req, res, next) => {
 router.delete('/:filename', async (req, res, next) => {
   try {
     const key = req.params.filename
-    if (!isSafeUploadFilename(key)) {
+    if (!isValidMediaId(key)) {
       return res.status(400).json({ error: 'Invalid filename' })
     }
     let targetFilename = key

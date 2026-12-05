@@ -148,8 +148,18 @@ app.get('/health/ready', (_req, res) => {
 })
 
 // ── Security: UUID validation for :id and :snapshotId params ─────────────────
+const FORBIDDEN_PROTOTYPE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
 function isValidId(id) {
-  return typeof id === 'string' && /^[a-zA-Z0-9_-]+$/.test(id)
+  return typeof id === 'string' && /^[a-zA-Z0-9_-]+$/.test(id) && !FORBIDDEN_PROTOTYPE_KEYS.has(id)
+}
+
+function isValidShareToken(token) {
+  return (
+    typeof token === 'string' &&
+    /^[a-zA-Z0-9_-]{1,128}$/.test(token) &&
+    !FORBIDDEN_PROTOTYPE_KEYS.has(token)
+  )
 }
 
 app.param('id', (req, res, next, val) => {
@@ -310,10 +320,12 @@ app.use('/api/analytics', require('./routes/analytics'))
 // Single-token DELETE
 app.delete('/api/shares/:token', async (req, res) => {
   try {
+    const token = req.params.token
+    if (!isValidShareToken(token)) return res.status(404).json({ error: 'Token not found' })
     // Atomic RMW (I-R5.1): existence check + delete under one lock.
     const existed = await withShareTokens((tokens) => {
-      if (!tokens[req.params.token]) return false
-      delete tokens[req.params.token]
+      if (!isValidShareToken(token) || !Object.hasOwn(tokens, token) || !tokens[token]) return false
+      delete tokens[token]
       return true
     })
     if (!existed) return res.status(404).json({ error: 'Token not found' })
@@ -341,11 +353,12 @@ async function renderShareView(presentationId, req, res) {
   const semanticOutputResources = await prepareSemanticOutputResources(resolved.presentation)
 
   // Keep html embeds trusted and programmable in share mode too.
-  // We only normalize customCSS risky URL/expression patterns.
+  // We only normalize customCSS risky URL/expression/@import patterns.
   const sanitized = JSON.parse(JSON.stringify(resolved.presentation))
-  // Sanitize customCSS to prevent expression() / javascript: injection
-  if (sanitized.customCSS) {
+  // Sanitize customCSS to prevent @import / expression() / javascript: injection
+  if (typeof sanitized.customCSS === 'string' && sanitized.customCSS) {
     sanitized.customCSS = sanitized.customCSS
+      .replace(/@import\b(?:"[^"]*"|'[^']*'|[^;"'])*(?:;|$)/gi, '/* blocked */')
       .replace(/expression\s*\(/gi, '/* blocked */(')
       .replace(/javascript\s*:/gi, '/* blocked */:')
       .replace(/url\s*\(\s*['"]?\s*javascript/gi, 'url(/* blocked */')
@@ -369,8 +382,9 @@ function canViewShare(tokenData) {
 }
 
 async function incrementShareViews(token) {
+  if (!isValidShareToken(token)) return null
   return withShareTokens((tokens) => {
-    let tokenData = tokens[token]
+    let tokenData = isValidShareToken(token) && Object.hasOwn(tokens, token) ? tokens[token] : null
     if (!tokenData) return null
     if (typeof tokenData === 'string') {
       tokenData = { presentationId: tokenData, views: 0 }
@@ -384,8 +398,10 @@ async function incrementShareViews(token) {
 // Verify password for protected link
 app.post('/share/:token/verify', async (req, res) => {
   try {
+    const token = req.params.token
+    if (!isValidShareToken(token)) return res.status(404).json({ error: 'Token not found' })
     const tokens = await readShareTokens()
-    let tokenData = tokens[req.params.token]
+    let tokenData = Object.hasOwn(tokens, token) ? tokens[token] : null
 
     // Normalize if legacy string
     if (typeof tokenData === 'string') tokenData = { presentationId: tokenData }
@@ -393,7 +409,7 @@ app.post('/share/:token/verify', async (req, res) => {
     if (!canViewShare(tokenData)) return res.status(403).json({ error: 'Link expired' })
 
     if (tokenData.password) {
-      if (!req.body.password) return res.status(401).json({ error: 'Password required' })
+      if (!req.body?.password) return res.status(401).json({ error: 'Password required' })
       const isValid = await bcrypt.compare(req.body.password, tokenData.password)
       if (!isValid) return res.status(401).json({ error: 'Invalid password' })
     }
@@ -408,8 +424,12 @@ app.post('/share/:token/verify', async (req, res) => {
 // GET: show password form if protected, otherwise render presentation
 app.get('/share/:token', async (req, res) => {
   try {
+    const token = req.params.token
+    if (!isValidShareToken(token)) {
+      return res.status(404).send('Presentation not found or sharing disabled')
+    }
     const tokens = await readShareTokens()
-    let tokenData = tokens[req.params.token]
+    let tokenData = Object.hasOwn(tokens, token) ? tokens[token] : null
 
     // Normalize if legacy string
     if (typeof tokenData === 'string') {
@@ -436,12 +456,12 @@ app.get('/share/:token', async (req, res) => {
     }
 
     // Increment views safely
-    const updatedTokenData = await incrementShareViews(req.params.token)
+    const updatedTokenData = await incrementShareViews(token)
     if (!updatedTokenData) return res.status(404).send('Presentation not found or sharing disabled')
 
     // Record analytics
     try {
-      await recordView(updatedTokenData.presentationId, req.params.token, req.get('referer') || '')
+      await recordView(updatedTokenData.presentationId, token, req.get('referer') || '')
     } catch {}
 
     await renderShareView(updatedTokenData.presentationId, req, res)
@@ -453,8 +473,10 @@ app.get('/share/:token', async (req, res) => {
 // POST /share/:token — password verification via form body (not URL query)
 app.post('/share/:token', async (req, res) => {
   try {
+    const token = req.params.token
+    if (!isValidShareToken(token)) return res.status(404).send('Not found')
     const tokens = await readShareTokens()
-    let tokenData = tokens[req.params.token]
+    let tokenData = Object.hasOwn(tokens, token) ? tokens[token] : null
     if (typeof tokenData === 'string') tokenData = { presentationId: tokenData }
     if (!tokenData) return res.status(404).send('Not found')
     if (!canViewShare(tokenData)) return res.status(403).send('This link has expired')
@@ -462,21 +484,21 @@ app.post('/share/:token', async (req, res) => {
     // Token has no stored password: nothing to verify against. Bounce back to the
     // GET handler, which renders the deck directly (avoids bcrypt.compare on undefined → 500).
     if (!tokenData.password) {
-      return res.redirect(`/share/${req.params.token}`)
+      return res.redirect(`/share/${token}`)
     }
 
     const pwd = req.body?.pwd
     if (!pwd || !(await bcrypt.compare(pwd, tokenData.password))) {
-      return res.redirect(`/share/${req.params.token}`) // back to form
+      return res.redirect(`/share/${token}`) // back to form
     }
 
     // Increment views safely
-    const updatedTokenData = await incrementShareViews(req.params.token)
+    const updatedTokenData = await incrementShareViews(token)
     if (!updatedTokenData) return res.status(404).send('Not found')
 
     // Record analytics
     try {
-      await recordView(updatedTokenData.presentationId, req.params.token, req.get('referer') || '')
+      await recordView(updatedTokenData.presentationId, token, req.get('referer') || '')
     } catch {}
 
     await renderShareView(updatedTokenData.presentationId, req, res)

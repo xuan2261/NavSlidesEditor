@@ -4,6 +4,7 @@ import { normalizeLatexForRender } from 'revealjs-shared'
 import { Button, useModalFocusTrap } from '../components/ui'
 import { isBackdropClick } from '../lib/utils'
 import LatexSymbolPalette from './latex-symbol-palette'
+import { generateLatexIframeHtml } from './canvas/element-renderers/latex-element-renderer'
 
 function getLatexError(content, hasTikz) {
   const normalized = normalizeLatexForRender(content)
@@ -38,21 +39,14 @@ export default function LatexEditorModal({ state, onChange, onApply, onCancel })
   if (!isOpen) return null
 
   const content = state.content || ''
-  const fontSize = state.fontSize || 16
-  const textColor = state.textColor || state.fontColor || '#ffffff'
   const hasTikz = /\\begin\{tikzpicture\}/.test(content)
-  const previewContent = hasTikz ? content : normalizeLatexForRender(content)
   const parseError = getLatexError(content, hasTikz)
-  const tikzScript = hasTikz
-    ? `<link rel="stylesheet" type="text/css" href="/vendor/tikzjax/fonts.css"><script src="/vendor/tikzjax/tikzjax.js"></script>`
-    : ''
-  let bodyContent
-  if (hasTikz) {
-    bodyContent = `<script type="text/tikz" data-disable-cache="true">${content.replace(/<\//gi, '\\u003c/')}</script>`
-  } else {
-    bodyContent = `<div id="math"></div><script>try{katex.render(${JSON.stringify(previewContent).replace(/</g, '\\u003c')},document.getElementById('math'),{displayMode:true,throwOnError:false})}catch(e){document.getElementById('math').textContent=e.message}</script>`
-  }
-  const previewSrcDoc = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/vendor/katex/dist/katex.min.css"><script src="/vendor/katex/dist/katex.min.js"></script>${tikzScript}<style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:transparent;overflow:hidden;color:${textColor};font-size:${fontSize}px}.katex{font-size:1.6em;color:inherit}svg{max-width:100%;max-height:100%}</style></head><body>${bodyContent}</body></html>`
+  const previewSrcDoc = generateLatexIframeHtml(content, {
+    fontSize: state.fontSize,
+    textColor: state.textColor,
+    fontColor: state.fontColor,
+    katexScale: 1.6,
+  })
 
   const insertLatex = (value) => {
     const textarea = textareaRef.current

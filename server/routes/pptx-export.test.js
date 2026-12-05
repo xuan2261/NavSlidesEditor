@@ -32,6 +32,18 @@ describe('PPTX raster API', () => {
     expect(res.status).toBe(400)
   })
 
+  it.each([
+    { width: 8193, height: 540 },
+    { width: 960, height: 8193 },
+    { width: 8000, height: 5000 },
+    { width: -10, height: 540 },
+  ])('rejects oversized or invalid resolution %j with 400', async (resolution) => {
+    const res = await request(baseUrl)
+      .post('/api/presentations/raster-elements')
+      .send({ presentation: { resolution, slides: [] } })
+    expect(res.status).toBe(400)
+  })
+
   it('rejects failed native game snapshots at the real API boundary', async () => {
     const res = await request(baseUrl)
       .post('/api/presentations/raster-elements')

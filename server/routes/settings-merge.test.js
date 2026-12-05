@@ -75,4 +75,27 @@ describe('PUT /api/settings deep-merge ai', () => {
     const stored = await storage.readSettings()
     expect(stored.ai.apiKey).toBe('sk-secret-original')
   })
+
+  it('redacts legacy top-level aiApiKey on GET and PUT and preserves it on sentinel echo', async () => {
+    await storage.writeSettings({
+      aiApiKey: 'sk-legacy-top-level',
+      ai: { provider: 'openai', model: 'gpt-4o', apiKey: '' },
+      defaultTheme: 'black',
+    })
+    const app = makeApp()
+
+    const getRes = await request(app).get('/api/settings')
+    expect(getRes.status).toBe(200)
+    expect(getRes.body.aiApiKey).toBe('***configured***')
+
+    const putRes = await request(app)
+      .put('/api/settings')
+      .set('If-Match', `"${getRes.body.settingsRevision}"`)
+      .send({ defaultTheme: 'white', aiApiKey: '***configured***' })
+    expect(putRes.status).toBe(200)
+    expect(putRes.body.aiApiKey).toBe('***configured***')
+
+    const stored = await storage.readSettings()
+    expect(stored.aiApiKey).toBe('sk-legacy-top-level')
+  })
 })

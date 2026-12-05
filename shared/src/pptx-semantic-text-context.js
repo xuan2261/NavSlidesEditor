@@ -9,7 +9,14 @@ const { expandTextContext } = require('./pptx-semantic-text-context-codec')
 
 // This validates source structure, not trust. Server saves compare these records
 // against the authoritative baseline; a detached caller snapshot grants nothing.
-function validateTextContextRecord(document, styleId, entry, checkedSource, expansionBudget, indices = {}) {
+function validateTextContextRecord(
+  document,
+  styleId,
+  entry,
+  checkedSource,
+  expansionBudget,
+  indices = {}
+) {
   const context = expandTextContext(entry.payload, { ...expansionBudget, styles: document.styles })
   fields(context, [
     'schemaVersion',
@@ -259,4 +266,90 @@ function validateTextContextBindings(document) {
     if (!same(chain, instance.relationshipChain)) fail('occurrence text relationship chain')
   }
 }
-module.exports = { validateTextContextRecord, validateTextContextBindings }
+
+async function validateTextContextBindingsAsync(document, { maybeYield, signal } = {}) {
+  for (const definition of Object.values(document.definitions)) {
+    if (definition.content.ommlDocument && definition.content.mathFrame?.textContext !== undefined)
+      fail('derived equation context cannot be persisted')
+  }
+  if (maybeYield) await maybeYield(signal)
+  if (document.schemaVersion === 3) {
+    const { semanticRecords, semanticDefinition } = require('./pptx-semantic-records.js')
+    const contextsByEligibleKey = new Map()
+    for (const [id, record] of semanticRecords(document, 'styles', { kind: 'text-context' })) {
+      if (maybeYield) await maybeYield(signal)
+      const key = `${record.payload.definitionId}|${record.payload.hostSlidePartUri}`
+      if (!contextsByEligibleKey.has(key)) contextsByEligibleKey.set(key, [])
+      contextsByEligibleKey.get(key).push([id, record])
+    }
+    for (const [, instance] of semanticRecords(document, 'instances')) {
+      if (maybeYield) await maybeYield(signal)
+      const key = `${instance.definitionId}|${instance.relationshipChain?.[0]}`
+      const eligible = contextsByEligibleKey.get(key) ?? []
+      const binding = instance.textSourceBinding
+      if (binding === undefined) {
+        if (eligible.length) fail('missing occurrence text binding')
+        continue
+      }
+      fields(binding, ['contextId'])
+      if (!eligible.some(([id]) => id === binding.contextId)) fail('occurrence text binding')
+      const context = eligible.find(([id]) => id === binding.contextId)[1].payload
+      const def = semanticDefinition(document, instance.definitionId)
+      const sourceIndex = context.relationships.findIndex(
+        (edge) => edge.targetPartUri === def?.source?.partUri
+      )
+      const chain = [
+        context.hostSlidePartUri,
+        ...context.relationships.slice(1, sourceIndex + 1).map((edge) => edge.relationshipId),
+      ]
+      if (!same(chain, instance.relationshipChain)) fail('occurrence text relationship chain')
+    }
+    return
+  }
+  const contexts = Object.entries(document.styles).filter(
+    ([, record]) => record.kind === 'text-context'
+  )
+  if (document.schemaVersion !== 2) {
+    if (
+      contexts.length ||
+      Object.values(document.styles).some((record) => record.kind === 'text-context-resources') ||
+      Object.values(document.instances).some((i) => i.textSourceBinding !== undefined)
+    )
+      fail('linked contexts require schema two')
+    return
+  }
+  const contextsByEligibleKey = new Map()
+  for (const [id, record] of contexts) {
+    if (maybeYield) await maybeYield(signal)
+    const key = `${record.payload.definitionId}|${record.payload.hostSlidePartUri}`
+    if (!contextsByEligibleKey.has(key)) contextsByEligibleKey.set(key, [])
+    contextsByEligibleKey.get(key).push([id, record])
+  }
+  for (const instance of Object.values(document.instances)) {
+    if (maybeYield) await maybeYield(signal)
+    const key = `${instance.definitionId}|${instance.relationshipChain?.[0]}`
+    const eligible = contextsByEligibleKey.get(key) ?? []
+    const binding = instance.textSourceBinding
+    if (binding === undefined) {
+      if (eligible.length) fail('missing occurrence text binding')
+      continue
+    }
+    fields(binding, ['contextId'])
+    if (!eligible.some(([id]) => id === binding.contextId)) fail('occurrence text binding')
+    const context = document.styles[binding.contextId].payload
+    const sourceIndex = context.relationships.findIndex(
+      (edge) => edge.targetPartUri === document.definitions[instance.definitionId].source.partUri
+    )
+    const chain = [
+      context.hostSlidePartUri,
+      ...context.relationships.slice(1, sourceIndex + 1).map((edge) => edge.relationshipId),
+    ]
+    if (!same(chain, instance.relationshipChain)) fail('occurrence text relationship chain')
+  }
+}
+
+module.exports = {
+  validateTextContextRecord,
+  validateTextContextBindings,
+  validateTextContextBindingsAsync,
+}

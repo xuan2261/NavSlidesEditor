@@ -1,5 +1,6 @@
 const {
   normalizePptxSemanticDocument,
+  normalizePptxSemanticDocumentAsync,
   PptxSemanticValidationError,
 } = require('./pptx-semantic-document.js')
 const { assertProjectionChartBinding } = require('./pptx-projection-capabilities.js')
@@ -26,6 +27,86 @@ const {
   semanticInstances,
 } = require('./pptx-semantic-records.js')
 
+function failSemantic(message) {
+  throw new PptxSemanticValidationError(message)
+}
+
+function createDefaultCooperativeYielder(sliceMs = 10) {
+  let lastYield = Date.now()
+  return async function defaultMaybeYield(signal) {
+    signal?.throwIfAborted?.()
+    if (Date.now() - lastYield < sliceMs) return
+    await new Promise((resolve) =>
+      typeof setImmediate === 'function' ? setImmediate(resolve) : setTimeout(resolve, 0)
+    )
+    signal?.throwIfAborted?.()
+    lastYield = Date.now()
+  }
+}
+
+function validateSlideElementBinding(document, presentation, slide, element, linked) {
+  if (element.pptxInstanceId === undefined) return
+  const instance = semanticInstance(document, element.pptxInstanceId)
+  if (
+    !instance ||
+    instance.slideId !== slide.id ||
+    linked.has(instance.id) ||
+    instance.lineage?.tombstone === true ||
+    semanticDefinition(document, instance.definitionId)?.kind === 'group'
+  )
+    failSemantic('Invalid semantic element occurrence')
+  const definition = semanticDefinition(document, instance.definitionId)
+  if (definition?.kind === 'chart' && definition.content.chartProjection !== undefined) {
+    try {
+      assertProjectionChartBinding(document, element)
+    } catch (error) {
+      failSemantic(error.message)
+    }
+  }
+  const replacement = definition.content.pictureDocument
+    ? occurrencePictureReplacement(definition, instance)
+    : null
+  // Partial PUT bodies may omit id; the publication boundary supplies the
+  // authoritative route identity before uploaded-byte authorization.
+  if (
+    replacement &&
+    presentation.id !== undefined &&
+    replacement.presentationId !== presentation.id
+  )
+    failSemantic('Picture replacement belongs to another presentation')
+  const media = definition.content.pictureDocument
+    ? pictureAsset(definition, instance)
+    : (instance.overrides.media ?? definition.content.media)
+  if (
+    definition.kind === 'image' &&
+    media &&
+    (typeof media.src !== 'string' || !media.src.length || element.src !== media.src)
+  )
+    failSemantic('Semantic image media binding differs from its projection')
+  linked.add(instance.id)
+}
+
+function validateInstancePresence(document, instance, slides, linked) {
+  if (instance.lineage?.tombstone === true) return
+  if (!slides.has(instance.slideId)) failSemantic('Semantic occurrence references an unknown slide')
+  if (instance.parentInstanceId !== null) {
+    const parent = semanticInstance(document, instance.parentInstanceId)
+    if (
+      !parent ||
+      parent.lineage?.tombstone === true ||
+      semanticDefinition(document, parent.definitionId)?.kind !== 'group'
+    )
+      failSemantic('Invalid semantic container parent')
+  }
+  const definition = semanticDefinition(document, instance.definitionId)
+  const preserved =
+    definition?.kind === 'opaque' &&
+    Array.isArray(definition.content.excludedObjects) &&
+    definition.content.excludedObjects.length > 0
+  if (definition?.kind !== 'group' && !preserved && !linked.has(instance.id))
+    failSemantic('Missing semantic element occurrence')
+}
+
 function normalizePresentationBindings(presentation, context) {
   if (presentation.pptxSemantic === undefined) return undefined
   const document = normalizePptxSemanticDocument(presentation.pptxSemantic, {}, context)
@@ -34,77 +115,57 @@ function normalizePresentationBindings(presentation, context) {
   if (presentation.slides === undefined) return document
   const slides = new Set()
   const linked = new Set()
-  function fail(message) {
-    throw new PptxSemanticValidationError(message)
-  }
   function visit(items) {
     for (const slide of items) {
-      if (!slide.id || slides.has(slide.id)) fail('Invalid semantic slide identity')
+      if (!slide.id || slides.has(slide.id)) failSemantic('Invalid semantic slide identity')
       slides.add(slide.id)
       for (const element of slide.elements || []) {
-        if (element.pptxInstanceId === undefined) continue
-        const instance = semanticInstance(document, element.pptxInstanceId)
-        if (
-          !instance ||
-          instance.slideId !== slide.id ||
-          linked.has(instance.id) ||
-          instance.lineage?.tombstone === true ||
-          semanticDefinition(document, instance.definitionId)?.kind === 'group'
-        )
-          fail('Invalid semantic element occurrence')
-        const definition = semanticDefinition(document, instance.definitionId)
-        if (definition?.kind === 'chart' && definition.content.chartProjection !== undefined) {
-          try {
-            assertProjectionChartBinding(document, element)
-          } catch (error) {
-            fail(error.message)
-          }
-        }
-        const replacement = definition.content.pictureDocument
-          ? occurrencePictureReplacement(definition, instance)
-          : null
-        // Partial PUT bodies may omit id; the publication boundary supplies the
-        // authoritative route identity before uploaded-byte authorization.
-        if (
-          replacement &&
-          presentation.id !== undefined &&
-          replacement.presentationId !== presentation.id
-        )
-          fail('Picture replacement belongs to another presentation')
-        const media = definition.content.pictureDocument
-          ? pictureAsset(definition, instance)
-          : (instance.overrides.media ?? definition.content.media)
-        if (
-          definition.kind === 'image' &&
-          media &&
-          (typeof media.src !== 'string' || !media.src.length || element.src !== media.src)
-        )
-          fail('Semantic image media binding differs from its projection')
-        linked.add(instance.id)
+        validateSlideElementBinding(document, presentation, slide, element, linked)
       }
       visit(slide.children || [])
     }
   }
   visit(presentation.slides)
   for (const [, instance] of semanticInstances(document)) {
-    if (instance.lineage?.tombstone === true) continue
-    if (!slides.has(instance.slideId)) fail('Semantic occurrence references an unknown slide')
-    if (instance.parentInstanceId !== null) {
-      const parent = semanticInstance(document, instance.parentInstanceId)
-      if (
-        !parent ||
-        parent.lineage?.tombstone === true ||
-        semanticDefinition(document, parent.definitionId)?.kind !== 'group'
-      )
-        fail('Invalid semantic container parent')
+    validateInstancePresence(document, instance, slides, linked)
+  }
+  return document
+}
+
+async function normalizePresentationBindingsAsync(
+  presentation,
+  context,
+  { maybeYield, signal } = {}
+) {
+  if (presentation.pptxSemantic === undefined) return undefined
+  const document = await normalizePptxSemanticDocumentAsync(
+    presentation.pptxSemantic,
+    {},
+    context,
+    { maybeYield, signal }
+  )
+  for (const [, definition] of semanticDefinitions(document)) {
+    validateTimingDefinition(definition)
+    if (maybeYield) await maybeYield(signal)
+  }
+  if (presentation.slides === undefined) return document
+  const slides = new Set()
+  const linked = new Set()
+  async function visit(items) {
+    for (const slide of items) {
+      if (!slide.id || slides.has(slide.id)) failSemantic('Invalid semantic slide identity')
+      slides.add(slide.id)
+      for (const element of slide.elements || []) {
+        validateSlideElementBinding(document, presentation, slide, element, linked)
+        if (maybeYield) await maybeYield(signal)
+      }
+      await visit(slide.children || [])
     }
-    const definition = semanticDefinition(document, instance.definitionId)
-    const preserved =
-      definition?.kind === 'opaque' &&
-      Array.isArray(definition.content.excludedObjects) &&
-      definition.content.excludedObjects.length > 0
-    if (definition?.kind !== 'group' && !preserved && !linked.has(instance.id))
-      fail('Missing semantic element occurrence')
+  }
+  await visit(presentation.slides)
+  for (const [, instance] of semanticInstances(document)) {
+    validateInstancePresence(document, instance, slides, linked)
+    if (maybeYield) await maybeYield(signal)
   }
   return document
 }
@@ -190,4 +251,45 @@ function normalizeSemanticPresentation(presentation) {
   return { ...presentation, slides: project(presentation.slides), pptxSemantic: document }
 }
 
-module.exports = { normalizeSemanticPresentation, validateSemanticPresentationBindings }
+async function normalizeSemanticPresentationAsync(presentation, { maybeYield, signal } = {}) {
+  const yielder = typeof maybeYield === 'function' ? maybeYield : createDefaultCooperativeYielder()
+  const document = await normalizePresentationBindingsAsync(presentation, undefined, {
+    maybeYield: yielder,
+    signal,
+  })
+  if (document === undefined) return presentation
+  if (presentation.slides === undefined) return { ...presentation, pptxSemantic: document }
+  async function project(items) {
+    const projectedSlides = []
+    for (const slide of items) {
+      await yielder(signal)
+      const sourceTimingDefinitionIds =
+        slide.sourceTimingDefinitionIds !== undefined
+          ? timingDefinitions(document, slide).map((definition) => definition.id)
+          : undefined
+      const sourceTiming =
+        slide.sourceTiming !== undefined ? normalizeSourceTiming(document, slide) : undefined
+      const projectedElements = []
+      for (const element of slide.elements || []) {
+        await yielder(signal)
+        projectedElements.push(projectElement(document, element))
+      }
+      const children = slide.children ? await project(slide.children) : undefined
+      projectedSlides.push({
+        ...slide,
+        ...(sourceTimingDefinitionIds !== undefined ? { sourceTimingDefinitionIds } : {}),
+        ...(sourceTiming !== undefined ? { sourceTiming } : {}),
+        elements: projectedElements,
+        ...(children !== undefined ? { children } : {}),
+      })
+    }
+    return projectedSlides
+  }
+  return { ...presentation, slides: await project(presentation.slides), pptxSemantic: document }
+}
+
+module.exports = {
+  normalizeSemanticPresentation,
+  normalizeSemanticPresentationAsync,
+  validateSemanticPresentationBindings,
+}

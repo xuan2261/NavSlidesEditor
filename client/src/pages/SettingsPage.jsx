@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { SUPPORTED_REVEAL_THEMES } from 'revealjs-shared'
+import { SUPPORTED_REVEAL_THEMES } from 'revealjs-shared/src/theme-presets.js'
 import {
   ChevronLeft,
   Save,
@@ -49,7 +49,17 @@ const fieldClass =
 export default function SettingsPage() {
   const navigate = useNavigate()
   const draftState = useSettingsDraft()
-  const { settings, setSettings, loading, saving, saveMsg, loadError, handleSave, dirty, conflict } = draftState
+  const {
+    settings,
+    setSettings,
+    loading,
+    saving,
+    saveMsg,
+    loadError,
+    handleSave,
+    dirty,
+    conflict,
+  } = draftState
   const [testStatus, setTestStatus] = useState(null) // null | 'testing' | 'ok' | 'fail'
   const [testError, setTestError] = useState('')
   const [shortcuts, setShortcuts] = useState([])
@@ -61,7 +71,6 @@ export default function SettingsPage() {
   const [showSyncModal, setShowSyncModal] = useState(false)
   const recordCancelRef = useRef(null)
   const saveButtonRef = useRef(null)
-
 
   // Load and refresh shortcut registry
   const refreshShortcuts = useCallback(() => {
@@ -152,7 +161,6 @@ export default function SettingsPage() {
     setReservedWarning(null)
   }
 
-
   const handleTestConnection = async () => {
     setTestStatus('testing')
     setTestError('')
@@ -172,7 +180,8 @@ export default function SettingsPage() {
       ai: { ...(s?.ai || DEFAULT_SETTINGS.ai), [key]: val },
     }))
   const handleProviderChange = (providerValue) => {
-    const provider = PROVIDERS.find((candidate) => candidate.value === providerValue) || PROVIDERS[0]
+    const provider =
+      PROVIDERS.find((candidate) => candidate.value === providerValue) || PROVIDERS[0]
     setSettings((current) => {
       const ai = current?.ai || DEFAULT_SETTINGS.ai
       const model = provider.models.includes(ai.model) ? ai.model : provider.models[0] || ai.model
@@ -182,7 +191,6 @@ export default function SettingsPage() {
       }
     })
   }
-
 
   const currentProvider =
     PROVIDERS.find((p) => p.value === (settings?.ai?.provider || 'openai')) || PROVIDERS[0]
@@ -230,7 +238,12 @@ export default function SettingsPage() {
               {saveMsg || 'Unsaved changes'}
             </span>
           )}
-          <Button ref={saveButtonRef} variant="primary" onClick={handleSave} disabled={saving || !!loadError || !!conflict}>
+          <Button
+            ref={saveButtonRef}
+            variant="primary"
+            onClick={handleSave}
+            disabled={saving || !!loadError || !!conflict}
+          >
             <Save size={14} />
             {saving ? 'Saving...' : 'Save'}
           </Button>
@@ -238,7 +251,11 @@ export default function SettingsPage() {
       </div>
 
       <div className="flex-1 overflow-y-auto pt-7 px-8 pb-7 max-w-[640px] mx-auto">
-        <SettingsConflict {...draftState} cancelShortcutRecording={cancelShortcutRecording} resolutionFocusRef={saveButtonRef} />
+        <SettingsConflict
+          {...draftState}
+          cancelShortcutRecording={cancelShortcutRecording}
+          resolutionFocusRef={saveButtonRef}
+        />
         {/* AI Configuration */}
         <section className="mb-8">
           <h2 className="flex items-center gap-2 mb-4">

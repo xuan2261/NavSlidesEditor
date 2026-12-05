@@ -1148,7 +1148,9 @@ async function projectSemanticImport({
   const sourceId = sourceNamespace(inventory)
   const slideParts = new Set(inventory.slides.map((slide) => slide.partUri))
   const componentsByNativeId = new Map()
-  for (const item of inventory.definitions) {
+  for (let i = 0; i < inventory.definitions.length; i += 1) {
+    if ((i & 255) === 0) await maybeYield(signal)
+    const item = inventory.definitions[i]
     let parent = byId.get(item.parentDefinitionId)
     while (parent && parent.nativeId === null) parent = byId.get(parent.parentDefinitionId)
     if (!parent) continue
@@ -1307,7 +1309,9 @@ async function projectSemanticImport({
     fail,
   })
   const timingOwnedByRoot = new Map()
-  for (const item of inventory.definitions) {
+  for (let i = 0; i < inventory.definitions.length; i += 1) {
+    if ((i & 255) === 0) await maybeYield(signal)
+    const item = inventory.definitions[i]
     let cur = item
     let topTiming = null
     while (cur) {
@@ -1661,6 +1665,8 @@ async function projectSemanticImport({
     },
     { maybeYield, signal }
   )
+  const finalSchemaVersion =
+    finalized.presentation?.pptxSemantic?.schemaVersion ?? document.schemaVersion
   return {
     warnings: appearanceWarnings,
     presentation: finalized.presentation,
@@ -1673,7 +1679,7 @@ async function projectSemanticImport({
     },
     trustedSemanticImportMetadata: {
       textStyleContexts,
-      schemaVersion: document.schemaVersion,
+      schemaVersion: finalSchemaVersion,
       definitions: document.definitions,
       sourceParts: inventory.parts,
       ...(geometrySources

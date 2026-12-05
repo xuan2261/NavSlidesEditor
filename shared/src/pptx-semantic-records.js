@@ -1,21 +1,56 @@
 const { jsonStringByteLength, primitiveCloneMetrics } = require('./pptx-semantic-clone-metrics.js')
 const ID_FIELDS = new Set([
-  'id', 'componentId', 'definitionId', 'contextId', 'declarationIds',
-  'transformDeclarationIds', 'occurrenceId', 'styleId', 'resourcesId',
-  'anchorCellId', 'parentInstanceId', 'declarationId', 'masterDefinitionId',
-  'layoutDefinitionId', 'paintComponentId', 'parentDefinitionId',
-  'ownerDefinitionId', 'targetDefinitionId', 'targetInstanceId',
-  'themeId', 'colorMapIds', 'bindingId', 'baseStyleId',
+  'id',
+  'componentId',
+  'definitionId',
+  'contextId',
+  'declarationIds',
+  'transformDeclarationIds',
+  'occurrenceId',
+  'styleId',
+  'resourcesId',
+  'anchorCellId',
+  'parentInstanceId',
+  'declarationId',
+  'masterDefinitionId',
+  'layoutDefinitionId',
+  'paintComponentId',
+  'parentDefinitionId',
+  'ownerDefinitionId',
+  'targetDefinitionId',
+  'targetInstanceId',
+  'themeId',
+  'colorMapIds',
+  'bindingId',
+  'baseStyleId',
 ])
 const PROPERTY_FIELDS = new Set([
-  'properties', 'fontLatin', 'fontEastAsian', 'fontComplexScript', 'borders',
-  'paragraphProperties', 'runProperties', 'styleRefs', 'target', 'extent',
-  'frameProperties', 'color', 'fill', 'stroke',
+  'properties',
+  'fontLatin',
+  'fontEastAsian',
+  'fontComplexScript',
+  'borders',
+  'paragraphProperties',
+  'runProperties',
+  'styleRefs',
+  'target',
+  'extent',
+  'frameProperties',
+  'color',
+  'fill',
+  'stroke',
 ])
 const CATALOGS = [
-  'partUris', 'sourceParts', 'sourceLocations', 'sourceIdentities',
-  'typedPropertyValues', 'sourceRelationships', 'fontDescriptors',
-  'declarationScopes', 'textShapes', 'textInventories',
+  'partUris',
+  'sourceParts',
+  'sourceLocations',
+  'sourceIdentities',
+  'typedPropertyValues',
+  'sourceRelationships',
+  'fontDescriptors',
+  'declarationScopes',
+  'textShapes',
+  'textInventories',
 ]
 const dictionaryKinds = new Set(['definitions', 'instances', 'styles', 'components'])
 const indices = new WeakMap()
@@ -57,8 +92,11 @@ const certifiedImmutableDocuments = new WeakSet()
 const decodeCacheRoots = new WeakSet()
 function canCacheDecode(document) {
   if (decodeCacheRoots.has(document)) return true
-  if (!(isCheckedImmutableSemanticValue(document) || certifiedImmutableDocuments.has(document)) ||
-      !CATALOGS.every((field) => isCheckedImmutableSemanticValue(document[field]))) return false
+  if (
+    !(isCheckedImmutableSemanticValue(document) || certifiedImmutableDocuments.has(document)) ||
+    !CATALOGS.every((field) => isCheckedImmutableSemanticValue(document[field]))
+  )
+    return false
   decodeCacheRoots.add(document)
   return true
 }
@@ -78,9 +116,13 @@ function rememberPredecessor(next, previous, changedInstanceIds) {
   const instanceIds = changedInstanceIds.map((id) => {
     const key = previous.schemaVersion === 3 ? String(recordKey(previous, id)) : id
     return previous.schemaVersion === 3 && /^(0|[1-9]\d*)$/.test(key)
-      ? semanticIdentity(previous, Number(key)) : key
+      ? semanticIdentity(previous, Number(key))
+      : key
   })
-  semanticPredecessors.set(next, Object.freeze({ previous: new WeakRef(previous), instanceIds: Object.freeze(instanceIds) }))
+  semanticPredecessors.set(
+    next,
+    Object.freeze({ previous: new WeakRef(previous), instanceIds: Object.freeze(instanceIds) })
+  )
 }
 // Only roots allocated and recursively frozen by the checked clone qualify.
 // This proof grants no successful-normalization status or decode success receipt.
@@ -111,10 +153,14 @@ const AUTHORITY_KEYS = new Set([
 
 // Transfer representation caches only: no certification or admission receipts.
 function transferPredecessorDecodeCaches(document, previous) {
-  if (document === previous || !isCheckedImmutableSemanticValue(previous) ||
-      document.schemaVersion !== previous.schemaVersion ||
-      document.styles !== previous.styles ||
-      !CATALOGS.every((field) => document[field] === previous[field])) return
+  if (
+    document === previous ||
+    !isCheckedImmutableSemanticValue(previous) ||
+    document.schemaVersion !== previous.schemaVersion ||
+    document.styles !== previous.styles ||
+    !CATALOGS.every((field) => document[field] === previous[field])
+  )
+    return
   const records = decodedRecords.get(previous)
   if (records) {
     const retained = new Map()
@@ -122,8 +168,11 @@ function transferPredecessorDecodeCaches(document, previous) {
       const separator = cacheKey.indexOf(':')
       const kind = cacheKey.slice(0, separator)
       const key = cacheKey.slice(separator + 1)
-      if (Object.prototype.hasOwnProperty.call(document[kind] || {}, key) &&
-          document[kind][key] === previous[kind]?.[key]) retained.set(cacheKey, value)
+      if (
+        Object.prototype.hasOwnProperty.call(document[kind] || {}, key) &&
+        document[kind][key] === previous[kind]?.[key]
+      )
+        retained.set(cacheKey, value)
     }
     decodedRecords.set(document, retained)
   }
@@ -132,7 +181,9 @@ function transferPredecessorDecodeCaches(document, previous) {
 }
 
 function cloneImmutableSemanticDocument(input, limits, ErrorType = TypeError, predecessor) {
-  function fail(message) { throw new ErrorType(message) }
+  function fail(message) {
+    throw new ErrorType(message)
+  }
   let nodes = 0
   const ancestors = new Set()
   const stagedMetrics = new WeakMap()
@@ -165,14 +216,21 @@ function cloneImmutableSemanticDocument(input, limits, ErrorType = TypeError, pr
     const array = Array.isArray(value)
     // Candidates are exclusively checked-owned allocations. Still inspect every
     // raw descriptor and recurse before deciding equivalence (including key order).
-    if (!isCheckedImmutableSemanticValue(candidate) || Array.isArray(candidate) !== array) candidate = undefined
+    if (!isCheckedImmutableSemanticValue(candidate) || Array.isArray(candidate) !== array)
+      candidate = undefined
     const keys = Reflect.ownKeys(value).filter((key) => !(array && key === 'length'))
     const candidateKeys = candidate ? Object.keys(candidate) : []
-    let equal = !!candidate && keys.length === candidateKeys.length &&
+    let equal =
+      !!candidate &&
+      keys.length === candidateKeys.length &&
       keys.every((key, index) => key === candidateKeys[index])
     let result = equal ? undefined : array ? [] : {}
-    const metrics = { nodeCount: 1, maxRelativeDepth: 0,
-      maxArrayLength: array ? value.length : 0, jsonBytes: 2 }
+    const metrics = {
+      nodeCount: 1,
+      maxRelativeDepth: 0,
+      maxArrayLength: array ? value.length : 0,
+      jsonBytes: 2,
+    }
     let measured = true
     let entries = 0
     for (const key of Reflect.ownKeys(value)) {
@@ -185,7 +243,12 @@ function cloneImmutableSemanticDocument(input, limits, ErrorType = TypeError, pr
       }
       if (Array.isArray(value)) {
         const index = Number(key)
-        if (!Number.isInteger(index) || index < 0 || index >= value.length || String(index) !== key) {
+        if (
+          !Number.isInteger(index) ||
+          index < 0 ||
+          index >= value.length ||
+          String(index) !== key
+        ) {
           fail('Invalid semantic array key')
         }
       }
@@ -196,15 +259,19 @@ function cloneImmutableSemanticDocument(input, limits, ErrorType = TypeError, pr
         for (let index = 0; index < entries; index++) result[keys[index]] = candidate[keys[index]]
       }
       if (result) result[key] = child
-      const childMetrics = child !== null && typeof child === 'object'
-        ? stagedMetrics.get(child) || checkedCloneBudgetMetrics(child)
-        : primitiveCloneMetrics(child)
+      const childMetrics =
+        child !== null && typeof child === 'object'
+          ? stagedMetrics.get(child) || checkedCloneBudgetMetrics(child)
+          : primitiveCloneMetrics(child)
       // An owned survivor of an earlier failed allocation has no receipt yet.
       // Keep ownership, but let the budget helper measure it via its fallback.
       if (!childMetrics) measured = false
       else {
         metrics.nodeCount += childMetrics.nodeCount
-        metrics.maxRelativeDepth = Math.max(metrics.maxRelativeDepth, 1 + childMetrics.maxRelativeDepth)
+        metrics.maxRelativeDepth = Math.max(
+          metrics.maxRelativeDepth,
+          1 + childMetrics.maxRelativeDepth
+        )
         metrics.maxArrayLength = Math.max(metrics.maxArrayLength, childMetrics.maxArrayLength)
         metrics.jsonBytes += childMetrics.jsonBytes + (array ? 0 : jsonStringByteLength(key) + 1)
       }
@@ -220,7 +287,11 @@ function cloneImmutableSemanticDocument(input, limits, ErrorType = TypeError, pr
     }
     return frozen
   }
-  const document = clone(input, 0, isCheckedImmutableSemanticValue(predecessor) ? predecessor : undefined)
+  const document = clone(
+    input,
+    0,
+    isCheckedImmutableSemanticValue(predecessor) ? predecessor : undefined
+  )
   for (const value of completed) cloneMetrics.set(value, stagedMetrics.get(value))
   if (document && typeof document === 'object') {
     immutableCloneRoots.add(document)
@@ -229,9 +300,198 @@ function cloneImmutableSemanticDocument(input, limits, ErrorType = TypeError, pr
     if (indices.has(input)) indices.set(document, indices.get(input))
     // The checked clone preserves all enumerable JSON values exactly. Transfer
     // IDs only, never caller patch record references or validation authority.
-    if (semanticPredecessors.has(input)) semanticPredecessors.set(document, semanticPredecessors.get(input))
+    if (semanticPredecessors.has(input))
+      semanticPredecessors.set(document, semanticPredecessors.get(input))
   }
-  if (document && typeof document === 'object') transferPredecessorDecodeCaches(document, predecessor)
+  if (document && typeof document === 'object')
+    transferPredecessorDecodeCaches(document, predecessor)
+  return document
+}
+
+async function cloneImmutableSemanticDocumentAsync(
+  input,
+  limits,
+  ErrorType = TypeError,
+  predecessor,
+  { maybeYield, signal } = {}
+) {
+  function fail(message) {
+    throw new ErrorType(message)
+  }
+  let nodes = 0
+  const maxNodes = limits.maxInstances + limits.maxComponents * 10
+  const ancestors = new Set()
+  const stagedMetrics = new WeakMap()
+  const completed = []
+  const stack = []
+
+  function enter(value, depth, candidate) {
+    if (value && typeof value === 'object') {
+      if (ancestors.has(value)) fail('Semantic content cycle')
+      if (immutableCloneRoots.has(value)) return { done: true, value }
+    }
+    if (depth > limits.maxDepth || ++nodes > maxNodes) {
+      fail('Semantic data budget exceeded')
+    }
+    if (value === null || typeof value === 'string' || typeof value === 'boolean') {
+      return { done: true, value }
+    }
+    if (typeof value === 'number') {
+      if (!Number.isFinite(value)) fail('Invalid numeric value in semantic data/transform')
+      return { done: true, value }
+    }
+    if (!value || typeof value !== 'object') fail('Semantic content must be JSON data')
+    const array = Array.isArray(value)
+    const rawKeys = Reflect.ownKeys(value)
+    const keys = array ? rawKeys.filter((key) => key !== 'length') : rawKeys
+    if (array) {
+      if (value.length > limits.maxComponents) fail('Semantic array budget exceeded')
+      if (keys.length !== value.length) fail('Invalid sparse semantic array')
+    }
+    const prototype = Object.getPrototypeOf(value)
+    if (!array && prototype !== Object.prototype && prototype !== null) {
+      fail('Semantic content must be a plain data record')
+    }
+    ancestors.add(value)
+    if (!isCheckedImmutableSemanticValue(candidate) || Array.isArray(candidate) !== array) {
+      candidate = undefined
+    }
+    const candidateKeys = candidate ? Object.keys(candidate) : []
+    const equal =
+      !!candidate &&
+      keys.length === candidateKeys.length &&
+      keys.every((key, index) => key === candidateKeys[index])
+    stack.push({
+      value,
+      depth,
+      array,
+      candidate,
+      rawKeys,
+      keys,
+      keyIndex: 0,
+      equal,
+      result: equal ? undefined : array ? [] : {},
+      metrics: {
+        nodeCount: 1,
+        maxRelativeDepth: 0,
+        maxArrayLength: array ? value.length : 0,
+        jsonBytes: 2,
+      },
+      measured: true,
+      entries: 0,
+      pendingKey: null,
+    })
+    return { done: false }
+  }
+
+  function applyChild(parent, child) {
+    const key = parent.pendingKey
+    parent.pendingKey = null
+    if (parent.equal && !Object.is(child, parent.candidate[key])) {
+      parent.equal = false
+      parent.result = parent.array ? [] : {}
+      for (let index = 0; index < parent.entries; index++) {
+        parent.result[parent.keys[index]] = parent.candidate[parent.keys[index]]
+      }
+    }
+    if (parent.result) parent.result[key] = child
+    const childMetrics =
+      child !== null && typeof child === 'object'
+        ? stagedMetrics.get(child) || checkedCloneBudgetMetrics(child)
+        : primitiveCloneMetrics(child)
+    if (!childMetrics) parent.measured = false
+    else {
+      parent.metrics.nodeCount += childMetrics.nodeCount
+      parent.metrics.maxRelativeDepth = Math.max(
+        parent.metrics.maxRelativeDepth,
+        1 + childMetrics.maxRelativeDepth
+      )
+      parent.metrics.maxArrayLength = Math.max(
+        parent.metrics.maxArrayLength,
+        childMetrics.maxArrayLength
+      )
+      parent.metrics.jsonBytes +=
+        childMetrics.jsonBytes + (parent.array ? 0 : jsonStringByteLength(key) + 1)
+    }
+    if (parent.entries++) parent.metrics.jsonBytes++
+  }
+
+  let document
+  const initial = enter(
+    input,
+    0,
+    isCheckedImmutableSemanticValue(predecessor) ? predecessor : undefined
+  )
+  if (initial.done) {
+    document = initial.value
+  } else {
+    while (stack.length) {
+      const frame = stack[stack.length - 1]
+      if (frame.keyIndex >= frame.rawKeys.length) {
+        ancestors.delete(frame.value)
+        stack.pop()
+        let nodeResult
+        if (frame.equal) {
+          nodeResult = frame.candidate
+        } else {
+          const frozen = Object.freeze(frame.result)
+          immutableCloneRoots.add(frozen)
+          if (frame.measured) {
+            stagedMetrics.set(frozen, Object.freeze(frame.metrics))
+            completed.push(frozen)
+          }
+          nodeResult = frozen
+        }
+        if (stack.length) {
+          applyChild(stack[stack.length - 1], nodeResult)
+        } else {
+          document = nodeResult
+        }
+        if (maybeYield && (nodes & 1023) === 0) await maybeYield(signal)
+        continue
+      }
+      const key = frame.rawKeys[frame.keyIndex++]
+      if (frame.array && key === 'length') continue
+      if (typeof key !== 'string' || AUTHORITY_KEYS.has(key)) {
+        fail('Forbidden semantic authority key')
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(frame.value, key)
+      if (!descriptor || !('value' in descriptor) || !descriptor.enumerable) {
+        fail('Semantic content must use enumerable data property')
+      }
+      if (frame.array) {
+        const index = Number(key)
+        if (
+          !Number.isInteger(index) ||
+          index < 0 ||
+          index >= frame.value.length ||
+          String(index) !== key
+        ) {
+          fail('Invalid semantic array key')
+        }
+      }
+      frame.pendingKey = key
+      const entered = enter(descriptor.value, frame.depth + 1, frame.candidate?.[key])
+      if (entered.done) applyChild(frame, entered.value)
+      if (maybeYield && (nodes & 1023) === 0) await maybeYield(signal)
+    }
+  }
+  for (let i = 0; i < completed.length; i++) {
+    const value = completed[i]
+    cloneMetrics.set(value, stagedMetrics.get(value))
+    if (maybeYield && (i & 4095) === 4095) await maybeYield(signal)
+  }
+  if (document && typeof document === 'object') {
+    immutableCloneRoots.add(document)
+    if (decodedRecords.has(input)) decodedRecords.set(document, decodedRecords.get(input))
+    if (decodedResources.has(input)) decodedResources.set(document, decodedResources.get(input))
+    if (indices.has(input)) indices.set(document, indices.get(input))
+    if (semanticPredecessors.has(input)) {
+      semanticPredecessors.set(document, semanticPredecessors.get(input))
+    }
+  }
+  if (document && typeof document === 'object')
+    transferPredecessorDecodeCaches(document, predecessor)
   return document
 }
 
@@ -276,7 +536,9 @@ function isCheckedImmutableSemanticValue(value) {
 }
 
 function isCertifiedSemanticDocument(document) {
-  return document !== null && typeof document === 'object' && certifiedImmutableDocuments.has(document)
+  return (
+    document !== null && typeof document === 'object' && certifiedImmutableDocuments.has(document)
+  )
 }
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key)
 const plain = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -293,9 +555,12 @@ const bytes = (value) => {
     ? Buffer.byteLength(json, 'utf8')
     : textEncoder.encode(json).byteLength
 }
-function invalid(message) { throw new TypeError(`Invalid semantic graph: ${message}`) }
+function invalid(message) {
+  throw new TypeError(`Invalid semantic graph: ${message}`)
+}
 function at(values, index, name) {
-  if (!Array.isArray(values) || !Number.isSafeInteger(index) || index < 0 || index >= values.length) invalid(`${name} reference`)
+  if (!Array.isArray(values) || !Number.isSafeInteger(index) || index < 0 || index >= values.length)
+    invalid(`${name} reference`)
   return values[index]
 }
 // Structural success is separate from whole-document semantic admission. The
@@ -309,7 +574,7 @@ function graphReceiptSlot(document) {
   let slots = graphStructureReceipts
   for (const root of roots) {
     let next = slots.get(root)
-    if (!next) slots.set(root, next = new WeakMap())
+    if (!next) slots.set(root, (next = new WeakMap()))
     slots = next
   }
   // schemaVersion is exactly 3 here; use the final checked root as the leaf key.
@@ -324,19 +589,36 @@ function validateGraphStructure(document) {
   }
   for (const part of document.sourceParts) {
     if (!part || typeof part !== 'object' || Array.isArray(part)) invalid('sourceParts entry')
-    if (!part.partUri || typeof part.partUri !== 'object' || !Number.isSafeInteger(part.partUri.partId)) invalid('sourceParts partUri')
+    if (
+      !part.partUri ||
+      typeof part.partUri !== 'object' ||
+      !Number.isSafeInteger(part.partUri.partId)
+    )
+      invalid('sourceParts partUri')
     at(document.partUris, part.partUri.partId, 'part URI')
-    if (typeof part.preconditionHash !== 'string' || !/^[a-f0-9]{64}$/.test(part.preconditionHash)) invalid('sourceParts preconditionHash')
+    if (typeof part.preconditionHash !== 'string' || !/^[a-f0-9]{64}$/.test(part.preconditionHash))
+      invalid('sourceParts preconditionHash')
   }
   for (const loc of document.sourceLocations) {
     if (!loc || typeof loc !== 'object' || Array.isArray(loc)) invalid('sourceLocations entry')
     at(document.sourceParts, loc.part, 'source part')
-    if (!Array.isArray(loc.path) || !loc.path.length || loc.path.some((n) => !Number.isSafeInteger(n) || n < 0)) invalid('sourceLocations path')
+    if (
+      !Array.isArray(loc.path) ||
+      !loc.path.length ||
+      loc.path.some((n) => !Number.isSafeInteger(n) || n < 0)
+    )
+      invalid('sourceLocations path')
   }
   for (const scope of document.declarationScopes) {
-    if (!scope || typeof scope !== 'object' || Array.isArray(scope)) invalid('declarationScopes entry')
+    if (!scope || typeof scope !== 'object' || Array.isArray(scope))
+      invalid('declarationScopes entry')
     if (scope.parent !== null && scope.parent !== undefined) {
-      if (!Number.isSafeInteger(scope.parent) || scope.parent < 0 || scope.parent >= document.declarationScopes.length || !document.declarationScopes[scope.parent]) {
+      if (
+        !Number.isSafeInteger(scope.parent) ||
+        scope.parent < 0 ||
+        scope.parent >= document.declarationScopes.length ||
+        !document.declarationScopes[scope.parent]
+      ) {
         invalid('Dangling declaration scope parent')
       }
     }
@@ -404,7 +686,8 @@ function freeze(value, ancestors = new Set(), decoded = false) {
 }
 function semanticIdentity(document, reference) {
   if (typeof reference === 'string') return reference
-  if (document?.schemaVersion !== 3 || !Number.isSafeInteger(reference) || reference < 0) return undefined
+  if (document?.schemaVersion !== 3 || !Number.isSafeInteger(reference) || reference < 0)
+    return undefined
   const value = document.sourceIdentities?.[reference]
   if (typeof value === 'string') return value
   if (!Array.isArray(value)) return undefined
@@ -435,12 +718,15 @@ function indexFor(document) {
   return index
 }
 function recordKey(document, id) {
-  return typeof id === 'number' ? id : indexFor(document).get(id) ?? id
+  return typeof id === 'number' ? id : (indexFor(document).get(id) ?? id)
 }
 function evaluationBudget() {
-  let visited = 0, size = 0
+  let visited = 0,
+    size = 0
   return {
-    snapshot() { return { visited, size } },
+    snapshot() {
+      return { visited, size }
+    },
     replay(cost) {
       visited += cost.visited
       size += cost.size
@@ -457,13 +743,23 @@ function evaluationBudget() {
     },
   }
 }
-function decodeValue(document, value, field = '', depth = 0, budget = evaluationBudget(), inGuide = false, materialize = true, decodeChild = null) {
+function decodeValue(
+  document,
+  value,
+  field = '',
+  depth = 0,
+  budget = evaluationBudget(),
+  inGuide = false,
+  materialize = true,
+  decodeChild = null
+) {
   budget.visit(depth)
   if (Array.isArray(value)) {
     budget.charge(2 + Math.max(0, value.length - 1))
     if (field === 'edges' || field === 'relationships') {
       const decodeReference = (ref) => {
-        if (typeof ref === 'object' && ref !== null) return decodeValue(document, ref, field, depth + 1, budget, inGuide, materialize)
+        if (typeof ref === 'object' && ref !== null)
+          return decodeValue(document, ref, field, depth + 1, budget, inGuide, materialize)
         const relation = at(document.sourceRelationships, ref, 'relationship')
         if (relation.kind !== field) invalid('relationship kind')
         return decodeValue(document, relation.value, field, depth + 1, budget, inGuide, materialize)
@@ -472,7 +768,8 @@ function decodeValue(document, value, field = '', depth = 0, budget = evaluation
       value.forEach(decodeReference)
       return
     }
-    const decodeElement = (child) => decodeValue(document, child, field, depth + 1, budget, inGuide, materialize)
+    const decodeElement = (child) =>
+      decodeValue(document, child, field, depth + 1, budget, inGuide, materialize)
     if (materialize) return decoderAllocated(value.map(decodeElement))
     value.forEach(decodeElement)
     return
@@ -489,31 +786,51 @@ function decodeValue(document, value, field = '', depth = 0, budget = evaluation
       if (property.kind !== field || !PROPERTY_FIELDS.has(field)) invalid('property kind')
       return decodeValue(document, property.value, field, depth + 1, budget, inGuide, materialize)
     }
-    for (const [ref, kind] of [['sourceId', 'source'], ['textSourceId', 'text'], ['locatorId', 'locator']]) {
+    for (const [ref, kind] of [
+      ['sourceId', 'source'],
+      ['textSourceId', 'text'],
+      ['locatorId', 'locator'],
+    ]) {
       if (keys.length !== 1 || !own(value, ref)) continue
       const location = at(document.sourceLocations, value[ref], 'source location')
       const part = at(document.sourceParts, location.part, 'source part')
       const { part: _omitted, ...locator } = location
       const partUri = decodeValue(document, part.partUri, '', depth + 1, budget, inGuide)
-      const result = kind === 'text'
-        ? { part: partUri, path: Array.isArray(locator.path) ? locator.path.join('.') : locator.path }
-        : kind === 'locator'
-          ? { ...locator, preconditionHash: part.preconditionHash }
-          : { ...part, partUri, componentLocator: { ...locator, preconditionHash: part.preconditionHash } }
+      const result =
+        kind === 'text'
+          ? {
+              part: partUri,
+              path: Array.isArray(locator.path) ? locator.path.join('.') : locator.path,
+            }
+          : kind === 'locator'
+            ? { ...locator, preconditionHash: part.preconditionHash }
+            : {
+                ...part,
+                partUri,
+                componentLocator: { ...locator, preconditionHash: part.preconditionHash },
+              }
       return decodeValue(document, result, '', depth + 1, budget, inGuide, materialize)
     }
     const result = materialize ? decoderAllocated({}) : undefined
     budget.charge(2 + Math.max(0, keys.length - 1))
     for (const [key, child] of Object.entries(value)) {
-      const decodedKey = dictionaryKinds.has(field) && /^(0|[1-9]\d*)$/.test(key)
-        ? semanticIdentity(document, Number(key)) : key
+      const decodedKey =
+        dictionaryKinds.has(field) && /^(0|[1-9]\d*)$/.test(key)
+          ? semanticIdentity(document, Number(key))
+          : key
       if (decodedKey === undefined) invalid('dictionary identity')
       budget.charge(bytes(decodedKey) + 1)
       const guide = inGuide || key === 'sourceGuideList' || key === 'guides'
       const decoded = decodeChild
         ? decodeChild(child, key, depth + 1, budget, guide)
         : decodeValue(document, child, key, depth + 1, budget, guide, materialize)
-      if (materialize) Object.defineProperty(result, decodedKey, { value: decoded, enumerable: true, writable: true, configurable: true })
+      if (materialize)
+        Object.defineProperty(result, decodedKey, {
+          value: decoded,
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        })
     }
     return result
   }
@@ -527,7 +844,8 @@ function decodeValue(document, value, field = '', depth = 0, budget = evaluation
   return value
 }
 function scopeRecords(document, scope) {
-  const result = [], seen = new Set()
+  const result = [],
+    seen = new Set()
   while (scope !== null) {
     if (seen.has(scope) || seen.size >= 256) invalid('declaration scope cycle/depth exceeded')
     seen.add(scope)
@@ -562,15 +880,23 @@ function resourceValue(document, pool, id, kind, budget = evaluationBudget()) {
   let wire = resource.value
   if (kind === 'font' && wire.descriptorId !== undefined) {
     const descriptor = at(document.fontDescriptors, wire.descriptorId, 'font descriptor')
-      const { descriptorId: _descriptorId, ...source } = wire
+    const { descriptorId: _descriptorId, ...source } = wire
     wire = { ...descriptor, ...source }
   }
   let value = decodeValue(document, wire, '', 0, budget)
   if (kind === 'font' && value.descriptorId !== undefined) {
     invalid('font descriptor reference')
   } else if (kind === 'provenance' && value.preconditionHash === undefined) {
-    const location = at(document.sourceLocations, resource.value.source.textSourceId, 'provenance source')
-    value.preconditionHash = at(document.sourceParts, location.part, 'provenance part').preconditionHash
+    const location = at(
+      document.sourceLocations,
+      resource.value.source.textSourceId,
+      'provenance source'
+    )
+    value.preconditionHash = at(
+      document.sourceParts,
+      location.part,
+      'provenance part'
+    ).preconditionHash
   }
   if (cacheable) {
     const after = budget.snapshot()
@@ -582,10 +908,13 @@ function resourceValue(document, pool, id, kind, budget = evaluationBudget()) {
       resources = new Map()
       pools.set(pool, resources)
     }
-    resources.set(id, { value: freezeDecoded(value), cost: {
-      visited: after.visited - before.visited,
-      size: after.size - before.size,
-    } })
+    resources.set(id, {
+      value: freezeDecoded(value),
+      cost: {
+        visited: after.visited - before.visited,
+        size: after.size - before.size,
+      },
+    })
   }
   return value
 }
@@ -596,16 +925,25 @@ function decodeContext(document, wire, budget = evaluationBudget()) {
   const resourceKey = recordKey(document, context.resourcesId)
   const pool = document.styles[resourceKey]
   if (pool?.kind !== 'text-context-resources' || pool.origin !== 'source') invalid('text pool')
-  const inventory = (refs, kind) => decoderAllocated(refs.flatMap((ref) => {
-    const value = at(document.textInventories, ref, 'text inventory')
-    if (value.kind !== kind) invalid('text inventory kind')
-    return value.records.map((id) => resourceValue(document, pool, id, kind === 'fontRequests' ? 'font' : 'provenance', budget))
-  }))
+  const inventory = (refs, kind) =>
+    decoderAllocated(
+      refs.flatMap((ref) => {
+        const value = at(document.textInventories, ref, 'text inventory')
+        if (value.kind !== kind) invalid('text inventory kind')
+        return value.records.map((id) =>
+          resourceValue(document, pool, id, kind === 'fontRequests' ? 'font' : 'provenance', budget)
+        )
+      })
+    )
   context.theme = resourceValue(document, pool, shape.theme, 'theme', budget)
   context.fontRequests = inventory(shape.fontRequests, 'fontRequests')
   context.provenance = inventory(wire.provenance, 'provenance')
   for (const layers of contextLayerSets(context)) {
-    layers.entries = decoderAllocated(scopeRecords(document, layers.scope).map((id) => resourceValue(document, pool, id, 'declaration', budget)))
+    layers.entries = decoderAllocated(
+      scopeRecords(document, layers.scope).map((id) =>
+        resourceValue(document, pool, id, 'declaration', budget)
+      )
+    )
     delete layers.scope
   }
   context.schemaVersion = 1
@@ -621,7 +959,16 @@ function decodeResourcePool(document, wire, budget) {
   const decodeRecords = (child, key, depth, budget, guide) =>
     decodeValue(document, child, key, depth, budget, guide, key !== 'records')
   const decodePayload = (child, key, depth, budget, guide) =>
-    decodeValue(document, child, key, depth, budget, guide, true, key === 'payload' ? decodeRecords : null)
+    decodeValue(
+      document,
+      child,
+      key,
+      depth,
+      budget,
+      guide,
+      true,
+      key === 'payload' ? decodeRecords : null
+    )
   return decodeValue(document, wire, '', 0, budget, false, true, decodePayload)
 }
 function semanticRecord(document, kind, id) {
@@ -636,14 +983,30 @@ function semanticRecord(document, kind, id) {
   const wire = document[kind]?.[key]
   if (!wire) return undefined
   const budget = evaluationBudget()
-  const value = kind === 'styles' && wire.kind === 'text-context-resources'
-    ? decodeResourcePool(document, wire, budget)
-    : decodeValue(document, kind === 'styles' && wire.kind === 'text-context'
-      ? { ...wire, payload: null } : wire, '', 0, budget)
-  if (kind === 'styles' && wire.kind === 'text-context') value.payload = decodeContext(document, wire.payload, budget)
+  const value =
+    kind === 'styles' && wire.kind === 'text-context-resources'
+      ? decodeResourcePool(document, wire, budget)
+      : decodeValue(
+          document,
+          kind === 'styles' && wire.kind === 'text-context' ? { ...wire, payload: null } : wire,
+          '',
+          0,
+          budget
+        )
+  if (kind === 'styles' && wire.kind === 'text-context')
+    value.payload = decodeContext(document, wire.payload, budget)
   if (kind === 'styles' && wire.kind === 'text-context-resources') {
-    value.payload.records = decoderAllocated(Object.fromEntries(Object.entries(wire.payload.records).map(([k, record]) =>
-      [k, decoderAllocated({ kind: record.kind, value: resourceValue(document, wire, k, record.kind, budget) })])))
+    value.payload.records = decoderAllocated(
+      Object.fromEntries(
+        Object.entries(wire.payload.records).map(([k, record]) => [
+          k,
+          decoderAllocated({
+            kind: record.kind,
+            value: resourceValue(document, wire, k, record.kind, budget),
+          }),
+        ])
+      )
+    )
   }
   const result = freezeDecoded(value)
   if (cacheable) {
@@ -660,27 +1023,34 @@ const semanticInstance = (document, id) => semanticRecord(document, 'instances',
 const semanticStyle = (document, id) => semanticRecord(document, 'styles', id)
 function* semanticRecords(document, kind, filter = null) {
   if (!document || !document[kind]) return
-  const predicate = typeof filter === 'function'
-    ? filter
-    : filter && typeof filter === 'object' && filter.kind
-      ? (wire) => wire && wire.kind === filter.kind
-      : null
+  const predicate =
+    typeof filter === 'function'
+      ? filter
+      : filter && typeof filter === 'object' && filter.kind
+        ? (wire) => wire && wire.kind === filter.kind
+        : null
   const dictionary = document[kind]
   const index = wireMembershipIndex(dictionary)
   // Function predicates retain the full scan, invocation count and order. Only
   // a data-valued object kind selector can use wire membership. Accessors keep
   // the original predicate path and are never treated as identity proof.
-  const selector = index && filter && typeof filter === 'object'
-    ? Object.getOwnPropertyDescriptor(filter, 'kind') : null
+  const selector =
+    index && filter && typeof filter === 'object'
+      ? Object.getOwnPropertyDescriptor(filter, 'kind')
+      : null
   const selectedKind = selector && typeof selector.value === 'string' && selector.value
   const keys = index
-    ? selectedKind ? wireKindKeys(dictionary, index, selectedKind) : index.keys
+    ? selectedKind
+      ? wireKindKeys(dictionary, index, selectedKind)
+      : index.keys
     : Object.keys(dictionary)
   for (const key of keys) {
     const wire = document[kind][key]
     if (predicate && !predicate(wire)) continue
-    const id = document.schemaVersion === 3 && /^(0|[1-9]\d*)$/.test(key)
-      ? semanticIdentity(document, Number(key)) : key
+    const id =
+      document.schemaVersion === 3 && /^(0|[1-9]\d*)$/.test(key)
+        ? semanticIdentity(document, Number(key))
+        : key
     yield [id, semanticRecord(document, kind, id)]
   }
 }
@@ -691,7 +1061,21 @@ const semanticStyles = (document, filter) => semanticRecords(document, 'styles',
 function canonicalSemanticRevision(document) {
   if (!document) return ''
   let hashStr = String(document.schemaVersion)
-  for (const kind of ['definitions', 'instances', 'styles', 'declarationScopes', 'sourceParts', 'sourceLocations', 'textShapes', 'textInventories', 'sourceIdentities', 'typedPropertyValues', 'sourceRelationships', 'fontDescriptors', 'partUris']) {
+  for (const kind of [
+    'definitions',
+    'instances',
+    'styles',
+    'declarationScopes',
+    'sourceParts',
+    'sourceLocations',
+    'textShapes',
+    'textInventories',
+    'sourceIdentities',
+    'typedPropertyValues',
+    'sourceRelationships',
+    'fontDescriptors',
+    'partUris',
+  ]) {
     if (document[kind]) hashStr += JSON.stringify(document[kind])
   }
   let h = 0x811c9dc5
@@ -714,13 +1098,21 @@ function encodeWireRecord(document, kind, record) {
   if (kind === 'instances') {
     const wire = { ...record }
     if (typeof wire.id === 'string') wire.id = encodeId(document, wire.id)
-    if (typeof wire.definitionId === 'string') wire.definitionId = encodeId(document, wire.definitionId)
-    if (typeof wire.parentInstanceId === 'string') wire.parentInstanceId = encodeId(document, wire.parentInstanceId)
+    if (typeof wire.definitionId === 'string')
+      wire.definitionId = encodeId(document, wire.definitionId)
+    if (typeof wire.parentInstanceId === 'string')
+      wire.parentInstanceId = encodeId(document, wire.parentInstanceId)
     if (wire.sourceBinding && typeof wire.sourceBinding.contextId === 'string') {
-      wire.sourceBinding = { ...wire.sourceBinding, contextId: encodeId(document, wire.sourceBinding.contextId) }
+      wire.sourceBinding = {
+        ...wire.sourceBinding,
+        contextId: encodeId(document, wire.sourceBinding.contextId),
+      }
     }
     if (wire.textSourceBinding && typeof wire.textSourceBinding.contextId === 'string') {
-      wire.textSourceBinding = { ...wire.textSourceBinding, contextId: encodeId(document, wire.textSourceBinding.contextId) }
+      wire.textSourceBinding = {
+        ...wire.textSourceBinding,
+        contextId: encodeId(document, wire.textSourceBinding.contextId),
+      }
     }
     return wire
   }
@@ -765,7 +1157,8 @@ function replaceSemanticRecords(document, patch = {}) {
         }
         decodedRecords.set(next, nextDocMap)
       }
-      if (!stylesChanged && decodedResources.has(document)) decodedResources.set(next, decodedResources.get(document))
+      if (!stylesChanged && decodedResources.has(document))
+        decodedResources.set(next, decodedResources.get(document))
       if (indices.has(document)) indices.set(next, indices.get(document))
     }
     return next
@@ -809,7 +1202,8 @@ function replaceSemanticRecords(document, patch = {}) {
       }
       decodedRecords.set(next, nextDocMap)
     }
-    if (!stylesChanged && decodedResources.has(document)) decodedResources.set(next, decodedResources.get(document))
+    if (!stylesChanged && decodedResources.has(document))
+      decodedResources.set(next, decodedResources.get(document))
     if (indices.has(document)) indices.set(next, indices.get(document))
   }
   return next
@@ -832,6 +1226,7 @@ module.exports = {
   validateGraphStructure,
   canonicalSemanticRevision,
   cloneImmutableSemanticDocument,
+  cloneImmutableSemanticDocumentAsync,
   checkedCloneBudgetMetrics,
   certifyImmutableSemanticDocument,
   isCertifiedSemanticDocument,

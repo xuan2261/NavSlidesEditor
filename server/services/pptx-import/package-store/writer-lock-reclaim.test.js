@@ -149,4 +149,76 @@ describe('writer lock reclaim', () => {
     expect(lock.reclaimedFrom).toBeNull()
     await lock.release()
   })
+
+  it('cleans up writer.lock if persisting fencing-epoch.json fails so retry does not self-deadlock', async () => {
+    const rootDir = await createRoot()
+    const lock = new WriterLock(rootDir)
+    const renameSpy = vi.spyOn(fs, 'rename').mockRejectedValueOnce(new Error('ENOSPC'))
+
+    await expect(lock.acquire()).rejects.toThrow('ENOSPC')
+    renameSpy.mockRestore()
+
+    await expect(fs.stat(path.join(rootDir, 'writer.lock'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    })
+    expect(lock.nonce).toBeNull()
+
+    const retryLock = new WriterLock(rootDir)
+    const record = await retryLock.acquire()
+    expect(record.epoch).toBe(1)
+    await retryLock.release()
+  })
+
+  it('advances epoch past abandoned writer.lock epoch even when fencing-epoch.json lags behind (mid-acquire crash)', async () => {
+    const rootDir = await createRoot()
+    await fs.writeFile(
+      path.join(rootDir, 'fencing-epoch.json'),
+      JSON.stringify({ schemaVersion: 1, epoch: 7 })
+    )
+    // Simulates a writer that created writer.lock with epoch 9 and crashed before replacing fencing-epoch.json.
+    await writeLock(rootDir, heldRecord({ pid: await deadPid(), epoch: 9 }))
+
+    const lock = new WriterLock(rootDir)
+    const record = await lock.acquire()
+
+    expect(record.epoch).toBe(10)
+    const persisted = JSON.parse(
+      await fs.readFile(path.join(rootDir, 'fencing-epoch.json'), 'utf8')
+    )
+    expect(persisted.epoch).toBe(10)
+    await lock.release()
+  })
+
+  it('aborts reclaim without unlinking if writer.lock is replaced by another owner before unlink (TOCTOU)', async () => {
+    const rootDir = await createRoot()
+    const lockPath = path.join(rootDir, 'writer.lock')
+    const stale = heldRecord({ pid: await deadPid(), nonce: 'stale-nonce', epoch: 4 })
+    await writeLock(rootDir, stale)
+
+    const replacement = heldRecord({ pid: process.pid, nonce: 'fresh-live-nonce', epoch: 5 })
+    const origStat = fs.stat
+    let statCalls = 0
+    const statSpy = vi.spyOn(fs, 'stat').mockImplementation(async (target, ...args) => {
+      if (target === lockPath) {
+        statCalls += 1
+        if (statCalls === 2) {
+          // Simulate another live process atomically replacing writer.lock with a new inode right before unlink.
+          const tmpPath = `${lockPath}.race.tmp`
+          await fs.writeFile(tmpPath, JSON.stringify(replacement))
+          await fs.rename(tmpPath, lockPath)
+        }
+      }
+      return origStat.call(fs, target, ...args)
+    })
+
+    try {
+      const lock = new WriterLock(rootDir)
+      const reclaimed = await lock.reclaimAbandoned()
+      expect(reclaimed).toBeNull()
+      const surviving = JSON.parse(await fs.readFile(lockPath, 'utf8'))
+      expect(surviving.nonce).toBe('fresh-live-nonce')
+    } finally {
+      statSpy.mockRestore()
+    }
+  })
 })

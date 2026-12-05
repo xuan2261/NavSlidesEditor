@@ -15,6 +15,7 @@ import { showError, showNotice } from '../../utils/app-feedback'
 export function usePresentationImports({ onOpen, confirmActiveContent }) {
   const [importProgress, setImportProgress] = useState(null)
   const [importWarningSummary, setImportWarningSummary] = useState(null)
+  const [pptxImportActive, setPptxImportActive] = useState(false)
   const pptxImportRef = useRef(null)
   const handleImportProject = useProjectImport({
     onOpen,
@@ -23,15 +24,33 @@ export function usePresentationImports({ onOpen, confirmActiveContent }) {
     onWarnings: setImportWarningSummary,
   })
 
-  useEffect(() => () => {
+  function cancelPptxImport() {
     const activeImport = pptxImportRef.current
+    if (!activeImport) return
     pptxImportRef.current = null
-    activeImport?.admissionController?.abort()
-    activeImport?.connection?.es?.close()
-    if (activeImport?.jobId) {
+    activeImport.admissionController?.abort()
+    activeImport.connection?.es?.close()
+    if (activeImport.jobId) {
       api.cancelPptxJob(activeImport.jobId, { capability: activeImport.capability }).catch(() => {})
     }
-  }, [])
+    setPptxImportActive(false)
+    setImportProgress(null)
+  }
+
+  useEffect(
+    () => () => {
+      const activeImport = pptxImportRef.current
+      pptxImportRef.current = null
+      activeImport?.admissionController?.abort()
+      activeImport?.connection?.es?.close()
+      if (activeImport?.jobId) {
+        api
+          .cancelPptxJob(activeImport.jobId, { capability: activeImport.capability })
+          .catch(() => {})
+      }
+    },
+    []
+  )
 
   async function handleImportPdf(file) {
     if (!file) return
@@ -92,7 +111,6 @@ export function usePresentationImports({ onOpen, confirmActiveContent }) {
     }
   }
 
-
   async function handleImportPptx(file) {
     if (!file) return
     if (!/\.pptx$/i.test(file.name)) {
@@ -102,6 +120,7 @@ export function usePresentationImports({ onOpen, confirmActiveContent }) {
     if (pptxImportRef.current) return
 
     setImportWarningSummary(null)
+    setPptxImportActive(true)
     setImportProgress('Uploading PPTX...')
     const activeImport = {
       admissionController: new AbortController(),
@@ -199,6 +218,7 @@ export function usePresentationImports({ onOpen, confirmActiveContent }) {
         activeImport.admissionController.abort()
         activeImport.connection?.es?.close()
         pptxImportRef.current = null
+        setPptxImportActive(false)
         setImportProgress(null)
       }
     }
@@ -207,9 +227,11 @@ export function usePresentationImports({ onOpen, confirmActiveContent }) {
   return {
     importProgress,
     importWarningSummary,
+    pptxImportActive,
     handleImportPdf,
     handleImportMarkdown,
     handleImportProject,
     handleImportPptx,
+    cancelPptxImport,
   }
 }

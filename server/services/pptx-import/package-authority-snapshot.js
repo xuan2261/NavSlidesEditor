@@ -4,21 +4,23 @@ const { isCheckedImmutableSemanticValue } = require('revealjs-shared/src/pptx-se
 const { canonicalSaveSnapshot, reusableCanonicalSaveSnapshot } = require('./canonical-snapshot')
 const { getReadablePackageStore } = require('./package-store-runtime')
 const { hashCanonical } = require('./evidence/canonical-hash')
-const {
-  canonicalJson,
-  hashRecord,
-} = require('./package-store/schemas')
+const { canonicalJson, hashRecord } = require('./package-store/schemas')
 
 // Admission is stronger than serialization: raw authority must not hide fields
 // that canonical JSON or structuredClone would silently omit. Cache only the
 // recursive plain-data immutability proof, never a second serialization receipt.
 const immutableCanonicalData = new WeakSet()
 function isImmutableCanonicalData(value, visiting = new Set()) {
-  const invalid = () => { throw snapshotError('INVALID_AUTHORITY_DATA', 'Authority requires plain own enumerable data') }
+  const invalid = () => {
+    throw snapshotError('INVALID_AUTHORITY_DATA', 'Authority requires plain own enumerable data')
+  }
   if (value === null || value === undefined) return true
   if (typeof value !== 'object') {
-    if (!['string', 'boolean', 'number'].includes(typeof value) ||
-        (typeof value === 'number' && !Number.isFinite(value))) invalid()
+    if (
+      !['string', 'boolean', 'number'].includes(typeof value) ||
+      (typeof value === 'number' && !Number.isFinite(value))
+    )
+      invalid()
     return true
   }
   if (types.isProxy(value)) invalid()
@@ -33,8 +35,8 @@ function isImmutableCanonicalData(value, visiting = new Set()) {
   if (visiting.has(value)) invalid()
   const array = Array.isArray(value)
   const prototype = Object.getPrototypeOf(value)
-  if (array ? prototype !== Array.prototype :
-      prototype !== Object.prototype && prototype !== null) invalid()
+  if (array ? prototype !== Array.prototype : prototype !== Object.prototype && prototype !== null)
+    invalid()
   const descriptors = Object.getOwnPropertyDescriptors(value)
   if (array) {
     if (Reflect.ownKeys(descriptors).length !== descriptors.length.value + 1) invalid()
@@ -46,8 +48,12 @@ function isImmutableCanonicalData(value, visiting = new Set()) {
   let immutable = Object.isFrozen(value)
   for (const key of Reflect.ownKeys(descriptors)) {
     const descriptor = descriptors[key]
-    if (typeof key !== 'string' || !Object.hasOwn(descriptor, 'value') ||
-        (!descriptor.enumerable && !(array && key === 'length'))) invalid()
+    if (
+      typeof key !== 'string' ||
+      !Object.hasOwn(descriptor, 'value') ||
+      (!descriptor.enumerable && !(array && key === 'length'))
+    )
+      invalid()
     if (!isImmutableCanonicalData(descriptor.value, visiting)) immutable = false
   }
   visiting.delete(value)
@@ -69,6 +75,7 @@ const {
 
 // An index is not proof. Keep detached, sealed full dependencies, not a second
 // giant canonical string. Raw queries must match every dependency exactly.
+const MAX_VERIFIED_JOURNAL_CACHE_ENTRIES = 32
 const verifiedJournalCache = new Map()
 const verifiedJournalIdentities = new WeakMap()
 function journalScope({ presentationId, generation, packageRevisionId, matrixAuthorityEpoch }) {
@@ -81,14 +88,20 @@ function matchesVerifiedJournal(scope, dependencies) {
   const { previousProjection, currentProjection } = dependencies
   const identities = previousProjection && verifiedJournalIdentities.get(previousProjection)
   const receipt = identities?.get(currentProjection)
-  if (receipt?.scope === scope && Object.keys(dependencies).every(
-    (key) => receipt.dependencies[key] === dependencies[key])) return true
+  if (
+    receipt?.scope === scope &&
+    Object.keys(dependencies).every((key) => receipt.dependencies[key] === dependencies[key])
+  )
+    return true
   const retained = verifiedJournalCache.get(scope)
   if (!retained || !isDeepStrictEqual(retained, dependencies)) return false
+  // Refresh LRU recency on hit so hot entries stay resident within the 32-entry cap.
+  verifiedJournalCache.delete(scope)
+  verifiedJournalCache.set(scope, retained)
   // Promote only fully immutable tuples; mutable caller identities never prove content.
   if (Object.values(dependencies).every((value) => isImmutableCanonicalData(value))) {
     let afters = verifiedJournalIdentities.get(previousProjection)
-    if (!afters) verifiedJournalIdentities.set(previousProjection, afters = new WeakMap())
+    if (!afters) verifiedJournalIdentities.set(previousProjection, (afters = new WeakMap()))
     afters.set(currentProjection, { scope, dependencies: Object.freeze({ ...dependencies }) })
   }
   return true
@@ -101,18 +114,25 @@ function matchesVerifiedJournal(scope, dependencies) {
 // These are admission receipts, never a substitute for journal verification.
 const publishedSaveReceipts = new WeakMap()
 function retainPublishedSaveReceipts(store, snapshots) {
-  publishedSaveReceipts.set(store, snapshots
-    .filter((snapshot) => reusableCanonicalSaveSnapshot(snapshot))
-    .map((snapshot) => ({ snapshot })))
+  publishedSaveReceipts.set(
+    store,
+    snapshots
+      .filter((snapshot) => reusableCanonicalSaveSnapshot(snapshot))
+      .map((snapshot) => ({ snapshot }))
+  )
 }
 function equivalentPublishedSaveSnapshot(store, projection, limits) {
   const candidates = publishedSaveReceipts.get(store)
   if (!candidates?.length) return null
   // This bounded latest-publication list is compared in full; serializing the
   // same projection again adds no authority beyond exact deep equality.
-  return candidates.find((candidate) =>
-    reusableCanonicalSaveSnapshot(candidate.snapshot, limits) &&
-    isDeepStrictEqual(candidate.snapshot, projection))?.snapshot || null
+  return (
+    candidates.find(
+      (candidate) =>
+        reusableCanonicalSaveSnapshot(candidate.snapshot, limits) &&
+        isDeepStrictEqual(candidate.snapshot, projection)
+    )?.snapshot || null
+  )
 }
 const ownedStates = new WeakMap()
 const ownedContexts = new WeakMap()
@@ -148,8 +168,11 @@ function acquireOwnedAuthorityState(store, state, root) {
   const snapshot = sealAuthority(copy)
   ownedContexts.set(snapshot, new Map())
   ownedStates.set(store, {
-    version, envelope, state: snapshot,
-    sourceState: immutable ? state : null, sourceRoot: immutable ? root : null,
+    version,
+    envelope,
+    state: snapshot,
+    sourceState: immutable ? state : null,
+    sourceRoot: immutable ? root : null,
   })
   return snapshot
 }
@@ -166,17 +189,50 @@ function recordVerifiedJournal({
   operationIds,
 }) {
   if (!presentationId || !generation || !packageRevisionId || !matrixAuthorityEpoch) return
-  const scope = journalScope({ presentationId, generation, packageRevisionId, matrixAuthorityEpoch })
-  const dependencies = Object.freeze(Object.fromEntries(Object.entries({
-    previousProjection, currentProjection, previousSourceMap, journal, operationIds,
-  }).map(([key, value]) => [key, ownedDependency(value)])))
+  const scope = journalScope({
+    presentationId,
+    generation,
+    packageRevisionId,
+    matrixAuthorityEpoch,
+  })
+  const dependencies = Object.freeze(
+    Object.fromEntries(
+      Object.entries({
+        previousProjection,
+        currentProjection,
+        previousSourceMap,
+        journal,
+        operationIds,
+      }).map(([key, value]) => [key, ownedDependency(value)])
+    )
+  )
+  verifiedJournalCache.delete(scope)
   verifiedJournalCache.set(scope, dependencies)
   let afters = verifiedJournalIdentities.get(dependencies.previousProjection)
-  if (!afters) verifiedJournalIdentities.set(dependencies.previousProjection, afters = new WeakMap())
+  if (!afters)
+    verifiedJournalIdentities.set(dependencies.previousProjection, (afters = new WeakMap()))
   afters.set(dependencies.currentProjection, { scope, dependencies })
-  if (verifiedJournalCache.size > 1000) {
+  while (verifiedJournalCache.size > MAX_VERIFIED_JOURNAL_CACHE_ENTRIES) {
     const first = verifiedJournalCache.keys().next().value
     verifiedJournalCache.delete(first)
+  }
+}
+
+function invalidateVerifiedJournalCache(presentationId) {
+  if (presentationId === undefined) {
+    verifiedJournalCache.clear()
+    return
+  }
+  if (typeof presentationId !== 'string' || !presentationId) return
+  for (const scope of [...verifiedJournalCache.keys()]) {
+    try {
+      const parsed = JSON.parse(scope)
+      if (Array.isArray(parsed) && parsed[0] === presentationId) {
+        verifiedJournalCache.delete(scope)
+      }
+    } catch {
+      // Ignore malformed keys
+    }
   }
 }
 
@@ -436,8 +492,10 @@ function resolveUncachedEditorProjectionContext(state, presentationId) {
       )
         return failed()
       const scope = journalScope({
-        presentationId: head.presentationId, generation: head.generation,
-        packageRevisionId: head.packageRevisionId, matrixAuthorityEpoch: journalEpoch,
+        presentationId: head.presentationId,
+        generation: head.generation,
+        packageRevisionId: head.packageRevisionId,
+        matrixAuthorityEpoch: journalEpoch,
       })
       const dependencies = {
         previousProjection: previous[0].projection,
@@ -462,7 +520,8 @@ function resolveUncachedEditorProjectionContext(state, presentationId) {
         })
         if (
           hashRecord(expected) !== hashRecord(current.journal) ||
-          hashRecord(expected.operations.map((item) => item.operationId)) !== hashRecord(current.operationIds)
+          hashRecord(expected.operations.map((item) => item.operationId)) !==
+            hashRecord(current.operationIds)
         )
           return failed()
         recordVerifiedJournal({
@@ -532,6 +591,7 @@ async function verifyEditorPackageBytesFromSnapshot(store, head) {
 }
 
 module.exports = {
+  MAX_VERIFIED_JOURNAL_CACHE_ENTRIES,
   retainPublishedSaveReceipts,
   readPackageAuthoritySnapshot,
   acquireOwnedAuthorityState,
@@ -541,5 +601,7 @@ module.exports = {
   verifyEditorPackageBytes,
   publicPackageAuthoritySnapshot,
   recordVerifiedJournal,
+  invalidateVerifiedJournalCache,
   samePackageAuthority,
+  __verifiedJournalCacheForTests: verifiedJournalCache,
 }

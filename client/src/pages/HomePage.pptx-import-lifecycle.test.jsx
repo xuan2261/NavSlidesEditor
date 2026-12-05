@@ -41,7 +41,20 @@ vi.mock('../components/dashboard/TemplatePreview', () => ({ default: () => null 
 vi.mock('../components/SlideThumbnail', () => ({ default: () => <div /> }))
 vi.mock('revealjs-shared', async (importOriginal) => ({
   ...(await importOriginal()),
-  SUPPORTED_REVEAL_THEMES: ['black', 'white', 'league', 'beige', 'sky', 'night', 'serif', 'simple', 'solarized', 'blood', 'moon', 'dracula'],
+  SUPPORTED_REVEAL_THEMES: [
+    'black',
+    'white',
+    'league',
+    'beige',
+    'sky',
+    'night',
+    'serif',
+    'simple',
+    'solarized',
+    'blood',
+    'moon',
+    'dracula',
+  ],
   getDesignTokensForRevealTheme: vi.fn(() => ({})),
   getThemePreset: vi.fn(() => null),
 }))
@@ -68,14 +81,21 @@ describe('HomePage PPTX import admission lifecycle', () => {
 
   it('aborts an admission wait on unmount without reporting an import failure', async () => {
     let admissionSignal
-    mocks.importPptxAsync.mockImplementation((_file, { signal }) => new Promise((_resolve, reject) => {
-      admissionSignal = signal
-      signal?.addEventListener('abort', () => {
-        const error = new Error('aborted')
-        error.name = 'AbortError'
-        reject(error)
-      }, { once: true })
-    }))
+    mocks.importPptxAsync.mockImplementation(
+      (_file, { signal }) =>
+        new Promise((_resolve, reject) => {
+          admissionSignal = signal
+          signal?.addEventListener(
+            'abort',
+            () => {
+              const error = new Error('aborted')
+              error.name = 'AbortError'
+              reject(error)
+            },
+            { once: true }
+          )
+        })
+    )
 
     const { unmount } = renderHome()
     const input = await screen.findByTestId('home-import-pptx-input')
@@ -94,14 +114,21 @@ describe('HomePage PPTX import admission lifecycle', () => {
 
   it('does not admit an overlapping import or replace its unmount cleanup', async () => {
     const admissionSignals = []
-    mocks.importPptxAsync.mockImplementation((_file, { signal }) => new Promise((_resolve, reject) => {
-      admissionSignals.push(signal)
-      signal?.addEventListener('abort', () => {
-        const error = new Error('aborted')
-        error.name = 'AbortError'
-        reject(error)
-      }, { once: true })
-    }))
+    mocks.importPptxAsync.mockImplementation(
+      (_file, { signal }) =>
+        new Promise((_resolve, reject) => {
+          admissionSignals.push(signal)
+          signal?.addEventListener(
+            'abort',
+            () => {
+              const error = new Error('aborted')
+              error.name = 'AbortError'
+              reject(error)
+            },
+            { once: true }
+          )
+        })
+    )
 
     const { unmount } = renderHome()
     const input = await screen.findByTestId('home-import-pptx-input')
@@ -243,6 +270,45 @@ describe('HomePage PPTX import admission lifecycle', () => {
     await waitFor(() => expect(mocks.waitForPptxJob).toHaveBeenCalledTimes(1))
     await new Promise((resolve) => setTimeout(resolve, 0))
 
+    expect(mocks.showError).not.toHaveBeenCalled()
+  })
+
+  it('disables Import PPTX while active and lets the user cancel a running PPTX import', async () => {
+    let waitSignal
+    mocks.importPptxAsync.mockResolvedValue({ jobId: 'job-user-cancel', capability: 'cap-1' })
+    mocks.waitForPptxJob.mockImplementation(
+      ({ signal }) =>
+        new Promise((_resolve, reject) => {
+          waitSignal = signal
+          signal?.addEventListener(
+            'abort',
+            () => {
+              const error = new Error('aborted')
+              error.name = 'AbortError'
+              reject(error)
+            },
+            { once: true }
+          )
+        })
+    )
+
+    renderHome()
+    const importBtn = await screen.findByTestId('home-import-pptx-btn')
+    expect(importBtn.disabled).toBe(false)
+
+    const input = screen.getByTestId('home-import-pptx-input')
+    fireEvent.change(input, { target: { files: [new File(['pptx'], 'deck.pptx')] } })
+
+    await waitFor(() => expect(mocks.waitForPptxJob).toHaveBeenCalledTimes(1))
+    expect(importBtn.disabled).toBe(true)
+
+    const cancelBtn = screen.getByTestId('home-cancel-pptx-import-btn')
+    fireEvent.click(cancelBtn)
+
+    expect(waitSignal.aborted).toBe(true)
+    expect(mocks.cancelPptxJob).toHaveBeenCalledWith('job-user-cancel', { capability: 'cap-1' })
+    await waitFor(() => expect(importBtn.disabled).toBe(false))
+    expect(screen.queryByTestId('home-cancel-pptx-import-btn')).toBeNull()
     expect(mocks.showError).not.toHaveBeenCalled()
   })
 })

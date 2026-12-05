@@ -178,4 +178,22 @@ describe('Upload deduplication route', () => {
     expect(res.body.url).toBeUndefined()
     expect((await fs.readdir(storage.UPLOADS_DIR)).sort()).toEqual(before)
   })
+
+  it('forwards unexpected storage errors to Express errorHandler via next(error) and cleans up temp file', async () => {
+    const before = (await fs.readdir(storage.UPLOADS_DIR)).sort()
+    await fs.writeJson(path.join(storage.DATA_DIR, 'upload-hashes.json'), [])
+
+    const res = await request(app)
+      .post('/api/upload')
+      .field('presentationId', 'pres-err')
+      .attach(
+        'file',
+        Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>'),
+        'err.svg'
+      )
+
+    expect(res.status).toBe(500)
+    expect(res.body.error).toContain('Upload hash ledger must be an object')
+    expect((await fs.readdir(storage.UPLOADS_DIR)).sort()).toEqual(before)
+  })
 })

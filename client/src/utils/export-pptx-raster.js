@@ -5,7 +5,8 @@ import iconPaths from '../../../shared/data/icon-paths.json'
 import { createSvgDataUri, normalizeCssColor } from './export-pptx-core'
 import { sanitizeSvgContent } from './content-safety'
 import { resolveColorForTokens, renderStaticGameSnapshot } from 'revealjs-shared'
-import { sanitizeMarkdownHtml } from 'revealjs-shared/src/content-safety.js'
+import { sanitizeMarkdownHtml, sanitizeSvgHtml } from 'revealjs-shared/src/content-safety.js'
+import { safeStyleText } from 'revealjs-shared/src/rich-text-style-sanitizer.js'
 import { applySvgPaintOverrides } from 'revealjs-shared/src/svg-paint-overrides.js'
 import {
   renderHtmlDocumentToPngDataUri,
@@ -13,6 +14,8 @@ import {
   renderIframeCanvasToPngDataUri,
   renderImageToPngDataUri,
 } from './export-pptx-raster-capture'
+import { extractOmmlPlainText } from './export-pptx-semantic-text'
+import { renderSmartArtExportSvg, resolveSemanticChartExport } from './export-pptx-semantic-visuals'
 
 const LATEX_RASTER_SCALE = 3
 const assetTextCache = new Map()
@@ -23,33 +26,51 @@ export function clearPptxRasterAssetCaches() {
   assetDataUriCache.clear()
 }
 
+const ALLOWED_VENDOR_PREFIXES = [
+  '/vendor/d3/',
+  '/vendor/chart.js/',
+  '/vendor/katex/',
+  '/vendor/tikzjax/',
+  '/vendor/mermaid/',
+  '/vendor/marked/',
+  '/vendor/qrcode/',
+  '/vendor/reveal.js/',
+  '/vendor/reveal-plugins/',
+  '/vendor/font-awesome/',
+]
+
+const SAFE_VENDOR_PATH_RE = /^\/vendor\/[a-z0-9._-]+(?:\/[a-z0-9._-]+)+\.(?:js|css)$/i
+const UNSAFE_VENDOR_TOKEN_RE = /(\.\.|\\|[?#]|%2e|%2f|%5c)/i
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/
+
 const CDN_TO_VENDOR = [
   {
-    pattern: /cdn\.jsdelivr\.net\/npm\/d3(?:@[^/"']*)?(?:\/[^"']*)?/i,
+    pattern: /^https?:\/\/cdn\.jsdelivr\.net\/npm\/d3(?:@[^/"'?#]*)?(?:\/[^"'?#]*)?$/i,
     vendor: '/vendor/d3/dist/d3.min.js',
   },
   {
-    pattern: /cdnjs\.cloudflare\.com\/ajax\/libs\/d3\/[^/]+\/d3\.min\.js/i,
+    pattern: /^https?:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/d3\/[^/?#]+\/d3\.min\.js$/i,
     vendor: '/vendor/d3/dist/d3.min.js',
   },
   {
-    pattern: /cdn\.jsdelivr\.net\/npm\/chart\.js(?:@[^/"']*)?(?:\/[^"']*)?/i,
+    pattern: /^https?:\/\/cdn\.jsdelivr\.net\/npm\/chart\.js(?:@[^/"'?#]*)?(?:\/[^"'?#]*)?$/i,
     vendor: '/vendor/chart.js/dist/chart.umd.js',
   },
   {
-    pattern: /cdn\.jsdelivr\.net\/npm\/katex(?:@[^/"']*)?\/?dist\/katex\.min\.css/i,
+    pattern: /^https?:\/\/cdn\.jsdelivr\.net\/npm\/katex(?:@[^/"'?#]*)?\/?dist\/katex\.min\.css$/i,
     vendor: '/vendor/katex/dist/katex.min.css',
   },
   {
-    pattern: /cdn\.jsdelivr\.net\/npm\/katex(?:@[^/"']*)?\/?dist\/katex\.min\.js/i,
+    pattern: /^https?:\/\/cdn\.jsdelivr\.net\/npm\/katex(?:@[^/"'?#]*)?\/?dist\/katex\.min\.js$/i,
     vendor: '/vendor/katex/dist/katex.min.js',
   },
   {
-    pattern: /tikzjax\.com\/v1\/fonts\.css/i,
+    pattern: /^https?:\/\/(?:www\.)?tikzjax\.com\/v1\/fonts\.css$/i,
     vendor: '/vendor/tikzjax/fonts.css',
   },
   {
-    pattern: /tikzjax\.com\/v1\/tikzjax\.js/i,
+    pattern: /^https?:\/\/(?:www\.)?tikzjax\.com\/v1\/tikzjax\.js$/i,
     vendor: '/vendor/tikzjax/tikzjax.js',
   },
 ]
@@ -61,15 +82,44 @@ function getAssetOrigin() {
   return ''
 }
 
-function resolveKnownVendorPath(url) {
-  const raw = String(url || '')
-  if (!raw) return ''
-  const vendorIndex = raw.indexOf('/vendor/')
-  if (vendorIndex >= 0) return raw.slice(vendorIndex)
-  for (const mapping of CDN_TO_VENDOR) {
-    if (mapping.pattern.test(raw)) return mapping.vendor
+export function resolveKnownVendorPath(url, expectedExt = '') {
+  const raw = String(url || '').trim()
+  if (!raw || CONTROL_CHAR_RE.test(raw) || UNSAFE_VENDOR_TOKEN_RE.test(raw)) return ''
+
+  let candidate = ''
+  if (raw.startsWith('/vendor/')) {
+    candidate = raw
+  } else if (/^https?:\/\//i.test(raw)) {
+    for (const mapping of CDN_TO_VENDOR) {
+      if (mapping.pattern.test(raw)) {
+        candidate = mapping.vendor
+        break
+      }
+    }
+    if (!candidate) {
+      try {
+        const parsed = new URL(raw)
+        const origin = getAssetOrigin()
+        if (origin && parsed.origin !== origin) return ''
+        if (!origin || parsed.search || parsed.hash) return ''
+        candidate = parsed.pathname
+      } catch {
+        return ''
+      }
+    }
+  } else {
+    return ''
   }
-  return ''
+
+  if (
+    candidate.includes('//') ||
+    UNSAFE_VENDOR_TOKEN_RE.test(candidate) ||
+    !SAFE_VENDOR_PATH_RE.test(candidate)
+  )
+    return ''
+  if (!ALLOWED_VENDOR_PREFIXES.some((prefix) => candidate.startsWith(prefix))) return ''
+  if (expectedExt && !candidate.toLowerCase().endsWith(expectedExt.toLowerCase())) return ''
+  return candidate
 }
 
 function resolveFetchUrl(url) {
@@ -146,7 +196,7 @@ async function replaceCssUrls(css, stylesheetUrl) {
   return result
 }
 
-async function inlineCaptureAssets(html) {
+export async function inlineCaptureAssets(html) {
   let result = String(html || '')
 
   const scriptMatches = [
@@ -155,7 +205,7 @@ async function inlineCaptureAssets(html) {
     ),
   ]
   for (const match of scriptMatches) {
-    const vendorPath = resolveKnownVendorPath(match[2])
+    const vendorPath = resolveKnownVendorPath(match[2], '.js')
     const js = vendorPath ? await fetchTextAsset(vendorPath) : null
     if (!js) continue
     result = result
@@ -167,12 +217,14 @@ async function inlineCaptureAssets(html) {
     ...result.matchAll(/<link\b[^>]*\bhref=["']([^"']+\.css(?:\?[^"']*)?)["'][^>]*\/?>/gi),
   ]
   for (const match of cssMatches) {
-    const vendorPath = resolveKnownVendorPath(match[1])
-    const fetchUrl = vendorPath || match[1]
-    const css = await fetchTextAsset(fetchUrl)
+    const vendorPath = resolveKnownVendorPath(match[1], '.css')
+    if (!vendorPath) continue
+    const css = await fetchTextAsset(vendorPath)
     if (!css) continue
-    const rewrittenCss = await replaceCssUrls(css, fetchUrl)
-    result = result.split(match[0]).join(`<style>/* ${fetchUrl} */\n${rewrittenCss}\n</style>`)
+    const rewrittenCss = await replaceCssUrls(css, vendorPath)
+    result = result
+      .split(match[0])
+      .join(`<style>/* ${vendorPath} */\n${safeStyleText(rewrittenCss)}\n</style>`)
   }
 
   return result
@@ -260,11 +312,30 @@ const ALLOWED_CHART_TYPES = new Set([
   'bubble',
 ])
 
+const CHART_CAPTURE_CSP =
+  "default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none';"
+
 function safeScriptJson(value) {
   return JSON.stringify(value).replace(/</g, '\\u003c')
 }
 
+function buildChartConfigSrcdoc(config) {
+  const safeType = ALLOWED_CHART_TYPES.has(config?.type) ? config.type : 'bar'
+  const safeConfig = safeScriptJson({ ...config, type: safeType })
+  const assetOrigin = getAssetOrigin()
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CHART_CAPTURE_CSP}"><script src="${assetOrigin}/vendor/chart.js/dist/chart.umd.js"></script><style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;background:transparent;overflow:hidden}canvas{width:100%!important;height:100%!important}</style></head><body><canvas id="chart"></canvas><script>(function(){function mount(){if(typeof Chart==='undefined'){setTimeout(mount,50);return}new Chart(document.getElementById('chart'),${safeConfig})}mount()})()</script></body></html>`
+}
+
 export function buildChartSrcdoc(element) {
+  if (element?.chartDocument && !element.chartType && !element.chartData) {
+    const semantic = resolveSemanticChartExport(
+      element,
+      element.width || 400,
+      element.height || 300
+    )
+    if (semantic?.kind === 'config') return buildChartConfigSrcdoc(semantic.config)
+    if (semantic?.compat) return buildChartSrcdoc(semantic.compat)
+  }
   const rawChartType = element?.chartType || 'bar'
   const chartType = ALLOWED_CHART_TYPES.has(rawChartType) ? rawChartType : 'bar'
   const chartData = element?.chartData || {}
@@ -277,7 +348,7 @@ export function buildChartSrcdoc(element) {
       ? '{}'
       : `{x:{ticks:{color:'rgba(255,255,255,0.6)'},grid:{color:'rgba(255,255,255,0.1)'}},y:{ticks:{color:'rgba(255,255,255,0.6)'},grid:{color:'rgba(255,255,255,0.1)'}}}`
 
-  return `<!doctype html><html><head><meta charset="utf-8"><script src="${assetOrigin}/vendor/chart.js/dist/chart.umd.js"></script><style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;background:transparent;overflow:hidden}canvas{width:100%!important;height:100%!important}</style></head><body><canvas id="chart"></canvas><script>(function(){function mount(){if(typeof Chart==='undefined'){setTimeout(mount,50);return}new Chart(document.getElementById('chart'),{type:${serializedType},data:{labels:${labels},datasets:${datasets}},options:{animation:false,responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'rgba(255,255,255,0.7)',font:{size:12}}}},scales:${scales}})}mount()})()</script></body></html>`
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CHART_CAPTURE_CSP}"><script src="${assetOrigin}/vendor/chart.js/dist/chart.umd.js"></script><style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;background:transparent;overflow:hidden}canvas{width:100%!important;height:100%!important}</style></head><body><canvas id="chart"></canvas><script>(function(){function mount(){if(typeof Chart==='undefined'){setTimeout(mount,50);return}new Chart(document.getElementById('chart'),{type:${serializedType},data:{labels:${labels},datasets:${datasets}},options:{animation:false,responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'rgba(255,255,255,0.7)',font:{size:12}}}},scales:${scales}})}mount()})()</script></body></html>`
 }
 
 function resolveRasterColor(value, elementType, field, designTokens, fallback) {
@@ -377,16 +448,40 @@ export async function renderElementFallbackDataUri(element, designTokens, option
         )
       return result
     }
+    case 'diagram': {
+      const smartArtSvg = renderSmartArtExportSvg(element, width, height, options)
+      if (!smartArtSvg) return null
+      const svgDataUri = createSvgDataUri(sanitizeSvgHtml(smartArtSvg))
+      return (await renderImageToPngDataUri(svgDataUri, width, height)) || svgDataUri
+    }
     case 'drawing':
       return createSvgDataUri(renderDrawingSvg(element, designTokens))
-    case 'chart':
+    case 'chart': {
+      if (element?.chartDocument && !element.chartType && !element.chartData) {
+        const semantic = resolveSemanticChartExport(element, width, height, options)
+        if (!semantic) return null
+        if (semantic.kind === 'svg') {
+          const svgDataUri = createSvgDataUri(sanitizeSvgHtml(semantic.svg))
+          return (await renderImageToPngDataUri(svgDataUri, width, height)) || svgDataUri
+        }
+        const srcdoc =
+          semantic.kind === 'config'
+            ? buildChartConfigSrcdoc(semantic.config)
+            : buildChartSrcdoc(semantic.compat)
+        return await renderIframeCanvasToPngDataUri(srcdoc, width, height)
+      }
       return await renderIframeCanvasToPngDataUri(buildChartSrcdoc(element), width, height)
+    }
     case 'html':
       return await renderHtmlEmbedToPngDataUri(element?.content || '', width, height)
     case 'icon':
       return createSvgDataUri(renderIconSvg(element, designTokens))
-    case 'latex':
-      return await renderLatexToPngDataUri(element?.content || '', width, height)
+    case 'latex': {
+      const latexContent =
+        element?.content ||
+        (element?.ommlDocument ? extractOmmlPlainText(element.ommlDocument) : '')
+      return await renderLatexToPngDataUri(latexContent, width, height)
+    }
     case 'markdown': {
       const sanitized = sanitizeMarkdownHtml(marked.parse(element?.content || ''))
       let html = sanitized

@@ -6,7 +6,13 @@ const {
   getPresenterToolsBody,
   getPresenterToolsInlineJS,
 } = require('./presenterTools.js')
-const { renderSlideElements, escapeHtml, absoluteSrc } = require('./element-renderers.js')
+const {
+  renderSlideElements,
+  escapeHtml,
+  absoluteSrc,
+  safeCssColor,
+  safeCssFontFamily,
+} = require('./element-renderers.js')
 const { getSlideNotes } = require('./slideNotes.js')
 const {
   DEFAULT_TOKENS,
@@ -48,6 +54,11 @@ const {
 const { installSemanticPrintReadiness } = require('./pptx-semantic-output-readiness.js')
 const { presentationSlideEntries, slideFieldContext } = require('./presentation-slide-order.js')
 const { presentationHasRunHyperlinks } = require('./pptx-run-hyperlink-render')
+
+function safeCodeTheme(value, fallback = 'monokai') {
+  const theme = typeof value === 'string' ? value.trim() : ''
+  return /^[a-z0-9-]+$/i.test(theme) ? theme : fallback
+}
 
 function resolveSlideForRender(slide, presentation) {
   return resolveEffectiveSlide(slide, presentation?.layoutMasters).slide
@@ -252,15 +263,19 @@ function generateRevealHTML(presentation, options = {}) {
   const showFooter = presentation.showFooter || false
   const showPageNumbers = presentation.showPageNumbers || false
   const pageNumberFormat = presentation.pageNumberFormat || 'c/t'
-  const codeTheme = presentation.codeTheme || 'monokai'
+  const codeTheme = safeCodeTheme(presentation.codeTheme)
   const footerFontSize = Number(presentation.footerFontSize) || 14
-  const footerFontFamily = presentation.footerFontFamily || '-apple-system,sans-serif'
-  const footerColor = presentation.footerColor || 'rgba(255,255,255,0.65)'
+  const footerFontFamily =
+    safeCssFontFamily(presentation.footerFontFamily) || '-apple-system,sans-serif'
+  const footerColor = safeCssColor(presentation.footerColor, 'rgba(255,255,255,0.65)')
   const showPresentGrid = presentation.showPresentGrid || false
   const presentGridSize = Number(presentation.gridSize) || 40
   const footerMode = presentation.footerMode || 'basic'
   const sequenceSections = presentation.sequenceSections || []
-  const footerInactiveColor = presentation.footerInactiveColor || 'rgba(255,255,255,0.25)'
+  const footerInactiveColor = safeCssColor(
+    presentation.footerInactiveColor,
+    'rgba(255,255,255,0.25)'
+  )
   const resW = Number(presentation.resolution?.width) || 960
   const resH = Number(presentation.resolution?.height) || 540
   const nativeAspectBackgroundCss =
@@ -658,13 +673,17 @@ function generatePrintHTML(presentation, options = {}) {
   const showFooter = presentation.showFooter || false
   const showPageNumbers = presentation.showPageNumbers || false
   const pageNumberFormat = presentation.pageNumberFormat || 'c/t'
-  const codeTheme = presentation.codeTheme || 'monokai'
+  const codeTheme = safeCodeTheme(presentation.codeTheme)
   const footerFontSize = Number(presentation.footerFontSize) || 14
-  const footerFontFamily = presentation.footerFontFamily || '-apple-system,sans-serif'
-  const footerColor = presentation.footerColor || 'rgba(255,255,255,0.65)'
+  const footerFontFamily =
+    safeCssFontFamily(presentation.footerFontFamily) || '-apple-system,sans-serif'
+  const footerColor = safeCssColor(presentation.footerColor, 'rgba(255,255,255,0.65)')
   const footerMode = presentation.footerMode || 'basic'
   const sequenceSections = presentation.sequenceSections || []
-  const footerInactiveColor = presentation.footerInactiveColor || 'rgba(255,255,255,0.25)'
+  const footerInactiveColor = safeCssColor(
+    presentation.footerInactiveColor,
+    'rgba(255,255,255,0.25)'
+  )
   const resW = Number(presentation.resolution?.width) || 960
   const resH = Number(presentation.resolution?.height) || 540
   const printDeckTokens = mergeTokens(DEFAULT_TOKENS, presentation.designTokens)

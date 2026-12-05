@@ -4,7 +4,10 @@ const { validateSourcePartIdentity } = require('./pptx-source-part-identities.js
 const { validateSourceGuideList } = require('./pptx-source-guides.js')
 const { validateTransitionDefinition } = require('./pptx-transition-document.js')
 const { validateSourceSlides } = require('./pptx-source-slide-references.js')
-const { validateShape3dAppearance, validateShape3dOverride } = require('./pptx-shape-3d-appearance.js')
+const {
+  validateShape3dAppearance,
+  validateShape3dOverride,
+} = require('./pptx-shape-3d-appearance.js')
 const {
   validateTextHyperlinkBindings,
   validateTextHyperlinkOverride,
@@ -14,7 +17,10 @@ const {
   validateTextListSource,
   isTextListSourceComponent,
 } = require('./pptx-semantic-text-sources.js')
-const { validateTextContextBindings } = require('./pptx-semantic-text-context.js')
+const {
+  validateTextContextBindings,
+  validateTextContextBindingsAsync,
+} = require('./pptx-semantic-text-context.js')
 const {
   normalizeGeometryDocument,
   normalizeGeometryTemplate,
@@ -45,12 +51,17 @@ const {
   semanticStyle,
   validateGraphStructure,
   cloneImmutableSemanticDocument,
+  cloneImmutableSemanticDocumentAsync,
   certifyImmutableSemanticDocument,
   isCertifiedSemanticDocument,
   isCheckedImmutableSemanticValue,
 } = require('./pptx-semantic-records.js')
 
-const { chargeSemanticBudget, measureSemanticBudget } = require('./pptx-semantic-budget-receipts.js')
+const {
+  chargeSemanticBudget,
+  chargeSemanticBudgetAsync,
+  measureSemanticBudget,
+} = require('./pptx-semantic-budget-receipts.js')
 
 const DEFINITION_KINDS = new Set([
   'presentation-properties',
@@ -117,15 +128,20 @@ const validatedStylesCache = new WeakMap()
 // Compare immutable dependency roots, not the instances dictionary: local edits
 // may reuse unchanged occurrences, but never validation from another provider.
 const validationContext = (document, limits) => [
-  document.schemaVersion, document.definitions, document.styles,
-  document.fonts, document.sourceSlides,
+  document.schemaVersion,
+  document.definitions,
+  document.styles,
+  document.fonts,
+  document.sourceSlides,
   ...CATALOGS.map((field) => document[field]),
-  ...Object.keys(limits).sort().flatMap((key) => [key, limits[key]]),
+  ...Object.keys(limits)
+    .sort()
+    .flatMap((key) => [key, limits[key]]),
 ]
-const sameContext = (left, right) => left?.length === right.length &&
-  right.every((root, index) => root === left[index])
+const sameContext = (left, right) =>
+  left?.length === right.length && right.every((root, index) => root === left[index])
 
-function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}) {
+function prepareSemanticLimits(input, options = {}) {
   const schema =
     input && typeof input === 'object'
       ? Object.getOwnPropertyDescriptor(input, 'schemaVersion')
@@ -145,12 +161,16 @@ function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}
   }
   const validated = normalizedDocuments.get(input)
   const validatedLimits = validated?.limits
-  if (validatedLimits && Object.keys(limits).length === Object.keys(validatedLimits).length &&
-      Object.keys(limits).every((key) => limits[key] === validatedLimits[key])) return validated.document
-  // Charge every occurrence, including checked clone shortcuts. Only owned
-  // subtrees with exact context-independent metrics can skip inspection.
-  chargeSemanticBudget(input, limits, PptxSemanticValidationError)
-  const document = cloneImmutableSemanticDocument(input, limits, PptxSemanticValidationError, predecessor)
+  const cached =
+    validatedLimits &&
+    Object.keys(limits).length === Object.keys(validatedLimits).length &&
+    Object.keys(limits).every((key) => limits[key] === validatedLimits[key])
+      ? validated.document
+      : null
+  return { limits, cached }
+}
+
+function validateClonedSemanticHeader(document, limits) {
   if (
     !record(document) ||
     ![1, 2, 3].includes(document.schemaVersion) ||
@@ -200,6 +220,9 @@ function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}
     }
   }
   certifyImmutableSemanticDocument(document)
+}
+
+function createSemanticDocumentValidator(document, limits) {
   function locator(value, sourceHash) {
     if (document.schemaVersion === 3 && typeof value?.locatorId === 'number') {
       const loc = document.sourceLocations?.[value.locatorId]
@@ -232,30 +255,21 @@ function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}
       fail(error.message)
     }
   }
-  let componentIds, familyBindings, sourceDefinitions, componentCount
   const context = validationContext(document, limits)
   const receiptForDefinitions = validatedDefinitionsCache.get(document.definitions)
-  const cachedDefs = sameContext(receiptForDefinitions?.context, context) ? receiptForDefinitions : null
-  if (cachedDefs) {
-    componentIds = cachedDefs.componentIds
-    familyBindings = cachedDefs.familyBindings
-    sourceDefinitions = cachedDefs.sourceDefinitions
-    componentCount = cachedDefs.componentCount
-  } else {
-    componentIds = new Map()
-    familyBindings = new Map()
-    sourceDefinitions = new Set()
-    componentCount = 0
-    for (const [key, definition] of Object.entries(document.definitions)) {
-      const isSchema3 = document.schemaVersion === 3
+  const cachedDefs = sameContext(receiptForDefinitions?.context, context)
+    ? receiptForDefinitions
+    : null
+  const componentIds = cachedDefs ? cachedDefs.componentIds : new Map()
+  const familyBindings = cachedDefs ? cachedDefs.familyBindings : new Map()
+  const sourceDefinitions = cachedDefs ? cachedDefs.sourceDefinitions : new Set()
+  let componentCount = cachedDefs ? cachedDefs.componentCount : 0
+  function validateDefinition(key, definition) {
+    const isSchema3 = document.schemaVersion === 3
     const validDefId = isSchema3
       ? /^(?:0|[1-9]\d*)$/.test(key) && (definition.id === key || definition.id === Number(key))
       : id(key) && definition.id === key
-    if (
-      !record(definition) ||
-      !validDefId ||
-      !DEFINITION_KINDS.has(definition.kind)
-    ) {
+    if (!record(definition) || !validDefId || !DEFINITION_KINDS.has(definition.kind)) {
       fail('Invalid definition identity or kind')
     }
     if (definition.origin === 'project') {
@@ -272,7 +286,10 @@ function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}
       if (hasFamilyDocument(definition.content)) fail('Family documents require source definitions')
       if (definition.content.pictureDocument !== undefined)
         fail('Picture documents require source definitions')
-      if (definition.content.presentationProperties !== undefined || definition.content.colorMru !== undefined)
+      if (
+        definition.content.presentationProperties !== undefined ||
+        definition.content.colorMru !== undefined
+      )
         fail('Presentation properties require source definitions')
       if (definition.content.sourcePartIdentity !== undefined)
         fail('Part identities require source definitions')
@@ -283,7 +300,7 @@ function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}
       if (definition.content.shape3dAppearance !== undefined)
         fail('Source 3D appearance requires a source definition')
       componentIds.set(key, new Set())
-      continue
+      return
     }
     if (definition.origin !== undefined && definition.origin !== 'source')
       fail('Unsupported definition origin')
@@ -299,16 +316,16 @@ function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}
       sourceDefinitions.add(sourceIdentity)
     } else {
       const partUri =
-        document.schemaVersion === 3 && typeof source?.partUri === 'object' && source.partUri.partId !== undefined
+        document.schemaVersion === 3 &&
+        typeof source?.partUri === 'object' &&
+        source.partUri.partId !== undefined
           ? document.partUris?.[source.partUri.partId]
           : source?.partUri
       if (
         !record(source) ||
         !id(partUri) ||
         /[\\:#?]/.test(partUri) ||
-        partUri
-          .split('/')
-          .some((segment) => !segment || segment === '.' || segment === '..') ||
+        partUri.split('/').some((segment) => !segment || segment === '.' || segment === '..') ||
         /%(?:2f|5c|2e)/i.test(partUri) ||
         !SHA256.test(source.preconditionHash)
       ) {
@@ -341,7 +358,10 @@ function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}
     const components = new Set()
     for (const [componentIndex, component] of definition.components.entries()) {
       const validCompId = isSchema3
-        ? (typeof component.id === 'number' && component.id >= 0 && component.id < (document.sourceIdentities?.length ?? 0)) || id(component.id)
+        ? (typeof component.id === 'number' &&
+            component.id >= 0 &&
+            component.id < (document.sourceIdentities?.length ?? 0)) ||
+          id(component.id)
         : id(component.id)
       if (
         !record(component) ||
@@ -381,7 +401,8 @@ function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}
       fail('Invalid source creation identity')
     if (decodedDef.content.textDocument !== undefined) {
       const text = textDocument(decodedDef.content.textDocument)
-      if (!decodedDef.components.some(component => component.id === text.componentId)) fail('Text body targets an unknown component')
+      if (!decodedDef.components.some((component) => component.id === text.componentId))
+        fail('Text body targets an unknown component')
     }
     try {
       validateTextListSource(decodedDef)
@@ -403,7 +424,8 @@ function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}
           (document.schemaVersion === 2 || document.schemaVersion === 3) &&
           decodedDef.origin !== 'project'
       )
-      if (!decodedDef.components.some(component => component.id === geometry.componentId)) fail('Geometry targets an unknown component')
+      if (!decodedDef.components.some((component) => component.id === geometry.componentId))
+        fail('Geometry targets an unknown component')
     } else if (
       decodedDef.content.geometry !== undefined &&
       (!record(decodedDef.content.geometry) ||
@@ -412,54 +434,87 @@ function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}
     ) {
       fail('Geometry schema is required')
     }
-    componentIds.set(key, isSchema3 ? new Set(decodedDef.components.map(component => component.id)) : components)
+    componentIds.set(
+      key,
+      isSchema3 ? new Set(decodedDef.components.map((component) => component.id)) : components
+    )
   }
-}
-  if (componentCount > limits.maxComponents) fail('Semantic component budget exceeded')
-  if (document.schemaVersion === 2) {
-    try {
-      validateGeometryStyleRecords(document, { maxBytes: limits.maxBytes })
-      // Every checked context is source authority, including suppressed or
-      // hidden occurrences. An override cannot mask an invalid source extent.
-      for (const [styleId, style] of Object.entries(document.styles))
-        if (style.kind === 'geometry-context') {
-          sourceGeometryForContext(document, styleId)
-          validateHiddenGeometryStrokes(document, styleId)
+
+  function assertComponentBudget() {
+    if (componentCount > limits.maxComponents) fail('Semantic component budget exceeded')
+  }
+
+  function validateStylesSync() {
+    if (document.schemaVersion === 2) {
+      try {
+        validateGeometryStyleRecords(document, { maxBytes: limits.maxBytes })
+        // Every checked context is source authority, including suppressed or
+        // hidden occurrences. An override cannot mask an invalid source extent.
+        for (const [styleId, style] of Object.entries(document.styles))
+          if (style.kind === 'geometry-context') {
+            sourceGeometryForContext(document, styleId)
+            validateHiddenGeometryStrokes(document, styleId)
+          }
+      } catch (error) {
+        fail(error.message)
+      }
+    } else if (document.schemaVersion === 3) {
+      for (const cat of CATALOGS) {
+        if (!Array.isArray(document[cat])) fail(`Invalid semantic ${cat} catalog`)
+      }
+      // validateGraphStructure above checks every scope entry and parent, then
+      // detects any repeated ancestor (not just a return to this scope) with
+      // the same fixed 256-edge depth cap. Its checked-catalog receipt proves
+      // these immutable dependencies, so a second ancestry walk adds no checks.
+      try {
+        // Only successful admission of these checked immutable dependencies may
+        // skip style validation; ownership/certification alone is not a receipt.
+        if (
+          !isCheckedImmutableSemanticValue(document.styles) ||
+          !sameContext(validatedStylesCache.get(document.styles), context)
+        )
+          validateInheritanceStyleRecords(document)
+      } catch (error) {
+        fail(error.message)
+      }
+    }
+  }
+
+  async function validateStylesAsync(maybeYield, signal) {
+    if (document.schemaVersion === 2) {
+      try {
+        validateGeometryStyleRecords(document, { maxBytes: limits.maxBytes })
+        if (maybeYield) await maybeYield(signal)
+        for (const [styleId, style] of Object.entries(document.styles)) {
+          if (style.kind === 'geometry-context') {
+            if (maybeYield) await maybeYield(signal)
+            sourceGeometryForContext(document, styleId)
+            validateHiddenGeometryStrokes(document, styleId)
+          }
         }
-    } catch (error) {
-      fail(error.message)
-    }
-  } else if (document.schemaVersion === 3) {
-    for (const cat of [
-      'declarationScopes',
-      'sourceParts',
-      'sourceLocations',
-      'textShapes',
-      'textInventories',
-      'sourceIdentities',
-      'typedPropertyValues',
-      'sourceRelationships',
-      'fontDescriptors',
-      'partUris',
-    ]) {
-      if (!Array.isArray(document[cat])) fail(`Invalid semantic ${cat} catalog`)
-    }
-    // validateGraphStructure above checks every scope entry and parent, then
-    // detects any repeated ancestor (not just a return to this scope) with
-    // the same fixed 256-edge depth cap. Its checked-catalog receipt proves
-    // these immutable dependencies, so a second ancestry walk adds no checks.
-    try {
-      // Only successful admission of these checked immutable dependencies may
-      // skip style validation; ownership/certification alone is not a receipt.
-      if (!isCheckedImmutableSemanticValue(document.styles) ||
-          !sameContext(validatedStylesCache.get(document.styles), context))
-        validateInheritanceStyleRecords(document)
-    } catch (error) {
-      fail(error.message)
+      } catch (error) {
+        fail(error.message)
+      }
+    } else if (document.schemaVersion === 3) {
+      for (const cat of CATALOGS) {
+        if (!Array.isArray(document[cat])) fail(`Invalid semantic ${cat} catalog`)
+      }
+      try {
+        if (
+          !isCheckedImmutableSemanticValue(document.styles) ||
+          !sameContext(validatedStylesCache.get(document.styles), context)
+        ) {
+          validateInheritanceStyleRecords(document)
+          if (maybeYield) await maybeYield(signal)
+        }
+      } catch (error) {
+        fail(error.message)
+      }
     }
   }
+
   const pendingInstances = []
-  for (const [key, instance] of Object.entries(document.instances)) {
+  function validateInstance(key, instance) {
     const isSchema3 = document.schemaVersion === 3
     const validInstanceId = isSchema3
       ? /^(?:0|[1-9]\d*)$/.test(key) && (instance.id === key || instance.id === Number(key))
@@ -467,12 +522,7 @@ function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}
     const validDefRef =
       componentIds.has(instance.definitionId) ||
       (isSchema3 && componentIds.has(String(instance.definitionId)))
-    if (
-      !record(instance) ||
-      !validInstanceId ||
-      !id(instance.slideId) ||
-      !validDefRef
-    )
+    if (!record(instance) || !validInstanceId || !id(instance.slideId) || !validDefRef)
       fail('Invalid instance identity or definition')
     const visited = new Set([key])
     let parentId = instance.parentInstanceId
@@ -489,11 +539,12 @@ function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}
       parentId = parent.parentInstanceId
       if (++depth > limits.maxDepth) fail('Semantic parent budget exceeded')
     }
-    if (sameContext(validatedInstancesCache.get(instance), context)) continue
+    if (sameContext(validatedInstancesCache.get(instance), context)) return
     let decodedDefinition, decodedInstance
     try {
       decodedDefinition = isSchema3
-        ? semanticRecord(document, 'definitions', Number(instance.definitionId)) : document.definitions[instance.definitionId]
+        ? semanticRecord(document, 'definitions', Number(instance.definitionId))
+        : document.definitions[instance.definitionId]
       decodedInstance = isSchema3 ? semanticRecord(document, 'instances', Number(key)) : instance
     } catch (error) {
       fail(error.message)
@@ -533,8 +584,10 @@ function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}
     )
       fail('Invalid instance paint/override data')
     if (hasFamilyDocument(instance.overrides)) fail('Unsupported family occurrence override')
-    if (instance.overrides.sourceGuideList !== undefined) fail('Source guide lists cannot be overridden')
-    if (instance.overrides.transitionDocument !== undefined) fail('Source transitions cannot be overridden')
+    if (instance.overrides.sourceGuideList !== undefined)
+      fail('Source guide lists cannot be overridden')
+    if (instance.overrides.transitionDocument !== undefined)
+      fail('Source transitions cannot be overridden')
     try {
       validateShape3dOverride(decodedDefinition, decodedInstance.overrides)
     } catch (error) {
@@ -553,7 +606,10 @@ function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}
     if (Object.hasOwn(instance.overrides, 'mediaPlayback'))
       fail('Media playback overrides must target a source component')
     const overrides = decodedInstance.overrides.components
-    const provider = (document.schemaVersion === 2 || document.schemaVersion === 3) ? geometryProvider(document, decodedInstance) : null
+    const provider =
+      document.schemaVersion === 2 || document.schemaVersion === 3
+        ? geometryProvider(document, decodedInstance)
+        : null
     if (
       overrides !== undefined &&
       (!record(overrides) ||
@@ -570,20 +626,9 @@ function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}
       if (isTextListSourceComponent(decodedDefinition, componentId))
         fail('Source text list declarations are immutable')
       try {
-        if (validateMediaOverride(decodedDefinition, componentId, override))
-          continue
-        if (
-          validatePictureOverride(
-            decodedDefinition,
-            componentId,
-            override
-          )
-        )
-          continue
-        if (
-          validateFamilyOverride(decodedDefinition, componentId, override)
-        )
-          continue
+        if (validateMediaOverride(decodedDefinition, componentId, override)) continue
+        if (validatePictureOverride(decodedDefinition, componentId, override)) continue
+        if (validateFamilyOverride(decodedDefinition, componentId, override)) continue
       } catch (error) {
         fail(error.message)
       }
@@ -605,8 +650,7 @@ function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}
         const geometry = geometryDocument(override.geometryDocument)
         if (
           geometry.componentId !== componentId ||
-          (provider?.geometry ?? decodedDefinition.content.geometry)
-            ?.componentId !== componentId
+          (provider?.geometry ?? decodedDefinition.content.geometry)?.componentId !== componentId
         )
           fail('Geometry override targets a different component')
         if (document.schemaVersion === 2 || document.schemaVersion === 3) {
@@ -635,8 +679,10 @@ function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}
       ) {
         const ownerDefinition = decodedDefinition
         if (ownerDefinition.kind === 'group') {
-          const declaration =
-            semanticStyle(document, ownerDefinition.content.geometrySource?.styleId)?.payload
+          const declaration = semanticStyle(
+            document,
+            ownerDefinition.content.geometrySource?.styleId
+          )?.payload
           if (
             !declaration ||
             componentId !== declaration.paintComponentId ||
@@ -676,6 +722,65 @@ function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}
     }
     pendingInstances.push(instance)
   }
+
+  function publishReceipts(input) {
+    // Publish subtree receipts only after the entire immutable document succeeds.
+    // Failed sibling/global validation must not prime a later incremental call.
+    validatedDefinitionsCache.set(document.definitions, {
+      context,
+      componentIds,
+      familyBindings,
+      sourceDefinitions,
+      componentCount,
+    })
+    for (const instance of pendingInstances) validatedInstancesCache.set(instance, context)
+    if (document.schemaVersion === 3 && isCheckedImmutableSemanticValue(document.styles))
+      validatedStylesCache.set(document.styles, context)
+    // Reuse the actual validated output, not a second immutable input root.
+    // Certification alone proves neither successful validation nor these budgets.
+    const receipt = { limits, document }
+    normalizedDocuments.set(document, receipt)
+    if (isCertifiedSemanticDocument(input)) {
+      normalizedDocuments.set(input, receipt)
+    }
+    return document
+  }
+
+  return {
+    cachedDefs,
+    validateDefinition,
+    assertComponentBudget,
+    validateStylesSync,
+    validateStylesAsync,
+    validateInstance,
+    publishReceipts,
+  }
+}
+
+function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}) {
+  const { limits, cached } = prepareSemanticLimits(input, options)
+  if (cached) return cached
+  // Charge every occurrence, including checked clone shortcuts. Only owned
+  // subtrees with exact context-independent metrics can skip inspection.
+  chargeSemanticBudget(input, limits, PptxSemanticValidationError)
+  const document = cloneImmutableSemanticDocument(
+    input,
+    limits,
+    PptxSemanticValidationError,
+    predecessor
+  )
+  validateClonedSemanticHeader(document, limits)
+  const validator = createSemanticDocumentValidator(document, limits)
+  if (!validator.cachedDefs) {
+    for (const [key, definition] of Object.entries(document.definitions)) {
+      validator.validateDefinition(key, definition)
+    }
+  }
+  validator.assertComponentBudget()
+  validator.validateStylesSync()
+  for (const [key, instance] of Object.entries(document.instances)) {
+    validator.validateInstance(key, instance)
+  }
   try {
     validateTextContextBindings(document)
     for (const instance of Object.values(document.instances)) {
@@ -690,23 +795,64 @@ function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}
   } catch (error) {
     fail(error.message)
   }
-  // Publish subtree receipts only after the entire immutable document succeeds.
-  // Failed sibling/global validation must not prime a later incremental call.
-  validatedDefinitionsCache.set(document.definitions, {
-    context, componentIds, familyBindings, sourceDefinitions, componentCount,
-  })
-  for (const instance of pendingInstances) validatedInstancesCache.set(instance, context)
-  if (document.schemaVersion === 3 && isCheckedImmutableSemanticValue(document.styles))
-    validatedStylesCache.set(document.styles, context)
-  // Reuse the actual validated output, not a second immutable input root.
-  // Certification alone proves neither successful validation nor these budgets.
-  const receipt = { limits, document }
-  normalizedDocuments.set(document, receipt)
-  if (isCertifiedSemanticDocument(input)) {
-    normalizedDocuments.set(input, receipt)
-  }
-  return document
+  return validator.publishReceipts(input)
 }
 
-module.exports = { PptxSemanticValidationError, normalizePptxSemanticDocument }
+async function normalizePptxSemanticDocumentAsync(
+  input,
+  options = {},
+  { predecessor } = {},
+  { maybeYield, signal } = {}
+) {
+  const { limits, cached } = prepareSemanticLimits(input, options)
+  if (cached) return cached
+  await chargeSemanticBudgetAsync(input, limits, PptxSemanticValidationError, {
+    maybeYield,
+    signal,
+  })
+  const document = await cloneImmutableSemanticDocumentAsync(
+    input,
+    limits,
+    PptxSemanticValidationError,
+    predecessor,
+    { maybeYield, signal }
+  )
+  validateClonedSemanticHeader(document, limits)
+  if (maybeYield) await maybeYield(signal)
+  const validator = createSemanticDocumentValidator(document, limits)
+  if (!validator.cachedDefs) {
+    for (const [key, definition] of Object.entries(document.definitions)) {
+      if (maybeYield) await maybeYield(signal)
+      validator.validateDefinition(key, definition)
+    }
+  }
+  validator.assertComponentBudget()
+  await validator.validateStylesAsync(maybeYield, signal)
+  for (const [key, instance] of Object.entries(document.instances)) {
+    if (maybeYield) await maybeYield(signal)
+    validator.validateInstance(key, instance)
+  }
+  try {
+    await validateTextContextBindingsAsync(document, { maybeYield, signal })
+    for (const instance of Object.values(document.instances)) {
+      if (maybeYield) await maybeYield(signal)
+      if (
+        Object.values(instance.overrides.components ?? {}).some(
+          (component) => component.geometryStyle?.fill?.gradientPatch !== undefined
+        )
+      )
+        resolveGeometryStyle(document, instance.id)
+    }
+    validateConnectorBindings(document)
+  } catch (error) {
+    fail(error.message)
+  }
+  return validator.publishReceipts(input)
+}
+
+module.exports = {
+  PptxSemanticValidationError,
+  normalizePptxSemanticDocument,
+  normalizePptxSemanticDocumentAsync,
+}
 module.exports.default = module.exports

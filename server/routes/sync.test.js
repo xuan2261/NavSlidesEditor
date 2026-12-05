@@ -639,4 +639,49 @@ describe('rclone sync authority boundaries', () => {
       store.exportPresentationPackage = originalExport
     }
   })
+
+  it('ignores malformed percent-encoded and traversal upload URLs during sync without crashing', async () => {
+    await fs.mkdir(storage.UPLOADS_DIR, { recursive: true })
+    const safeName = `safe-sync-${Date.now()}.png`
+    const safePath = path.join(storage.UPLOADS_DIR, safeName)
+    await fs.writeFile(safePath, Buffer.from('safe-image'))
+
+    await storage.writePresentations([
+      {
+        id: 'malformed-uploads-deck',
+        title: 'Malformed Uploads',
+        slides: [
+          {
+            id: 's1',
+            elements: [
+              { id: 'e1', type: 'image', src: `/uploads/${safeName}` },
+              { id: 'e2', type: 'image', src: '/uploads/bad%ZZ.png' },
+              { id: 'e3', type: 'image', src: '/uploads/..%2Fsecret.txt' },
+              { id: 'e4', type: 'text', content: '<img src="/uploads/%E0%A4%A.png" />' },
+            ],
+          },
+        ],
+      },
+    ])
+
+    let copiedEntries = []
+    execFileMock.mockImplementation(async (_command, args, _options, callback) => {
+      if (args[0] !== 'sync') return callback(null, '', '')
+      const [sourceDir] = syncPositionalArgs(args)
+      copiedEntries = (await fs.readdir(path.join(sourceDir, '_uploads'))).sort()
+      callback(null, '', '')
+    })
+
+    try {
+      const response = await request(makeApp()).post('/api/rclone/sync-single').send({
+        remote: 'remote',
+        remotePath: '/backup',
+        presentationId: 'malformed-uploads-deck',
+      })
+      expect(response.status).toBe(200)
+      expect(copiedEntries).toEqual([safeName])
+    } finally {
+      await fs.rm(safePath, { force: true })
+    }
+  })
 })

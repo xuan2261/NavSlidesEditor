@@ -12,6 +12,8 @@ const {
   sanitizeSvgHtml,
   convertCssLengthToPx,
 } = require('../src/content-safety.js')
+const { renderElement } = require('../src/element-renderers.js')
+const { generateRevealHTML, generatePrintHTML } = require('../src/htmlGenerator.js')
 
 describe('shared rich text content safety', () => {
   test('converts supported absolute CSS lengths to px', () => {
@@ -224,4 +226,166 @@ describe('shared rich text content safety', () => {
     expect(embedBreakout).toContain('<rect')
     expect(embedBreakout).not.toMatch(/<(?:embed|img)\b/i)
   })
+})
+
+describe('shared generated iframe sandboxing and CSP (SEC-C1)', () => {
+  const base = { id: 'sec-el', x: 0, y: 0, width: 320, height: 200, zIndex: 1 }
+  const assetBaseUrl = 'https://slides.example.test/decks/lesson'
+
+  test.each([
+    ['present', false],
+    ['print', true],
+  ])(
+    'sandboxes renderLatex TikZ %s iframe, enforces restrictive CSP, and strips \\special directives',
+    (_mode, forPrint) => {
+      const tikzSource =
+        '\\begin{tikzpicture}\n' +
+        '\\special{dvisvgm:raw <svg onload="alert(1)">}\n' +
+        '\\special { dvisvgm:raw <script>function f(){alert(2)}</script> }\n' +
+        '\\sp\\special{}ecial{dvisvgm:raw <img src=x onerror=alert(3)>}\n' +
+        '\\pgfsys@literal{dvisvgm:raw <script>alert(4)</script>}\n' +
+        '\\draw[very thick,blue] (0,0) -- (3,0) -- (0,2) -- cycle;\n' +
+        '\\end{tikzpicture}'
+
+      const html = renderElement(
+        { ...base, type: 'latex', content: tikzSource },
+        {},
+        { forPrint, baseUrl: assetBaseUrl }
+      )
+      const dom = new JSDOM(html)
+      try {
+        const iframe = dom.window.document.querySelector('iframe')
+        expect(iframe).not.toBeNull()
+        expect(iframe.getAttribute('sandbox')).toBe('allow-scripts')
+        expect(iframe.getAttribute('referrerpolicy')).toBe('no-referrer')
+
+        const frameHtml = forPrint
+          ? decodeURIComponent(iframe.getAttribute('data-pdf-iframe'))
+          : iframe.getAttribute('srcdoc')
+        const frameDom = new JSDOM(frameHtml)
+        try {
+          const cspMeta = frameDom.window.document.querySelector(
+            'meta[http-equiv="Content-Security-Policy"]'
+          )
+          expect(cspMeta).not.toBeNull()
+          const csp = cspMeta.getAttribute('content')
+          expect(csp).toContain("default-src 'none'")
+          expect(csp).toContain(
+            "script-src 'unsafe-inline' 'wasm-unsafe-eval' https://slides.example.test/vendor/tikzjax/ blob:"
+          )
+          expect(csp).toContain('worker-src blob:')
+          expect(csp).toContain(
+            "style-src 'unsafe-inline' https://slides.example.test/vendor/tikzjax/"
+          )
+          expect(csp).toContain('font-src https://slides.example.test/vendor/tikzjax/ data: blob:')
+          expect(csp).toContain(
+            'connect-src https://slides.example.test/vendor/tikzjax/ blob: data:'
+          )
+          expect(csp).not.toContain("'unsafe-eval'")
+
+          const tikzScript = frameDom.window.document.querySelector('script[type="text/tikz"]')
+          expect(tikzScript).not.toBeNull()
+          expect(tikzScript.textContent).toContain('\\draw[very thick,blue] (0,0) -- (3,0)')
+          expect(tikzScript.textContent).not.toContain('\\special')
+          expect(tikzScript.textContent).not.toContain('\\pgfsys@literal')
+          expect(tikzScript.textContent).not.toContain('dvisvgm:raw')
+          expect(tikzScript.textContent).not.toContain('onload')
+          expect(tikzScript.textContent).not.toContain('onerror')
+          expect(tikzScript.textContent).not.toContain('alert(')
+        } finally {
+          frameDom.window.close()
+        }
+      } finally {
+        dom.window.close()
+      }
+    }
+  )
+
+  test('sandboxes renderMarkdown and renderQrcode iframes with no-referrer policy', () => {
+    const mdHtml = renderElement(
+      { ...base, type: 'markdown', content: '# Safe Heading\n\n<script>alert(1)</script>' },
+      {},
+      {}
+    )
+    const mdDom = new JSDOM(mdHtml)
+    try {
+      const iframe = mdDom.window.document.querySelector('iframe')
+      expect(iframe).not.toBeNull()
+      expect(iframe.getAttribute('sandbox')).toBe('')
+      expect(iframe.getAttribute('referrerpolicy')).toBe('no-referrer')
+      expect(iframe.getAttribute('srcdoc')).toContain('<h1>Safe Heading</h1>')
+      expect(iframe.getAttribute('srcdoc')).not.toContain('<script>')
+    } finally {
+      mdDom.window.close()
+    }
+
+    const qrHtml = renderElement(
+      { ...base, type: 'qrcode', qrData: 'https://example.com/lesson' },
+      {},
+      {}
+    )
+    const qrDom = new JSDOM(qrHtml)
+    try {
+      const iframe = qrDom.window.document.querySelector('iframe')
+      expect(iframe).not.toBeNull()
+      expect(iframe.getAttribute('sandbox')).toBe('allow-scripts')
+      expect(iframe.getAttribute('referrerpolicy')).toBe('no-referrer')
+      expect(iframe.getAttribute('srcdoc')).toContain('QRCode.toCanvas')
+    } finally {
+      qrDom.window.close()
+    }
+  })
+})
+
+describe('htmlGenerator footer CSS and codeTheme sanitization (SEC-M6)', () => {
+  test.each([
+    ['reveal', generateRevealHTML],
+    ['print', generatePrintHTML],
+  ])(
+    'neutralizes CSS injection in footer fields and path traversal in codeTheme (%s)',
+    (_mode, generate) => {
+      const injected = generate(
+        {
+          title: 'Sanitized Footer & Theme',
+          showFooter: true,
+          showPageNumbers: true,
+          footerMode: 'sequence',
+          sequenceSections: ['Intro', 'Demo'],
+          footerFontFamily: 'Arial; } body { background: url(https://evil.example/font) } /*',
+          footerColor: '#fff; background: url(https://evil.example/color)',
+          footerInactiveColor: 'red; } html { background: url(https://evil.example/inactive) } /*',
+          codeTheme: '../../evil',
+          slides: [{ id: 's1', section: 'Intro', activeSection: 0, elements: [] }],
+        },
+        { autoPrint: false, includePrintBar: false }
+      )
+
+      expect(injected).not.toContain('evil.example')
+      expect(injected).not.toContain('../../evil')
+      expect(injected).toContain('/vendor/highlight.js/styles/monokai.min.css')
+      expect(injected).toContain('-apple-system,sans-serif')
+      expect(injected).toContain('rgba(255,255,255,0.65)')
+      expect(injected).toContain('rgba(255,255,255,0.25)')
+
+      const safe = generate(
+        {
+          title: 'Valid Footer & Theme',
+          showFooter: true,
+          footerMode: 'sequence',
+          sequenceSections: ['Intro', 'Demo'],
+          footerFontFamily: "'Fira Code',monospace",
+          footerColor: '#f8fafc',
+          footerInactiveColor: 'rgba(255,255,255,0.4)',
+          codeTheme: 'github-dark',
+          slides: [{ id: 's1', section: 'Intro', activeSection: 0, elements: [] }],
+        },
+        { autoPrint: false, includePrintBar: false }
+      )
+
+      expect(safe).toContain('/vendor/highlight.js/styles/github-dark.min.css')
+      expect(safe).toContain('#f8fafc')
+      expect(safe).toContain('rgba(255,255,255,0.4)')
+      expect(safe).toMatch(/font-family:\s*(?:'Fira Code'|&#39;Fira Code&#39;),monospace/)
+    }
+  )
 })

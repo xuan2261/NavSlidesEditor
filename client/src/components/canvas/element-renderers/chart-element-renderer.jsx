@@ -13,6 +13,20 @@ function safeJson(value) {
   return JSON.stringify(value).replace(/</g, '\\u003c')
 }
 
+const ALLOWED_CHART_TYPES = new Set([
+  'bar',
+  'line',
+  'pie',
+  'doughnut',
+  'radar',
+  'polarArea',
+  'scatter',
+  'bubble',
+])
+
+const CHART_IFRAME_CSP =
+  "default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none';"
+
 export function ChartRenderer({ element, chartDocument, isSelected, isDragging, slideBackground }) {
   const canonicalChart = chartDocument ?? element.chartDocument
   if (canonicalChart)
@@ -25,7 +39,9 @@ export function ChartRenderer({ element, chartDocument, isSelected, isDragging, 
         {...{ isSelected, isDragging }}
       />
     )
-  const { chartType = 'bar', chartData = {} } = element
+  const rawChartType = element.chartType || 'bar'
+  const chartType = ALLOWED_CHART_TYPES.has(rawChartType) ? rawChartType : 'bar'
+  const chartData = element.chartData || {}
   const isScatter = element._pptxChartMeta?.originalType === 'scatterChart'
   const runtimeChartType = isScatter ? 'scatter' : chartType
   const lineLike = chartType === 'line' || isScatter
@@ -71,13 +87,14 @@ export function ChartRenderer({ element, chartDocument, isSelected, isDragging, 
 
   const chartHtml = `<!doctype html><html><head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="${CHART_IFRAME_CSP}">
 <script src="/vendor/chart.js/dist/chart.umd.js"></script>
 <style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;background:transparent;overflow:hidden}</style>
 </head><body>
 <canvas id="c" style="width:100%;height:100%"></canvas>
 <script>
 new Chart(document.getElementById('c'),{
-  type:'${runtimeChartType}',
+  type:${safeJson(runtimeChartType)},
   data:{
     labels:${safeJson(labels)},
     datasets:${safeJson(

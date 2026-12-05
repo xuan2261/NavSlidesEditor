@@ -1,4 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react'
+import 'katex/dist/katex.min.css'
 import { useEditorStore } from '../stores/editor-store'
 import { useSlideOperations } from '../hooks/use-slide-operations'
 import { useEditorWorkspaceWidth } from '../hooks/use-editor-workspace-width'
@@ -744,6 +745,7 @@ export default function EditorPage({ presentationId, isTemplate = false, onGoHom
   const {
     contract: pptxFidelity,
     loading: pptxFidelityLoading,
+    error: fidelityError,
     reload: reloadPptxFidelity,
   } = usePptxFidelity(presentation)
   // Export/import + AI action handlers (extracted to hooks)
@@ -877,6 +879,7 @@ export default function EditorPage({ presentationId, isTemplate = false, onGoHom
           setShowAIGenerator,
           setShowAITranslate,
           pptxFidelity,
+          fidelityError,
           pptxExportConflict,
           clearPptxExportConflict,
           pptxFidelityLoading,

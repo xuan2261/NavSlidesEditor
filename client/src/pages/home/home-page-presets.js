@@ -1,4 +1,4 @@
-import { SUPPORTED_REVEAL_THEMES, getThemePreset } from 'revealjs-shared'
+import { SUPPORTED_REVEAL_THEMES, getThemePreset } from 'revealjs-shared/src/theme-presets.js'
 
 export const THEMES = SUPPORTED_REVEAL_THEMES || []
 export const TRANSITIONS = ['none', 'fade', 'slide', 'convex', 'concave', 'zoom']

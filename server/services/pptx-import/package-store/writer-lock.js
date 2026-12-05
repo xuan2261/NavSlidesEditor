@@ -84,7 +84,12 @@ class WriterLock {
    * claim; a loser that already believed it held the lock fails assertOwned()
    * against the winner's nonce and epoch.
    */
-  async claim() {
+  async claim(minEpoch = 0) {
+    const persistedEpoch = await this.readEpoch()
+    const baseEpoch = Math.max(
+      Number.isSafeInteger(persistedEpoch) ? persistedEpoch : 0,
+      Number.isSafeInteger(minEpoch) ? minEpoch : 0
+    )
     const record = {
       schemaVersion: 2,
       nonce: crypto.randomUUID(),
@@ -92,7 +97,7 @@ class WriterLock {
       host: os.hostname(),
       pid: process.pid,
       acquiredAt: new Date().toISOString(),
-      epoch: (await this.readEpoch()) + 1,
+      epoch: baseEpoch + 1,
     }
     try {
       await writeDurable(this.lockPath, JSON.stringify(record), { flag: 'wx' })
@@ -109,17 +114,38 @@ class WriterLock {
    * stays wedged until an operator deletes the file by hand.
    */
   async reclaimAbandoned() {
+    let beforeStat
+    let raw
     let record
     try {
-      record = JSON.parse(await fs.readFile(this.lockPath, 'utf8'))
+      beforeStat = await fs.stat(this.lockPath)
+      raw = await fs.readFile(this.lockPath, 'utf8')
+      record = JSON.parse(raw)
     } catch {
       return null
     }
     if (!(await ownerIsProvablyGone(record))) return null
     try {
+      const currentStat = await fs.stat(this.lockPath)
+      const currentRaw = await fs.readFile(this.lockPath, 'utf8')
+      const currentRecord = JSON.parse(currentRaw)
+      if (
+        currentStat.dev !== beforeStat.dev ||
+        currentStat.ino !== beforeStat.ino ||
+        currentRaw !== raw ||
+        currentRecord.nonce !== record.nonce
+      ) {
+        return null
+      }
+      const finalStat = await fs.stat(this.lockPath)
+      if (finalStat.dev !== beforeStat.dev || finalStat.ino !== beforeStat.ino) {
+        return null
+      }
       await fs.unlink(this.lockPath)
     } catch (error) {
-      if (error.code !== 'ENOENT') throw error
+      if (error.code === 'ENOENT') return null
+      if (error instanceof SyntaxError) return null
+      throw error
     }
     return record
   }
@@ -130,7 +156,7 @@ class WriterLock {
     let reclaimed = null
     if (!record) {
       reclaimed = await this.reclaimAbandoned()
-      if (reclaimed) record = await this.claim()
+      if (reclaimed) record = await this.claim(reclaimed.epoch ?? 0)
     }
     if (!record) throw new Error(HELD_MESSAGE)
     if (reclaimed) {
@@ -148,6 +174,20 @@ class WriterLock {
           replacedEpoch = true
         },
       })
+    } catch (error) {
+      try {
+        const current = JSON.parse(await fs.readFile(this.lockPath, 'utf8'))
+        if (current.nonce === record.nonce) {
+          await fs.unlink(this.lockPath)
+        }
+      } catch (cleanupError) {
+        if (cleanupError.code !== 'ENOENT') {
+          logger.warn(
+            `[package-store] failed to clean up writer lock after epoch write error: ${cleanupError.message}`
+          )
+        }
+      }
+      throw error
     } finally {
       if (!replacedEpoch) await fs.rm(tempEpochPath, { force: true }).catch(() => {})
     }

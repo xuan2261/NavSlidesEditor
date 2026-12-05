@@ -107,17 +107,25 @@ export async function runOptimizedBenchmark(values) {
     host: facts.host,
     browserInstallation: facts.browserInstallation,
   }
+  const ciEquivalent = process.env.CI === 'true' || process.env.VITEST_CI_EQUIVALENT === '1'
   const budgetAuthority = evaluateBudgetAuthority({
     dirty: subject.dirty,
-    ciEquivalent: process.env.CI === 'true' || process.env.VITEST_CI_EQUIVALENT === '1',
+    ciEquivalent,
   })
   let configuredBudget = null
   let preflightBlockers = []
+  let preflightEnforced = false
   if (mode === 'ci-budget') {
     if (!values.budget) throw new Error('ci-budget mode requires --budget')
     const budgetPath = path.resolve(repoRoot, values.budget)
     configuredBudget = validatePerformanceBudgetSchema(JSON.parse(readFileSync(budgetPath, 'utf8')))
-    if (configuredBudget.status === 'measured' && budgetAuthority.valid) {
+    if (ciEquivalent && !budgetAuthority.valid) {
+      preflightBlockers = budgetAuthority.blockers.map((reason) => ({
+        sample: 'preflight',
+        reason,
+      }))
+      preflightEnforced = false
+    } else if (configuredBudget.status === 'measured' && budgetAuthority.valid) {
       const precheck = evaluatePerformanceBudget(
         configuredBudget,
         [
@@ -132,6 +140,7 @@ export async function runOptimizedBenchmark(values) {
         { authorityValid: true }
       )
       preflightBlockers = precheck.blockers
+      preflightEnforced = precheck.enforced
     }
   }
   const runs = []
@@ -221,7 +230,7 @@ export async function runOptimizedBenchmark(values) {
         : null
     const enforcement =
       preflightBlockers.length > 0
-        ? { valid: false, enforced: true, blockers: preflightBlockers }
+        ? { valid: false, enforced: preflightEnforced, blockers: preflightBlockers }
         : evaluatePerformanceBudget(
             configuredBudget,
             runs.map((run) => ({

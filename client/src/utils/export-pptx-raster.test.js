@@ -3,12 +3,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import QRCode from 'qrcode'
 import { build } from 'esbuild'
 import { chromium } from 'playwright'
-import { buildChartSrcdoc, renderElementFallbackDataUri } from './export-pptx-raster'
+import {
+  buildChartSrcdoc,
+  clearPptxRasterAssetCaches,
+  inlineCaptureAssets,
+  renderElementFallbackDataUri,
+  resolveKnownVendorPath,
+} from './export-pptx-raster'
 
 describe('export-pptx-raster', () => {
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    clearPptxRasterAssetCaches()
+    vi.restoreAllMocks()
+  })
 
-  it('allowlists chartType and escapes < in buildChartSrcdoc JSON payloads', () => {
+  it('allowlists chartType, escapes <, and injects CSP in buildChartSrcdoc JSON payloads', () => {
     const srcdoc = buildChartSrcdoc({
       chartType: 'bar</script><script>alert(1)</script>',
       chartData: {
@@ -21,6 +30,165 @@ describe('export-pptx-raster', () => {
     expect(srcdoc).not.toContain('</script><script>')
     expect(srcdoc).not.toContain('</script><img')
     expect(srcdoc).toContain('\\u003c/script>')
+    expect(srcdoc).toContain('http-equiv="Content-Security-Policy"')
+    expect(srcdoc).toContain("connect-src 'none'")
+  })
+
+  it('tightens resolveKnownVendorPath against traversal, encoding, query/hash, unknown prefixes, and bad extensions', () => {
+    expect(resolveKnownVendorPath('/vendor/katex/dist/katex.min.css', '.css')).toBe(
+      '/vendor/katex/dist/katex.min.css'
+    )
+    expect(resolveKnownVendorPath('/vendor/chart.js/dist/chart.umd.js', '.js')).toBe(
+      '/vendor/chart.js/dist/chart.umd.js'
+    )
+    expect(resolveKnownVendorPath('https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js', '.js')).toBe(
+      '/vendor/d3/dist/d3.min.js'
+    )
+
+    for (const bad of [
+      '/vendor/katex/../../api/settings.js',
+      '/vendor/katex//dist/katex.min.js',
+      '/vendor/katex/%2e%2e/secret.js',
+      '/vendor/katex/%2fsecret.js',
+      '/vendor/katex\\..\\secret.js',
+      '/vendor/katex/dist/katex.min.js?foo=1',
+      '/vendor/katex/dist/katex.min.js#bar',
+      '/vendor/unknown-pkg/evil.js',
+      '/vendor/katex/dist/katex.min.json',
+      'https://evil.example/vendor/katex/dist/katex.min.css',
+      'https://evil.example/steal.css',
+    ]) {
+      expect(resolveKnownVendorPath(bad), bad).toBe('')
+    }
+    expect(resolveKnownVendorPath('/vendor/katex/dist/katex.min.css', '.js')).toBe('')
+  })
+
+  it('restricts CSS inlining in inlineCaptureAssets to allowlisted vendor paths and escapes style breakout', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      text: async () => 'body{color:red}</style><script>alert(1)</script>',
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const html =
+      '<link rel="stylesheet" href="https://evil.example/steal.css">' +
+      '<link rel="stylesheet" href="/vendor/katex/../../api/secret.css">' +
+      '<link rel="stylesheet" href="/vendor/katex/dist/katex.min.css">'
+
+    const inlined = await inlineCaptureAssets(html)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledWith('/vendor/katex/dist/katex.min.css')
+    expect(inlined).toContain('https://evil.example/steal.css')
+    expect(inlined).not.toContain('</style><script>alert(1)</script>')
+    expect(inlined).toContain('\\3c /style>')
+  })
+
+  it('renders semantic chartDocument in buildChartSrcdoc instead of an empty bar chart', () => {
+    const chartDocument = {
+      schemaVersion: 1,
+      source: { partUri: 'ppt/charts/chart1.xml', ownerDefinitionId: 'chart-1' },
+      options: {},
+      plots: [
+        {
+          id: 'plot-1',
+          family: 'lineChart',
+          axisIds: ['1', '2'],
+          options: {},
+          series: [
+            {
+              id: 's1',
+              index: 0,
+              order: 0,
+              options: {},
+              data: {
+                tx: { kind: 'text', value: 'Revenue' },
+                cat: {
+                  kind: 'strRef',
+                  cache: {
+                    count: 2,
+                    points: [
+                      { index: 0, value: 'Q1' },
+                      { index: 1, value: 'Q2' },
+                    ],
+                  },
+                },
+                val: {
+                  kind: 'numRef',
+                  cache: {
+                    count: 2,
+                    points: [
+                      { index: 0, value: 42 },
+                      { index: 1, value: 84 },
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+        },
+      ],
+      axes: [
+        { id: '1', kind: 'catAx', options: { axPos: 'b' }, scaling: {} },
+        { id: '2', kind: 'valAx', options: { axPos: 'l' }, scaling: {} },
+      ],
+    }
+
+    const srcdoc = buildChartSrcdoc({ type: 'chart', chartDocument, width: 400, height: 240 })
+    expect(srcdoc).toMatch(/["']?type["']?:\s*"line"/)
+    expect(srcdoc).toContain('"Revenue"')
+    expect(srcdoc).toContain('"Q1"')
+    expect(srcdoc).toContain('84')
+  })
+
+  it('rasterizes type="diagram" SmartArt to a real SVG/PNG data URI instead of null placeholder', async () => {
+    const smartArtDocument = {
+      schemaVersion: 1,
+      componentId: 'diagram-1',
+      points: [
+        { componentId: 'p0', modelId: '0', type: 'doc', properties: [] },
+        {
+          componentId: 'p1',
+          modelId: '1',
+          type: 'node',
+          properties: [],
+          textDocument: {
+            schemaVersion: 1,
+            componentId: 't1',
+            paragraphs: [
+              { componentId: 'para1', runs: [{ componentId: 'r1', kind: 'text', text: 'Plan' }] },
+            ],
+          },
+        },
+        {
+          componentId: 'p2',
+          modelId: '2',
+          type: 'node',
+          properties: [],
+          textDocument: {
+            schemaVersion: 1,
+            componentId: 't2',
+            paragraphs: [
+              { componentId: 'para2', runs: [{ componentId: 'r2', kind: 'text', text: 'Ship' }] },
+            ],
+          },
+        },
+      ],
+      connections: [],
+      relationships: [],
+    }
+
+    const dataUri = await renderElementFallbackDataUri({
+      type: 'diagram',
+      width: 480,
+      height: 180,
+      smartArtDocument,
+    })
+
+    expect(typeof dataUri).toBe('string')
+    expect(dataUri).toMatch(/^data:image\/(?:png|svg\+xml);base64,/)
+    const decoded = Buffer.from(dataUri.split(',')[1], 'base64').toString('utf8')
+    expect(decoded).toContain('Plan')
+    expect(decoded).toContain('Ship')
   })
 
   it('returns no QR raster when QR generation rejects so the caller can insert a placeholder', async () => {

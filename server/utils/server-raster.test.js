@@ -264,6 +264,188 @@ describe('server-raster route isolation', () => {
       await browser.close()
     }
   }, 60000)
+
+  it('blocks WebSocket connections inside installVendorRoute when routeWebSocket is available', async () => {
+    let wsHandler
+    const page = {
+      route: vi.fn(async () => {}),
+      routeWebSocket: vi.fn(async (_pattern, callback) => {
+        wsHandler = callback
+      }),
+    }
+
+    await __private.installVendorRoute(page, '')
+
+    expect(page.routeWebSocket).toHaveBeenCalledWith('**/*', expect.any(Function))
+    const ws = { close: vi.fn() }
+    wsHandler(ws)
+    expect(ws.close).toHaveBeenCalledWith({ code: 1008, reason: 'Blocked' })
+  })
+
+  it('bounds viewport resolution to <= 8192px per side and <= 32,000,000 total area', () => {
+    expect(__private.getResolution({ resolution: { width: 12000, height: 1000 } })).toEqual({
+      width: 8192,
+      height: 1000,
+    })
+
+    const square = __private.getResolution({ resolution: { width: 8192, height: 8192 } })
+    expect(square.width).toBeLessThanOrEqual(8192)
+    expect(square.height).toBeLessThanOrEqual(8192)
+    expect(square.width * square.height).toBeLessThanOrEqual(32_000_000)
+
+    const extreme = __private.getResolution({ resolution: { width: 50000, height: 50000 } })
+    expect(extreme.width).toBeLessThanOrEqual(8192)
+    expect(extreme.height).toBeLessThanOrEqual(8192)
+    expect(extreme.width * extreme.height).toBeLessThanOrEqual(32_000_000)
+
+    expect(__private.getResolution({ resolution: { width: -10, height: Number.NaN } })).toEqual({
+      width: 960,
+      height: 540,
+    })
+  })
+
+  it('rasterizes a presentation with pptxSemantic cleanly without hanging on missing font resources', async () => {
+    const hash = 'a'.repeat(64)
+    const defId = 'ppt/slides/slide1.xml#sp:1'
+    const instId = 's1:sp1'
+    const semanticPresentation = {
+      id: 'semantic-raster-deck',
+      title: 'Semantic Raster Test',
+      resolution: { width: 960, height: 540 },
+      slides: [
+        {
+          id: 's1',
+          elements: [
+            {
+              id: instId,
+              pptxInstanceId: instId,
+              type: 'text',
+              x: 40,
+              y: 40,
+              width: 300,
+              height: 80,
+              content: '<p>Semantic headline</p>',
+            },
+            {
+              id: 'html-box',
+              type: 'html',
+              x: 40,
+              y: 160,
+              width: 240,
+              height: 100,
+              content: '<div style="background:#2563eb;color:#fff;padding:12px">Raster Me</div>',
+            },
+          ],
+        },
+      ],
+      pptxSemantic: {
+        schemaVersion: 1,
+        definitions: {
+          [defId]: {
+            id: defId,
+            kind: 'text',
+            origin: 'source',
+            source: { partUri: 'ppt/slides/slide1.xml', nativeId: '1', preconditionHash: hash },
+            components: [],
+            content: {},
+          },
+        },
+        instances: {
+          [instId]: {
+            id: instId,
+            definitionId: defId,
+            slideId: 's1',
+            parentInstanceId: null,
+            localTransform: [1, 0, 0, 1, 0, 0],
+            paintIndex: 0,
+            hidden: false,
+            overrides: {},
+          },
+        },
+        styles: {},
+        fonts: {},
+      },
+    }
+
+    const startedAt = Date.now()
+    const rasters = await rasterModule.getServerRasters(semanticPresentation)
+    const elapsedMs = Date.now() - startedAt
+
+    expect(rasters['html-box']).toMatch(/^data:image\/png;base64,/)
+    expect(elapsedMs).toBeLessThan(12000)
+  }, 60000)
+
+  it('falls back cleanly for non-semantic raster targets when semantic font roots are unconfigured', async () => {
+    const prevRoots = process.env.NAVSLIDES_PPTX_FONT_ROOTS
+    delete process.env.NAVSLIDES_PPTX_FONT_ROOTS
+    try {
+      const hash = 'b'.repeat(64)
+      const defId = 'ppt/slides/slide1.xml#sp:2'
+      const instId = 's1:sp2'
+      const deckWithUnconfiguredFonts = {
+        id: 'semantic-missing-fonts',
+        resolution: { width: 960, height: 540 },
+        slides: [
+          {
+            id: 's1',
+            elements: [
+              {
+                id: 'html-target',
+                type: 'html',
+                x: 20,
+                y: 20,
+                width: 200,
+                height: 80,
+                content: '<p>Non-semantic target</p>',
+              },
+            ],
+          },
+        ],
+        // Invalid/incomplete semantic structure triggers prepareSemanticOutputResources failure;
+        // non-semantic raster targets must still capture without hanging or returning 500.
+        pptxSemantic: {
+          schemaVersion: 2,
+          definitions: {
+            [defId]: {
+              id: defId,
+              kind: 'text',
+              origin: 'source',
+              source: { partUri: 'ppt/slides/slide1.xml', nativeId: '2', preconditionHash: hash },
+              components: [],
+              content: {},
+            },
+          },
+          instances: {
+            [instId]: {
+              id: instId,
+              definitionId: defId,
+              slideId: 's1',
+              parentInstanceId: null,
+              localTransform: [1, 0, 0, 1, 0, 0],
+              paintIndex: 0,
+              hidden: false,
+              overrides: {},
+            },
+          },
+          styles: {},
+          fonts: {},
+        },
+      }
+
+      let capturedHtml = ''
+      const rasters = await rasterModule.getServerRasters(deckWithUnconfiguredFonts, {
+        capture: async (html, targets) => {
+          capturedHtml = html
+          return Object.fromEntries(targets.map((t) => [t.id, 'data:image/png;base64,ok']))
+        },
+      })
+      expect(rasters['html-target']).toBe('data:image/png;base64,ok')
+      expect(capturedHtml).not.toContain('data-navslides-semantic-payload')
+      expect(capturedHtml).toContain('data-export-element-id="html-target"')
+    } finally {
+      if (prevRoots !== undefined) process.env.NAVSLIDES_PPTX_FONT_ROOTS = prevRoots
+    }
+  })
 })
 
 describe('server-raster-pool', () => {

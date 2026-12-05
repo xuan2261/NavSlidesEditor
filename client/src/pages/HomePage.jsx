@@ -49,10 +49,12 @@ export default function HomePage({ onOpen, theme, onToggleTheme }) {
   const {
     importProgress,
     importWarningSummary,
+    pptxImportActive,
     handleImportPdf,
     handleImportMarkdown,
     handleImportProject,
     handleImportPptx,
+    cancelPptxImport,
   } = usePresentationImports({ onOpen })
 
   const [showModal, setShowModal] = useState(false)
@@ -70,7 +72,8 @@ export default function HomePage({ onOpen, theme, onToggleTheme }) {
 
   useEffect(() => {
     let active = true
-    api.getSettings()
+    api
+      .getSettings()
       .then((settings) => {
         if (!active) return
         const defaults = getCreationDefaults(settings)
@@ -221,6 +224,7 @@ export default function HomePage({ onOpen, theme, onToggleTheme }) {
           importProgress={importProgress}
           importWarningSummary={importWarningSummary}
           onImportPptx={handleImportPptx}
+          onCancelPptxImport={pptxImportActive ? cancelPptxImport : undefined}
           onImportPdf={handleImportPdf}
           onImportMarkdown={handleImportMarkdown}
           onImportProject={handleImportProject}
@@ -239,9 +243,7 @@ export default function HomePage({ onOpen, theme, onToggleTheme }) {
             </div>
           )}
           {loading ? (
-            <div className="text-text-muted text-center p-20">
-              Loading...
-            </div>
+            <div className="text-text-muted text-center p-20">Loading...</div>
           ) : loadError && !hasLoadedData ? (
             <div
               role="alert"

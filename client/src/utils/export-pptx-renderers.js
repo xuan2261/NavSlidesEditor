@@ -10,9 +10,11 @@ import {
   addTableElement,
   addTextElement,
 } from './export-pptx-basic-renderers'
-import { recordPptxExportWarning, scaleElementBounds } from './export-pptx-core'
+import { isNativeChartType, recordPptxExportWarning, scaleElementBounds } from './export-pptx-core'
 import { addFallbackElement } from './export-pptx-fallback-renderer'
 import { resolveClientPptxMedia } from './export-pptx-media'
+import { materializeSemanticExportElement } from './export-pptx-semantic-text'
+import { resolveSemanticChartExport } from './export-pptx-semantic-visuals'
 import {
   buildPptxRasterImageOptions,
   getPptxMediaSemanticWarning,
@@ -24,8 +26,8 @@ import {
 } from 'revealjs-shared'
 
 const NATIVE_RENDERERS = {
-  text: (slide, element, bounds, { designTokens }) =>
-    addTextElement(slide, element, bounds, designTokens),
+  text: (slide, element, bounds, { designTokens, pptxSemantic }) =>
+    addTextElement(slide, element, bounds, designTokens, pptxSemantic),
   image: (slide, element, bounds, { resolution, layout, warnings, slideNumber }) => {
     const warning = getPptxImageSemanticWarning(element, slideNumber)
     if (warning)
@@ -37,8 +39,8 @@ const NATIVE_RENDERERS = {
       })
     addImageElement(slide, element, bounds, resolution, layout)
   },
-  shape: (slide, element, bounds, { resolution, layout, designTokens }) =>
-    addShapeElement(slide, element, bounds, designTokens, resolution, layout),
+  shape: (slide, element, bounds, { resolution, layout, designTokens, pptxSemantic }) =>
+    addShapeElement(slide, element, bounds, designTokens, resolution, layout, pptxSemantic),
   line: (slide, element, bounds, { resolution, layout, designTokens }) =>
     addLineElement(slide, element, bounds, resolution, layout, designTokens),
   callout: (slide, element, bounds, { designTokens }) =>
@@ -115,61 +117,63 @@ export async function addElementToPptxSlide({
   rasterOverrides = {},
   designTokens,
   options = {},
+  pptxSemantic,
 }) {
+  const effectiveElement = materializeSemanticExportElement(element, pptxSemantic)
   const bounds = scaleElementBounds(
-    getCurvedLineRasterGeometry(element)?.element || element,
+    getCurvedLineRasterGeometry(effectiveElement)?.element || effectiveElement,
     resolution,
     layout
   )
-  const { action } = normalizeElementAction(element.action)
+  const { action } = normalizeElementAction(effectiveElement.action)
   if (action) {
     recordPptxExportWarning(warnings, {
-      element,
+      element: effectiveElement,
       slideNumber,
-      message: `Slide ${slideNumber}: ${element.type} action (${action.kind}) is not supported in PPTX and was omitted`,
+      message: `Slide ${slideNumber}: ${effectiveElement.type} action (${action.kind}) is not supported in PPTX and was omitted`,
       fallback: 'browser-only-element-action',
     })
   }
-  if (element.type === 'game') {
+  if (effectiveElement.type === 'game') {
     recordPptxExportWarning(warnings, {
-      element,
+      element: effectiveElement,
       slideNumber,
-      message: `Slide ${slideNumber}: ${element.gameType} exported as an authored static snapshot; game interaction and scoring are browser-only.`,
+      message: `Slide ${slideNumber}: ${effectiveElement.gameType} exported as an authored static snapshot; game interaction and scoring are browser-only.`,
       fallback: 'browser-only-game-interactivity',
     })
   }
-  const rasterData = element?.id
-    ? rasterOverrides[staticRasterTargetId(element, effectiveSlideId)]
+  const rasterData = effectiveElement?.id
+    ? rasterOverrides[staticRasterTargetId(effectiveElement, effectiveSlideId)]
     : null
 
   if (rasterData) {
     const imageOptions =
-      element.type === 'image'
-        ? buildPptxRasterImageOptions(rasterData, element, bounds)
-        : { data: rasterData, ...bounds, rotate: element.rotation || 0 }
+      effectiveElement.type === 'image'
+        ? buildPptxRasterImageOptions(rasterData, effectiveElement, bounds)
+        : { data: rasterData, ...bounds, rotate: effectiveElement.rotation || 0 }
     slide.addImage(imageOptions)
     recordPptxExportWarning(warnings, {
-      element,
+      element: effectiveElement,
       slideNumber,
-      message: hasPptxImageVisualEffects(element)
+      message: hasPptxImageVisualEffects(effectiveElement)
         ? `Slide ${slideNumber}: rasterized image to preserve CSS filters or rounded corners`
-        : `Slide ${slideNumber}: rasterized ${element.type} with server renderer`,
+        : `Slide ${slideNumber}: rasterized ${effectiveElement.type} with server renderer`,
       fallback: 'server-raster',
     })
     return
   }
-  const policy = getPptxElementExportStrategy(element)
-  if (element.type === 'line' && policy.failure === 'error') {
+  const policy = getPptxElementExportStrategy(effectiveElement)
+  if (effectiveElement.type === 'line' && policy.failure === 'error') {
     throw new Error(
-      `Slide ${slideNumber}: curved line "${element.id}" requires a successful server raster capture`
+      `Slide ${slideNumber}: curved line "${effectiveElement.id}" requires a successful server raster capture`
     )
   }
 
   try {
-    if (element.type === 'image' && hasPptxImageVisualEffects(element)) {
-      addImageElement(slide, element, bounds, resolution, layout)
+    if (effectiveElement.type === 'image' && hasPptxImageVisualEffects(effectiveElement)) {
+      addImageElement(slide, effectiveElement, bounds, resolution, layout)
       recordPptxExportWarning(warnings, {
-        element,
+        element: effectiveElement,
         slideNumber,
         message: `Slide ${slideNumber}: image CSS filters or rounded corners could not be rasterized; exported as a native image`,
         fallback: 'native-image-effect-limit',
@@ -177,38 +181,95 @@ export async function addElementToPptxSlide({
       return
     }
 
-    if (element.type === 'audio' || element.type === 'video') {
-      if (await addLocalMedia(slide, element, bounds, warnings, slideNumber)) return
-      await addFallbackElement(slide, element, bounds, warnings, slideNumber, designTokens, options)
+    if (effectiveElement.type === 'audio' || effectiveElement.type === 'video') {
+      if (await addLocalMedia(slide, effectiveElement, bounds, warnings, slideNumber)) return
+      await addFallbackElement(
+        slide,
+        effectiveElement,
+        bounds,
+        warnings,
+        slideNumber,
+        designTokens,
+        options
+      )
       return
     }
 
-    const nativeRenderer = policy.mode === 'native' ? NATIVE_RENDERERS[element.type] : null
+    if (
+      effectiveElement.type === 'chart' &&
+      effectiveElement.chartDocument &&
+      !effectiveElement.chartType &&
+      !effectiveElement.chartData
+    ) {
+      const semanticChart = resolveSemanticChartExport(
+        effectiveElement,
+        effectiveElement.width,
+        effectiveElement.height,
+        options
+      )
+      if (
+        semanticChart?.kind !== 'svg' &&
+        semanticChart?.compat &&
+        isNativeChartType(semanticChart.compat.chartType)
+      ) {
+        addChartElement(slide, semanticChart.compat, bounds, pptx)
+        return
+      }
+      await addFallbackElement(
+        slide,
+        effectiveElement,
+        bounds,
+        warnings,
+        slideNumber,
+        designTokens,
+        options
+      )
+      return
+    }
+
+    const nativeRenderer = policy.mode === 'native' ? NATIVE_RENDERERS[effectiveElement.type] : null
     if (nativeRenderer) {
-      nativeRenderer(slide, element, bounds, {
+      nativeRenderer(slide, effectiveElement, bounds, {
         resolution,
         layout,
         pptx,
         warnings,
         slideNumber,
         designTokens,
+        pptxSemantic,
       })
     } else {
-      await addFallbackElement(slide, element, bounds, warnings, slideNumber, designTokens, options)
+      await addFallbackElement(
+        slide,
+        effectiveElement,
+        bounds,
+        warnings,
+        slideNumber,
+        designTokens,
+        options
+      )
     }
   } catch (error) {
-    if (element.type === 'game')
+    if (effectiveElement.type === 'game')
       throw new Error(
-        `Slide ${slideNumber}: authored ${element.gameType} snapshot failed (${error.message})`,
+        `Slide ${slideNumber}: authored ${effectiveElement.gameType} snapshot failed (${error.message})`,
         { cause: error }
       )
     recordPptxExportWarning(warnings, {
-      element,
+      element: effectiveElement,
       slideNumber,
-      message: `Slide ${slideNumber}: ${element.type} export failed (${error.message})`,
+      message: `Slide ${slideNumber}: ${effectiveElement.type} export failed (${error.message})`,
       fallback: 'export-error',
       severity: 'error',
     })
-    await addFallbackElement(slide, element, bounds, warnings, slideNumber, designTokens, options)
+    await addFallbackElement(
+      slide,
+      effectiveElement,
+      bounds,
+      warnings,
+      slideNumber,
+      designTokens,
+      options
+    )
   }
 }

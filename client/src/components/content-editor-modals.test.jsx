@@ -185,4 +185,27 @@ describe('content editor modals', () => {
 
     expect(screen.getByTitle('LaTeX Preview').getAttribute('srcdoc')).toContain('text/tikz')
   })
+
+  it('sanitizes textColor/fontSize and sets restrictive CSP in LatexEditorModal preview srcDoc', () => {
+    render(
+      <LatexEditorModal
+        state={{
+          elementId: 'latex-1',
+          content: 'x^2',
+          fontSize: '20px;}</style><script>alert(1)</script>',
+          textColor: 'red;}</style><img onerror=alert(2)>',
+        }}
+        onChange={vi.fn()}
+        onApply={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    )
+
+    const srcDoc = screen.getByTitle('LaTeX Preview').getAttribute('srcdoc')
+    expect(srcDoc).toContain('color: #ffffff; font-size: 16px;')
+    expect(srcDoc).not.toContain('alert(1)')
+    expect(srcDoc).not.toContain('alert(2)')
+    expect(srcDoc).toContain('http-equiv="Content-Security-Policy"')
+    expect(srcDoc).toContain("default-src 'none'")
+  })
 })
