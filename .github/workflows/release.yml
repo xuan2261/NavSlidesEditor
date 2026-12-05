@@ -71,7 +71,7 @@ jobs:
           set -euo pipefail
           BASE="$(gh repo view "${{ github.repository }}" --json defaultBranchRef --jq '.defaultBranchRef.name')"
           test -n "$BASE"
-          RUN="$(gh api -X GET "repos/${{ github.repository }}/actions/workflows/github-actions-ci-pipeline-lint-unit-coverage-e2e-load-smoke.yml/runs" -f head_sha="$SUBJECT_SHA" -f event=push -f status=success -f per_page=100 --jq --arg base "$BASE" '[.workflow_runs[] | select(.head_branch == "master" or .head_branch == "main" or .head_branch == $base)][0] | [.id,.head_sha,.conclusion,.head_branch,.event,.path] | @tsv')"
+          RUN="$(gh api -X GET "repos/${{ github.repository }}/actions/workflows/github-actions-ci-pipeline-lint-unit-coverage-e2e-load-smoke.yml/runs" -f head_sha="$SUBJECT_SHA" -f event=push -f status=success -f per_page=100 | jq -r --arg base "$BASE" '[.workflow_runs[] | select(.head_branch == "master" or .head_branch == "main" or .head_branch == $base)][0] | [.id,.head_sha,.conclusion,.head_branch,.event,.path] | @tsv')"
           IFS=$'\t' read -r RUN_ID CI_HEAD CONCLUSION CI_BRANCH CI_EVENT CI_WORKFLOW <<< "$RUN"
           # Nonfinal && operands bypass errexit; each admission guard must stand alone.
           test -n "$RUN_ID"
