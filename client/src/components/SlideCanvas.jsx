@@ -45,7 +45,11 @@ function semanticTarget(document, element, selectedIds, childTarget) {
     return element
   let instance = semanticInstance(document, element.pptxInstanceId)
   let target = instance
-  while (instance && instance.parentInstanceId !== null && instance.parentInstanceId !== undefined) {
+  while (
+    instance &&
+    instance.parentInstanceId !== null &&
+    instance.parentInstanceId !== undefined
+  ) {
     instance = semanticInstance(document, instance.parentInstanceId)
     if (instance && !instance.lineage?.paintOnly) target = instance
   }
@@ -175,7 +179,7 @@ export default function SlideCanvas({
   // Lazy-load icon-paths.json on first mount (764KB saved from initial bundle)
   useEffect(() => {
     if (_iconPathsCache) return
-    import('../data/icon-paths.json').then((m) => {
+    import('../../../shared/data/icon-paths.json').then((m) => {
       _iconPathsCache = m.default || m
       setIconPaths(_iconPathsCache)
     })
@@ -439,360 +443,363 @@ export default function SlideCanvas({
   }
 
   return (
-    <PptxSourceFontProvider presentationId={presentationId} pptxSemantic={pptxSemantic}
-      fontRevision={fontRevision}>
-    <div
-      ref={containerRef}
-      data-zoom={scale}
-      className="tour-step-canvas bg-workspace w-full h-full touch-pan-x touch-pan-y flex items-center justify-center overflow-hidden relative"
-      onWheel={(e) => {
-        if (e.ctrlKey || e.metaKey) {
-          e.preventDefault()
-          const delta = e.deltaY > 0 ? -0.1 : 0.1
-          setScale((s) => Math.max(0.1, Math.min(4, s + delta)))
-          setUserZoomMode(true)
-        }
-      }}
-      {...pinchProps}
+    <PptxSourceFontProvider
+      presentationId={presentationId}
+      pptxSemantic={pptxSemantic}
+      fontRevision={fontRevision}
     >
-      {/* Rulers */}
-      {showRulers && (
-        <CanvasRulers
-          scale={scale}
-          slideWidth={SLIDE_W}
-          slideHeight={SLIDE_H}
-          onAddGuide={onAddGuide}
-        />
-      )}
       <div
-        ref={canvasRef}
-        data-testid="canvas-area"
-        className={cn('slide-canvas shadow-lg')}
-        tabIndex={-1}
-        aria-label="Slide canvas"
-        style={canvasStyle}
-        onClick={(e) => {
-          if (cropMode) return
-          if (suppressCanvasClickRef.current) {
-            suppressCanvasClickRef.current = false
-            return
-          }
-          if (e.target === canvasRef.current) {
-            onToggleSelectElement(null, false)
-            onStopEdit()
+        ref={containerRef}
+        data-zoom={scale}
+        className="tour-step-canvas bg-workspace w-full h-full touch-pan-x touch-pan-y flex items-center justify-center overflow-hidden relative"
+        onWheel={(e) => {
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault()
+            const delta = e.deltaY > 0 ? -0.1 : 0.1
+            setScale((s) => Math.max(0.1, Math.min(4, s + delta)))
+            setUserZoomMode(true)
           }
         }}
-        onPointerDown={(e) => {
-          if (slide?.locked || cropMode || pinchActiveRef.current) return
-          if (e.target !== canvasRef.current || e.button !== 0 || !canvasRef.current) return
-          const rect = canvasRef.current.getBoundingClientRect()
-          startRubberBand(e, (e.clientX - rect.left) / scale, (e.clientY - rect.top) / scale)
-        }}
-        onContextMenu={(e) => e.preventDefault()}
-        onDragOver={onDragOver}
-        onDragLeave={onDragLeave}
-        onDrop={onDrop}
+        {...pinchProps}
       >
-        {/* Locked slide overlay */}
-        {slide?.locked && (
-          <div
-            className={cn(
-              'absolute inset-0 z-[997] pointer-events-none flex items-center justify-center'
-            )}
-          >
-            <span className="inline-flex items-center gap-1 text-white/30 text-sm select-none">
-              <Lock size={14} aria-hidden="true" /> Slide Locked
-            </span>
-          </div>
-        )}
-
-        {/* Animated FX background (shared module; matches present/export). Pauses when slide locked. */}
-        {slide?.background?.type === 'fx' && slide.background.fx && (
-          <SlideBackgroundFxCanvas
-            fx={slide.background.fx}
-            width={SLIDE_W}
-            height={SLIDE_H}
-            active={!slide?.locked}
+        {/* Rulers */}
+        {showRulers && (
+          <CanvasRulers
+            scale={scale}
+            slideWidth={SLIDE_W}
+            slideHeight={SLIDE_H}
+            onAddGuide={onAddGuide}
           />
         )}
-
-        {/* Grid overlay */}
-        <CanvasGridOverlay showGrid={showGrid} gridSize={gridSize} />
-        {masterEdit && safeArea && (
-          <div
-            aria-label="Master safe area guide"
-            className="absolute pointer-events-none border border-dashed border-amber-400"
-            style={{
-              left: safeArea.x,
-              top: safeArea.y,
-              width: safeArea.width,
-              height: safeArea.height,
-              zIndex: 996,
-            }}
-          >
-            <span className="absolute -top-5 left-0 whitespace-nowrap text-xs text-amber-300">
-              Safe area guide — content outside may be cropped
-            </span>
-          </div>
-        )}
-
-        {/* Persistent guide lines */}
-        {persistentGuides.map((guide, i) => (
-          <div
-            key={`pg${i}`}
-            role="button"
-            tabIndex={0}
-            aria-label={`Remove ${guide.axis === 'x' ? 'vertical' : 'horizontal'} guide at ${guide.position} pixels`}
-            data-testid={`persistent-guide-${guide.axis}`}
-            data-guide-index={i}
-            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-            style={getPersistentGuideStyle(guide, SLIDE_W, SLIDE_H)}
-            onDoubleClick={() => onRemoveGuide?.(i)}
-            onKeyDown={(event) => {
-              if (!['Enter', ' ', 'Delete', 'Backspace'].includes(event.key)) return
-              event.preventDefault()
-              onRemoveGuide?.(i)
-            }}
-            title="Double-click or press Enter/Delete to remove guide"
-          />
-        ))}
-
-        {/* Smart guide lines */}
-        {activeGuides.map((guide, i) => (
-          <div
-            key={`g${i}`}
-            data-testid={`smart-guide-${guide.axis}`}
-            style={getActiveGuideStyle(guide, SLIDE_W, SLIDE_H)}
-          />
-        ))}
-
-        {/* Rubber-band selection */}
-        {rubberBandRef.current && (
-          <div
-            style={{
-              position: 'absolute',
-              left: Math.min(rubberBandRef.current.startX, rubberBandRef.current.currentX),
-              top: Math.min(rubberBandRef.current.startY, rubberBandRef.current.currentY),
-              width: Math.abs(rubberBandRef.current.currentX - rubberBandRef.current.startX),
-              height: Math.abs(rubberBandRef.current.currentY - rubberBandRef.current.startY),
-              border: '1.5px dashed #6366f1',
-              background: 'rgba(99, 102, 241, 0.08)',
-              zIndex: 998,
-              pointerEvents: 'none',
-              borderRadius: 2,
-            }}
-          />
-        )}
-
-        <CanvasSemanticInstanceTree
-          document={pptxSemantic}
-          slide={{ ...slide, elements: renderElements }}
-          preview={elementPreview}
-          fieldContext={pptxFieldContext}
-          renderElement={(element) => {
-            const fixedMasterElement =
-              !masterEdit && String(element.id || '').startsWith('layout-fixed:')
-            const previewedElement = masterEdit ? { ...element, locked: false } : element
-            return (
-              <CanvasElement
-                key={element.id}
-                element={previewedElement}
-                outputPixelScale={outputPixelScale}
-                isSelected={selectedElementIds.includes(element.id)}
-                selectedElementCount={selectedElementIds.length}
-                isEditing={editingElementId === element.id}
-                isCropping={cropMode?.elementId === element.id}
-                cropState={cropMode?.elementId === element.id ? cropMode : null}
-                isDragging={draggingRef.current?.elementId === element.id}
-                slideLocked={Boolean(slide?.locked)}
-                editor={editor}
-                iconPaths={iconPaths}
-                slideBackground={chartBackground}
-                slideWidth={SLIDE_W}
-                slideHeight={SLIDE_H}
-                onPointerDown={(e, type, handle) => {
-                  if (fixedMasterElement) return
-                  if (cropMode || editingElementId === element.id || pinchActiveRef.current) return
-                  if (element.locked && !masterEdit && type === 'move') return
-                  e.stopPropagation()
-                  const dragElement = semanticTarget(
-                    pptxSemantic,
-                    element,
-                    selectedElementIdsRef.current,
-                    e.altKey
-                  )
-                  const extraTargets = pptxSemantic
-                    ? [dragElement.id, ...selectedElementIdsRef.current]
-                        .filter(
-                          (id, i, ids) =>
-                            ids.indexOf(id) === i &&
-                            !slide.elements.some((el) => el.id === id) &&
-                            semanticInstance(pptxSemantic, id)?.slideId === slide.id
-                        )
-                        .map((id) => semanticElement(pptxSemantic, id))
-                    : []
-                  const dragSlide = pptxSemantic
-                    ? { ...slide, elements: [...slide.elements, ...extraTargets] }
-                    : slide
-                  const dragIds = pptxSemantic
-                    ? selectedElementIdsRef.current.includes(dragElement.id) || e.shiftKey
-                      ? selectedElementIdsRef.current
-                      : [dragElement.id]
-                    : resolvePointerDownSelection({
-                        activeSlide: slide,
-                        elementId: element.id,
-                        currentSelectionIds: selectedElementIdsRef.current,
-                        shiftKey: e.shiftKey,
-                        type,
-                      })
-                  if (!startElementDrag(e, dragElement.id, type, handle, dragSlide, scale, dragIds))
-                    return
-                  if (dragIds !== selectedElementIdsRef.current) {
-                    selectedElementIdsRef.current = dragIds
-                    onToggleSelectElement(dragElement.id, false)
-                  }
-                }}
-                onClick={(e) => {
-                  if (fixedMasterElement) return
-                  e.stopPropagation()
-                  if (suppressCanvasClickRef.current) {
-                    suppressCanvasClickRef.current = false
-                    return
-                  }
-                  if (!cropMode && editingElementId !== element.id) {
-                    if (
-                      selectedElementIdsRef.current.includes(element.id) &&
-                      element.type === 'table' &&
-                      !e.shiftKey
-                    ) {
-                      onStartEdit(element.id)
-                    } else {
-                      onToggleSelectElement(
-                        element.id,
-                        e.shiftKey
-                      )
-                    }
-                  }
-                }}
-                onDoubleClick={(e) => {
-                  if (fixedMasterElement) return
-                  if (slide?.locked) return
-                  e.stopPropagation()
-                  if (element.type === 'text' && editingElementId !== element.id)
-                    onStartEdit(element.id)
-                  else if (element.type === 'table' && editingElementId !== element.id)
-                    onStartEdit(element.id)
-                  else if (element.type === 'html') onOpenHtmlEditor?.(element.id)
-                  else if (element.type === 'code') onOpenCodeEditor?.(element.id)
-                  else if (element.type === 'latex') onOpenLatexEditor?.(element.id)
-                }}
-                onContextMenu={(e) => {
-                  if (fixedMasterElement) return
-                  e.preventDefault()
-                  e.stopPropagation()
-                  const target = semanticTarget(
-                    pptxSemantic,
-                    element,
-                    selectedElementIdsRef.current,
-                    e.altKey
-                  )
-                  const contextSelectionIds = selectedElementIdsRef.current.includes(target.id)
-                    ? selectedElementIdsRef.current
-                    : expandSelectionIdsForGroups(slide, [target.id])
-                  if (!selectedElementIdsRef.current.includes(target.id)) {
-                    selectedElementIdsRef.current = contextSelectionIds
-                    onToggleSelectElement(target.id, false)
-                  }
-                  setContextMenu({
-                    elementId: target.id,
-                    elementType: target.type,
-                    contextSelectionIds,
-                    x: e.clientX,
-                    y: e.clientY,
-                  })
-                }}
-                onStopEdit={onStopEdit}
-                onCropHandleDown={(handle, clientX, clientY, pointerId, captureTarget) => {
-                  if (pinchActiveRef.current) return
-                  const el = slide?.elements?.find((item) => item.id === element.id)
-                  if (!el) return
-                  setCropDrag(
-                    handle,
-                    clientX,
-                    clientY,
-                    { x: cropMode.x, y: cropMode.y, w: cropMode.w, h: cropMode.h },
-                    el.width,
-                    el.height,
-                    el.rotation || 0,
-                    pointerId,
-                    captureTarget
-                  )
-                }}
-                onCommitCrop={commitCrop}
-                onUpdateElement={onUpdateElement}
-                onDeleteElement={onDeleteElement}
-                onStartEdit={onStartEdit}
-              />
-            )
+        <div
+          ref={canvasRef}
+          data-testid="canvas-area"
+          className={cn('slide-canvas shadow-lg')}
+          tabIndex={-1}
+          aria-label="Slide canvas"
+          style={canvasStyle}
+          onClick={(e) => {
+            if (cropMode) return
+            if (suppressCanvasClickRef.current) {
+              suppressCanvasClickRef.current = false
+              return
+            }
+            if (e.target === canvasRef.current) {
+              onToggleSelectElement(null, false)
+              onStopEdit()
+            }
           }}
-        />
+          onPointerDown={(e) => {
+            if (slide?.locked || cropMode || pinchActiveRef.current) return
+            if (e.target !== canvasRef.current || e.button !== 0 || !canvasRef.current) return
+            const rect = canvasRef.current.getBoundingClientRect()
+            startRubberBand(e, (e.clientX - rect.left) / scale, (e.clientY - rect.top) / scale)
+          }}
+          onContextMenu={(e) => e.preventDefault()}
+          onDragOver={onDragOver}
+          onDragLeave={onDragLeave}
+          onDrop={onDrop}
+        >
+          {/* Locked slide overlay */}
+          {slide?.locked && (
+            <div
+              className={cn(
+                'absolute inset-0 z-[997] pointer-events-none flex items-center justify-center'
+              )}
+            >
+              <span className="inline-flex items-center gap-1 text-white/30 text-sm select-none">
+                <Lock size={14} aria-hidden="true" /> Slide Locked
+              </span>
+            </div>
+          )}
 
-        {/* Footer overlay */}
-        <CanvasFooterOverlay
-          showFooter={showFooter}
-          showPageNumbers={showPageNumbers}
-          pageNumber={pageNumber}
-          totalSlides={totalSlides}
-          sectionName={sectionName}
-          footerFontSize={footerFontSize}
-          footerFontFamily={footerFontFamily}
-          footerColor={footerColor}
-          footerInactiveColor={footerInactiveColor}
-          footerMode={footerMode}
-          sequenceSections={sequenceSections}
-          activeSection={activeSection}
-          pageNumberFormat={pageNumberFormat}
-        />
+          {/* Animated FX background (shared module; matches present/export). Pauses when slide locked. */}
+          {slide?.background?.type === 'fx' && slide.background.fx && (
+            <SlideBackgroundFxCanvas
+              fx={slide.background.fx}
+              width={SLIDE_W}
+              height={SLIDE_H}
+              active={!slide?.locked}
+            />
+          )}
 
-        {/* Drop hint */}
-        {dragOver && (
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              pointerEvents: 'none',
-              zIndex: 999,
-              background: 'rgba(99,102,241,0.08)',
-              fontSize: '16px',
-              color: 'rgba(255,255,255,0.7)',
-              fontFamily: 'sans-serif',
+          {/* Grid overlay */}
+          <CanvasGridOverlay showGrid={showGrid} gridSize={gridSize} />
+          {masterEdit && safeArea && (
+            <div
+              aria-label="Master safe area guide"
+              className="absolute pointer-events-none border border-dashed border-amber-400"
+              style={{
+                left: safeArea.x,
+                top: safeArea.y,
+                width: safeArea.width,
+                height: safeArea.height,
+                zIndex: 996,
+              }}
+            >
+              <span className="absolute -top-5 left-0 whitespace-nowrap text-xs text-amber-300">
+                Safe area guide — content outside may be cropped
+              </span>
+            </div>
+          )}
+
+          {/* Persistent guide lines */}
+          {persistentGuides.map((guide, i) => (
+            <div
+              key={`pg${i}`}
+              role="button"
+              tabIndex={0}
+              aria-label={`Remove ${guide.axis === 'x' ? 'vertical' : 'horizontal'} guide at ${guide.position} pixels`}
+              data-testid={`persistent-guide-${guide.axis}`}
+              data-guide-index={i}
+              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              style={getPersistentGuideStyle(guide, SLIDE_W, SLIDE_H)}
+              onDoubleClick={() => onRemoveGuide?.(i)}
+              onKeyDown={(event) => {
+                if (!['Enter', ' ', 'Delete', 'Backspace'].includes(event.key)) return
+                event.preventDefault()
+                onRemoveGuide?.(i)
+              }}
+              title="Double-click or press Enter/Delete to remove guide"
+            />
+          ))}
+
+          {/* Smart guide lines */}
+          {activeGuides.map((guide, i) => (
+            <div
+              key={`g${i}`}
+              data-testid={`smart-guide-${guide.axis}`}
+              style={getActiveGuideStyle(guide, SLIDE_W, SLIDE_H)}
+            />
+          ))}
+
+          {/* Rubber-band selection */}
+          {rubberBandRef.current && (
+            <div
+              style={{
+                position: 'absolute',
+                left: Math.min(rubberBandRef.current.startX, rubberBandRef.current.currentX),
+                top: Math.min(rubberBandRef.current.startY, rubberBandRef.current.currentY),
+                width: Math.abs(rubberBandRef.current.currentX - rubberBandRef.current.startX),
+                height: Math.abs(rubberBandRef.current.currentY - rubberBandRef.current.startY),
+                border: '1.5px dashed #6366f1',
+                background: 'rgba(99, 102, 241, 0.08)',
+                zIndex: 998,
+                pointerEvents: 'none',
+                borderRadius: 2,
+              }}
+            />
+          )}
+
+          <CanvasSemanticInstanceTree
+            document={pptxSemantic}
+            slide={{ ...slide, elements: renderElements }}
+            preview={elementPreview}
+            fieldContext={pptxFieldContext}
+            renderElement={(element) => {
+              const fixedMasterElement =
+                !masterEdit && String(element.id || '').startsWith('layout-fixed:')
+              const previewedElement = masterEdit ? { ...element, locked: false } : element
+              return (
+                <CanvasElement
+                  key={element.id}
+                  element={previewedElement}
+                  outputPixelScale={outputPixelScale}
+                  isSelected={selectedElementIds.includes(element.id)}
+                  selectedElementCount={selectedElementIds.length}
+                  isEditing={editingElementId === element.id}
+                  isCropping={cropMode?.elementId === element.id}
+                  cropState={cropMode?.elementId === element.id ? cropMode : null}
+                  isDragging={draggingRef.current?.elementId === element.id}
+                  slideLocked={Boolean(slide?.locked)}
+                  editor={editor}
+                  iconPaths={iconPaths}
+                  slideBackground={chartBackground}
+                  slideWidth={SLIDE_W}
+                  slideHeight={SLIDE_H}
+                  onPointerDown={(e, type, handle) => {
+                    if (fixedMasterElement) return
+                    if (cropMode || editingElementId === element.id || pinchActiveRef.current)
+                      return
+                    if (element.locked && !masterEdit && type === 'move') return
+                    e.stopPropagation()
+                    const dragElement = semanticTarget(
+                      pptxSemantic,
+                      element,
+                      selectedElementIdsRef.current,
+                      e.altKey
+                    )
+                    const extraTargets = pptxSemantic
+                      ? [dragElement.id, ...selectedElementIdsRef.current]
+                          .filter(
+                            (id, i, ids) =>
+                              ids.indexOf(id) === i &&
+                              !slide.elements.some((el) => el.id === id) &&
+                              semanticInstance(pptxSemantic, id)?.slideId === slide.id
+                          )
+                          .map((id) => semanticElement(pptxSemantic, id))
+                      : []
+                    const dragSlide = pptxSemantic
+                      ? { ...slide, elements: [...slide.elements, ...extraTargets] }
+                      : slide
+                    const dragIds = pptxSemantic
+                      ? selectedElementIdsRef.current.includes(dragElement.id) || e.shiftKey
+                        ? selectedElementIdsRef.current
+                        : [dragElement.id]
+                      : resolvePointerDownSelection({
+                          activeSlide: slide,
+                          elementId: element.id,
+                          currentSelectionIds: selectedElementIdsRef.current,
+                          shiftKey: e.shiftKey,
+                          type,
+                        })
+                    if (
+                      !startElementDrag(e, dragElement.id, type, handle, dragSlide, scale, dragIds)
+                    )
+                      return
+                    if (dragIds !== selectedElementIdsRef.current) {
+                      selectedElementIdsRef.current = dragIds
+                      onToggleSelectElement(dragElement.id, false)
+                    }
+                  }}
+                  onClick={(e) => {
+                    if (fixedMasterElement) return
+                    e.stopPropagation()
+                    if (suppressCanvasClickRef.current) {
+                      suppressCanvasClickRef.current = false
+                      return
+                    }
+                    if (!cropMode && editingElementId !== element.id) {
+                      if (
+                        selectedElementIdsRef.current.includes(element.id) &&
+                        element.type === 'table' &&
+                        !e.shiftKey
+                      ) {
+                        onStartEdit(element.id)
+                      } else {
+                        onToggleSelectElement(element.id, e.shiftKey)
+                      }
+                    }
+                  }}
+                  onDoubleClick={(e) => {
+                    if (fixedMasterElement) return
+                    if (slide?.locked) return
+                    e.stopPropagation()
+                    if (element.type === 'text' && editingElementId !== element.id)
+                      onStartEdit(element.id)
+                    else if (element.type === 'table' && editingElementId !== element.id)
+                      onStartEdit(element.id)
+                    else if (element.type === 'html') onOpenHtmlEditor?.(element.id)
+                    else if (element.type === 'code') onOpenCodeEditor?.(element.id)
+                    else if (element.type === 'latex') onOpenLatexEditor?.(element.id)
+                  }}
+                  onContextMenu={(e) => {
+                    if (fixedMasterElement) return
+                    e.preventDefault()
+                    e.stopPropagation()
+                    const target = semanticTarget(
+                      pptxSemantic,
+                      element,
+                      selectedElementIdsRef.current,
+                      e.altKey
+                    )
+                    const contextSelectionIds = selectedElementIdsRef.current.includes(target.id)
+                      ? selectedElementIdsRef.current
+                      : expandSelectionIdsForGroups(slide, [target.id])
+                    if (!selectedElementIdsRef.current.includes(target.id)) {
+                      selectedElementIdsRef.current = contextSelectionIds
+                      onToggleSelectElement(target.id, false)
+                    }
+                    setContextMenu({
+                      elementId: target.id,
+                      elementType: target.type,
+                      contextSelectionIds,
+                      x: e.clientX,
+                      y: e.clientY,
+                    })
+                  }}
+                  onStopEdit={onStopEdit}
+                  onCropHandleDown={(handle, clientX, clientY, pointerId, captureTarget) => {
+                    if (pinchActiveRef.current) return
+                    const el = slide?.elements?.find((item) => item.id === element.id)
+                    if (!el) return
+                    setCropDrag(
+                      handle,
+                      clientX,
+                      clientY,
+                      { x: cropMode.x, y: cropMode.y, w: cropMode.w, h: cropMode.h },
+                      el.width,
+                      el.height,
+                      el.rotation || 0,
+                      pointerId,
+                      captureTarget
+                    )
+                  }}
+                  onCommitCrop={commitCrop}
+                  onUpdateElement={onUpdateElement}
+                  onDeleteElement={onDeleteElement}
+                  onStartEdit={onStartEdit}
+                />
+              )
             }}
-          >
-            Drop image here
-          </div>
-        )}
-      </div>
+          />
 
-      {/* Context menu */}
-      <CanvasContextMenu
-        contextMenu={contextMenu}
-        slide={slide}
-        pptxSemantic={pptxSemantic}
-        onCopy={onCopy}
-        onCut={onCut}
-        onPaste={onPaste}
-        onDuplicate={onDuplicate}
-        onGroup={pptxSemantic ? onGroup : undefined}
-        onUngroup={pptxSemantic ? onUngroup : undefined}
-        onDeleteElement={onDeleteElement}
-        onUpdateElement={onUpdateElement}
-        onStartCrop={startCrop}
-        onClose={() => setContextMenu(null)}
-      />
-    </div>
+          {/* Footer overlay */}
+          <CanvasFooterOverlay
+            showFooter={showFooter}
+            showPageNumbers={showPageNumbers}
+            pageNumber={pageNumber}
+            totalSlides={totalSlides}
+            sectionName={sectionName}
+            footerFontSize={footerFontSize}
+            footerFontFamily={footerFontFamily}
+            footerColor={footerColor}
+            footerInactiveColor={footerInactiveColor}
+            footerMode={footerMode}
+            sequenceSections={sequenceSections}
+            activeSection={activeSection}
+            pageNumberFormat={pageNumberFormat}
+          />
+
+          {/* Drop hint */}
+          {dragOver && (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                pointerEvents: 'none',
+                zIndex: 999,
+                background: 'rgba(99,102,241,0.08)',
+                fontSize: '16px',
+                color: 'rgba(255,255,255,0.7)',
+                fontFamily: 'sans-serif',
+              }}
+            >
+              Drop image here
+            </div>
+          )}
+        </div>
+
+        {/* Context menu */}
+        <CanvasContextMenu
+          contextMenu={contextMenu}
+          slide={slide}
+          pptxSemantic={pptxSemantic}
+          onCopy={onCopy}
+          onCut={onCut}
+          onPaste={onPaste}
+          onDuplicate={onDuplicate}
+          onGroup={pptxSemantic ? onGroup : undefined}
+          onUngroup={pptxSemantic ? onUngroup : undefined}
+          onDeleteElement={onDeleteElement}
+          onUpdateElement={onUpdateElement}
+          onStartCrop={startCrop}
+          onClose={() => setContextMenu(null)}
+        />
+      </div>
     </PptxSourceFontProvider>
   )
 }

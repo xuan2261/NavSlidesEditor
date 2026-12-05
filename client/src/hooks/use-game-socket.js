@@ -3,6 +3,7 @@ import { io } from 'socket.io-client'
 import { createGameConnection, createLivePlayerState } from 'revealjs-shared'
 export function useGameSocket(gameId, playerName, role = 'player', gameOptions = null) {
   const [snapshot, setSnapshot] = useState(() => createLivePlayerState(gameId))
+  const [connection, setConnection] = useState(null)
   const connectionRef = useRef(null)
   const optionsKey = JSON.stringify(gameOptions || {})
   useEffect(() => {
@@ -19,7 +20,7 @@ export function useGameSocket(gameId, playerName, role = 'player', gameOptions =
     } catch {
       /* Host credentials remain in connection memory. */
     }
-    const connection = createGameConnection({
+    const nextConnection = createGameConnection({
       socket,
       owned: true,
       gameId,
@@ -29,7 +30,8 @@ export function useGameSocket(gameId, playerName, role = 'player', gameOptions =
       storage,
       sessionStorage: session,
     })
-    connectionRef.current = connection
+    connectionRef.current = nextConnection
+    setConnection(nextConnection)
     let previousScores
     const update = (state) => {
       setSnapshot(state)
@@ -42,12 +44,13 @@ export function useGameSocket(gameId, playerName, role = 'player', gameOptions =
         )
       }
     }
-    const unsubscribe = connection.subscribe(update)
-    update(connection.getSnapshot())
+    const unsubscribe = nextConnection.subscribe(update)
+    update(nextConnection.getSnapshot())
     return () => {
       unsubscribe()
-      connection.release()
-      if (connectionRef.current === connection) connectionRef.current = null
+      nextConnection.release()
+      if (connectionRef.current === nextConnection) connectionRef.current = null
+      setConnection((cur) => (cur === nextConnection ? null : cur))
     }
   }, [gameId, playerName, role, optionsKey])
   const emit = useCallback((event, data) => connectionRef.current?.emit(event, data) ?? false, [])
@@ -68,8 +71,8 @@ export function useGameSocket(gameId, playerName, role = 'player', gameOptions =
           ? { ...snapshot, question: snapshot.question }
           : null
   return {
-    socket: connectionRef.current?.socket || null,
-    connection: connectionRef.current,
+    socket: connection?.socket || null,
+    connection,
     snapshot,
     isConnected: snapshot.connected,
     joinError: snapshot.error,

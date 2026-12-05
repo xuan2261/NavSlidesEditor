@@ -8,8 +8,17 @@ function originError() {
 function assertPrivateEditorOrigin(req, { allowReadNavigation = false } = {}) {
   const host = req.get('host')
   let origin = req.get('origin')
-  if (!origin && allowReadNavigation && req.method === 'GET' && req.get('sec-fetch-site') === 'same-origin') {
-    try { origin = new URL(req.get('referer')).origin } catch { throw originError() }
+  if (
+    !origin &&
+    allowReadNavigation &&
+    req.method === 'GET' &&
+    req.get('sec-fetch-site') === 'same-origin'
+  ) {
+    try {
+      origin = new URL(req.get('referer')).origin
+    } catch {
+      throw originError()
+    }
   }
   if (!host || !origin) throw originError()
   let parsed
@@ -18,13 +27,16 @@ function assertPrivateEditorOrigin(req, { allowReadNavigation = false } = {}) {
   } catch {
     throw originError()
   }
-  if (parsed.host.toLowerCase() !== host.toLowerCase() ||
-      !['http:', 'https:'].includes(parsed.protocol)) {
+  if (
+    parsed.host.toLowerCase() !== host.toLowerCase() ||
+    !['http:', 'https:'].includes(parsed.protocol)
+  ) {
     throw originError()
   }
   const fetchSite = req.get('sec-fetch-site')
   if (fetchSite && fetchSite !== 'same-origin') throw originError()
   const referer = req.get('referer')
+  if (fetchSite && req.get('sec-fetch-mode') && !referer) throw originError()
   if (referer) {
     let refererUrl
     try {
@@ -32,8 +44,10 @@ function assertPrivateEditorOrigin(req, { allowReadNavigation = false } = {}) {
     } catch {
       throw originError()
     }
-    if (refererUrl.origin !== parsed.origin ||
-        /^\/(?:share|live|remote|speaker|player|game)(?:\/|$)/u.test(refererUrl.pathname)) {
+    if (
+      refererUrl.origin !== parsed.origin ||
+      /^\/(?:share|live|remote|speaker|player|game)(?:\/|$)/u.test(refererUrl.pathname)
+    ) {
       throw originError()
     }
   }

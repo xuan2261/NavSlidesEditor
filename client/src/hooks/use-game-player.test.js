@@ -1,6 +1,8 @@
 import { act, renderHook } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createLivePlayerState } from 'revealjs-shared'
 const sockets = vi.hoisted(() => [])
+const gameSocketOverride = vi.hoisted(() => ({ current: null }))
 vi.mock('socket.io-client', () => ({
   io: () => {
     const handlers = new Map()
@@ -16,6 +18,16 @@ vi.mock('socket.io-client', () => ({
     return socket
   },
 }))
+vi.mock('./use-game-socket.js', async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    useGameSocket: (...args) =>
+      gameSocketOverride.current
+        ? gameSocketOverride.current(...args)
+        : actual.useGameSocket(...args),
+  }
+})
 import { useGamePlayer } from './use-game-player.js'
 const E = { gameId: 'g', roomInstanceId: 'room', generation: 1, roundId: 1 }
 function hydrate(socket, extra = {}) {
@@ -33,8 +45,13 @@ function hydrate(socket, extra = {}) {
 describe('player hook authoritative lifecycle', () => {
   beforeEach(() => {
     sockets.length = 0
+    gameSocketOverride.current = null
     localStorage.clear()
     sessionStorage.clear()
+  })
+  afterEach(() => {
+    gameSocketOverride.current = null
+    vi.useRealTimers()
   })
   it('supports typed questions and retains pending state through disconnect, then authoritative retry', async () => {
     const { result, unmount } = renderHook(() => useGamePlayer({ gameId: 'g', playerName: 'Ada' }))
@@ -93,6 +110,50 @@ describe('player hook authoritative lifecycle', () => {
     )
     expect(result.current.answerResult).toBe(null)
     expect(result.current.myScore).toBe(0)
+    unmount()
+  })
+  it('re-hydrates the countdown when stateVersion advances with null deadlineRevision', () => {
+    vi.useFakeTimers()
+    const baseSnapshot = {
+      ...createLivePlayerState('g'),
+      roomInstanceId: 'room',
+      generation: 1,
+      roundId: 1,
+      deadlineRevision: null,
+      connected: true,
+      hydrated: true,
+      phase: 'active',
+    }
+    let snapshot = { ...baseSnapshot, stateVersion: 1, timeRemainingMs: 10000 }
+    const emit = vi.fn(() => true)
+    gameSocketOverride.current = () => ({
+      socket: null,
+      connection: null,
+      snapshot,
+      isConnected: true,
+      joinError: null,
+      gameState: null,
+      leaderboard: [],
+      players: [],
+      lastEvent: null,
+      emit,
+    })
+
+    const { result, rerender, unmount } = renderHook(() =>
+      useGamePlayer({ gameId: 'g', playerName: 'Ada' })
+    )
+    expect(result.current.timeLeft).toBe(10)
+
+    act(() => vi.advanceTimersByTime(1000))
+    expect(result.current.timeLeft).toBe(9)
+
+    snapshot = { ...baseSnapshot, stateVersion: 2, timeRemainingMs: 4000 }
+    rerender()
+    expect(result.current.timeLeft).toBe(4)
+
+    snapshot = { ...baseSnapshot, stateVersion: 3, timeRemainingMs: null }
+    rerender()
+    expect(result.current.timeLeft).toBe(null)
     unmount()
   })
 })

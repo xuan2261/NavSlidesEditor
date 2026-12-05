@@ -15,7 +15,9 @@ function logAiError(context, err) {
   const safeMessage = message
     .replace(/\b(sk-[A-Za-z0-9_-]{8,})\b/g, '<REDACTED_TOKEN>')
     .replace(/\b(gh[pousr]_[A-Za-z0-9_]{8,})\b/g, '<REDACTED_TOKEN>')
+    .replace(/\bAIza[0-9A-Za-z_-]{16,}\b/g, '<REDACTED_TOKEN>')
     .replace(/\b(Bearer\s+)[A-Za-z0-9._-]{12,}/gi, '$1<REDACTED_TOKEN>')
+    .replace(/([?&]key=)[^&\s]+/gi, '$1<REDACTED_TOKEN>')
   logger.error(`[AI:${context}]`, safeMessage)
 }
 

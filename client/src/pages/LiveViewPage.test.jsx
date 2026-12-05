@@ -2,6 +2,7 @@ import React from 'react'
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LiveViewPage from './LiveViewPage.jsx'
+import { useAnnotationSync } from '../hooks/use-annotation-sync.js'
 import { gameInstanceKey } from 'revealjs-shared'
 
 const mocks = vi.hoisted(() => {
@@ -66,6 +67,7 @@ describe('LiveViewPage presenter fallback polling', () => {
     mocks.socket.emit.mockClear()
     mocks.socket.disconnect.mockClear()
     mocks.socketQueue.length = 0
+    useAnnotationSync.mockClear()
   })
 
   afterEach(() => {
@@ -223,6 +225,28 @@ describe('LiveViewPage presenter fallback polling', () => {
     expect(view.getByText('Waiting for presenter...')).toBeTruthy()
     expect(view.getByText('Room: ROOM2')).toBeTruthy()
     expect(view.queryByText('Presenter has left')).toBeNull()
+    view.unmount()
+  })
+
+  it('passes the active socket to useAnnotationSync on mount and switches to secondSocket on room change', async () => {
+    const firstSocket = mocks.createSocket()
+    const secondSocket = mocks.createSocket()
+    mocks.socketQueue.push(firstSocket, secondSocket)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ exists: true })))
+
+    const view = render(<LiveViewPage />)
+    expect(useAnnotationSync.mock.calls.at(-1)?.[0]?.socket).toBe(firstSocket)
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    mocks.roomCode = 'ROOM2'
+    view.rerender(<LiveViewPage />)
+    expect(useAnnotationSync.mock.calls.at(-1)?.[0]?.socket).toBe(secondSocket)
+    expect(firstSocket.disconnect).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      await Promise.resolve()
+    })
     view.unmount()
   })
 })

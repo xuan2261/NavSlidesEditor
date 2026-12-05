@@ -4,43 +4,44 @@ import { useGameSocket } from './use-game-socket.js'
 export function useGamePlayer({ gameId, playerName }) {
   const game = useGameSocket(gameId, playerName, 'player'),
     state = game.snapshot
+  const { roomInstanceId, generation, roundId, deadlineRevision, stateVersion, timeRemainingMs } =
+    state
+  const { connection, emit } = game
   const [timeLeft, setTimeLeft] = useState(null)
   const countdown = useRef(null)
-  if (!countdown.current) countdown.current = createLivePlayerClock()
   useEffect(() => {
-    countdown.current.hydrate(state)
+    if (countdown.current == null) countdown.current = createLivePlayerClock()
+    countdown.current.hydrate({
+      roomInstanceId,
+      generation,
+      roundId,
+      deadlineRevision,
+      stateVersion,
+      timeRemainingMs,
+    })
     const update = () => setTimeLeft(countdown.current.seconds())
     update()
     const timer = setInterval(update, 250)
     return () => clearInterval(timer)
-  }, [
-    state.roomInstanceId,
-    state.generation,
-    state.roundId,
-    state.deadlineRevision,
-    state.timeRemainingMs,
-  ])
+  }, [roomInstanceId, generation, roundId, deadlineRevision, stateVersion, timeRemainingMs])
   const submitAnswer = useCallback(
     (answer) => {
-      const snapshot = game.connection?.getSnapshot()
+      const snapshot = connection?.getSnapshot()
       if (!snapshot?.question) return false
       const typed = typeof answer === 'string' ? { optionId: answer } : answer
-      game.connection.setDraft({ questionId: snapshot.question.id, answer: typed })
-      return game.emit('game-answer', { questionId: snapshot.question.id, answer: typed })
+      connection.setDraft({ questionId: snapshot.question.id, answer: typed })
+      return emit('game-answer', { questionId: snapshot.question.id, answer: typed })
     },
-    [game.connection, game.emit]
+    [connection, emit]
   )
-  const submitPollVote = useCallback(
-    (optionId) => game.emit('game-poll-submit', { optionId }),
-    [game.emit]
-  )
+  const submitPollVote = useCallback((optionId) => emit('game-poll-submit', { optionId }), [emit])
   const submitWordCloudText = useCallback(
-    (text) => game.emit('game-word-cloud-submit', { text }),
-    [game.emit]
+    (text) => emit('game-word-cloud-submit', { text }),
+    [emit]
   )
   const submitMatchingPairs = useCallback(
-    (pairs) => game.emit('game-matching-submit', { pairs }),
-    [game.emit]
+    (pairs) => emit('game-matching-submit', { pairs }),
+    [emit]
   )
   const own = state.ownSubmission,
     answerResult = state.receipt?.result || own?.result || null

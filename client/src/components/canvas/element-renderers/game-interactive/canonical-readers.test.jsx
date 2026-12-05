@@ -114,4 +114,64 @@ describe('interactive canonical retained readers', () => {
     expect(screen.getByText('Correct: NE')).toBeTruthy()
     vi.restoreAllMocks()
   })
+  it('keeps dice CSS angles deterministic across re-renders without calling Math.random in render', () => {
+    vi.useFakeTimers()
+    let seq = 0
+    const randomSpy = vi.spyOn(Math, 'random').mockImplementation(() => ((++seq % 9) + 1) / 10)
+    try {
+      const baseElement = {
+        id: 'dice-picker',
+        pickerMode: 'dice',
+        diceCount: 2,
+        showConfetti: false,
+        animationDuration: 180,
+        items: [
+          { id: 'ada', label: 'Ada', weight: 1 },
+          { id: 'grace', label: 'Grace', weight: 1 },
+        ],
+        excludeAfterPick: false,
+      }
+      const readAngles = (container) =>
+        Array.from(container.querySelectorAll('svg')).map((svg) => ({
+          dx: svg.parentElement.style.getPropertyValue('--dx'),
+          dy: svg.parentElement.style.getPropertyValue('--dy'),
+        }))
+
+      const { container, rerender } = render(
+        <NamePickerRenderer isPresenting={true} element={baseElement} />
+      )
+      expect(randomSpy).not.toHaveBeenCalled()
+      const initialAngles = readAngles(container)
+      expect(initialAngles).toEqual([
+        { dx: '0deg', dy: '0deg' },
+        { dx: '0deg', dy: '0deg' },
+      ])
+
+      rerender(
+        <NamePickerRenderer
+          isPresenting={true}
+          element={{ ...baseElement, accentColor: '#22c55e' }}
+        />
+      )
+      expect(randomSpy).not.toHaveBeenCalled()
+      expect(readAngles(container)).toEqual(initialAngles)
+
+      fireEvent.click(screen.getByRole('button', { name: 'ROLL' }))
+      act(() => vi.advanceTimersByTime(2000))
+      const rolledAngles = readAngles(container)
+      expect(rolledAngles.every(({ dx, dy }) => dx !== '0deg' && dy !== '0deg')).toBe(true)
+
+      const callsAfterRoll = randomSpy.mock.calls.length
+      rerender(
+        <NamePickerRenderer
+          isPresenting={true}
+          element={{ ...baseElement, accentColor: '#ef4444' }}
+        />
+      )
+      expect(randomSpy).toHaveBeenCalledTimes(callsAfterRoll)
+      expect(readAngles(container)).toEqual(rolledAngles)
+    } finally {
+      randomSpy.mockRestore()
+    }
+  })
 })

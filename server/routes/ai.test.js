@@ -70,6 +70,33 @@ describe('AI API', () => {
     expect(logOutput).toContain('<REDACTED_TOKEN>')
   })
 
+  it('redacts Gemini AIza keys and query key parameters in logAiError', async () => {
+    storage.initDataFiles()
+    const geminiKey = 'AIzaSyDummySecretKey1234567890'
+    await storage.writeSettings({
+      ai: { provider: 'openai', apiKey: 'sk-placeholder-token', model: 'gpt-4o-mini' },
+    })
+    global.fetch = async () => {
+      throw new Error(
+        `request failed for ${geminiKey} url=https://api.example.test/v1?key=secret-query-val&ok=1`
+      )
+    }
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const res = await request(app)
+      .post('/api/ai/rewrite')
+      .send({ text: 'hello', action: 'improve' })
+    const logOutput = consoleSpy.mock.calls.flat().map(String).join(' ')
+
+    expect(res.status).toBe(502)
+    expect(JSON.stringify(res.body)).not.toContain(geminiKey)
+    expect(JSON.stringify(res.body)).not.toContain('secret-query-val')
+    expect(logOutput).not.toContain(geminiKey)
+    expect(logOutput).not.toContain('secret-query-val')
+    expect(logOutput).toContain('<REDACTED_TOKEN>')
+    expect(logOutput).toContain('?key=<REDACTED_TOKEN>&ok=1')
+  })
+
   it('[cap:ai.failure tier:deep] returns controlled error when translate provider returns malformed JSON', async () => {
     storage.initDataFiles()
     await storage.writeSettings({

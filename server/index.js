@@ -16,10 +16,13 @@ const {
 } = require('./services/storage')
 const { errorHandler } = require('./middleware/error-handler')
 const { createLocalMutationIngressPolicy } = require('./middleware/local-mutation-ingress')
+const { createSocketAllowRequest } = require('./middleware/socket-origin-policy')
 const { generateRevealHTML } = require('revealjs-shared')
 const { readAuthoritativePresentation } = require('./services/package-backed-presentation-read')
-const { prepareSemanticOutputResources, assertSemanticOutputArtifact } =
-  require('./services/pptx-import/semantic-output-resources')
+const {
+  prepareSemanticOutputResources,
+  assertSemanticOutputArtifact,
+} = require('./services/pptx-import/semantic-output-resources')
 const { recordView } = require('./routes/analytics')
 const { setupSocketHandlers } = require('./services/socket-handler')
 const { setupGameSocketHandlers } = require('./services/game-socket-handler')
@@ -34,10 +37,7 @@ const { resolveListenHost, getExposureWarning } = require('./services/listen-hos
 const { sanitizeSvgBuffer } = require('./services/svg-upload-sanitizer')
 const { createHealthState, READY_REASON_CODES } = require('./services/health-state')
 const { assertSingleProcessTopology } = require('./services/health-state-topology')
-const {
-  assertWritableRoot,
-  recoverStartupState,
-} = require('./services/health-state-readiness')
+const { assertWritableRoot, recoverStartupState } = require('./services/health-state-readiness')
 
 /**
  * A store that fails to release is exactly what leaves the writer lock held and
@@ -174,6 +174,10 @@ app.param('jobId', (req, res, next, jobId) => {
 // ── Middleware ────────────────────────────────────────────────────────────────
 const corsOptions = process.env.NODE_ENV === 'production' ? { origin: false } : { origin: true }
 app.use(cors(corsOptions))
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  next()
+})
 // Local deployment and CSRF boundary, not multi-user authentication. This runs
 // before body parsing, upload handling, rate-limit accounting, and every route.
 app.use(createLocalMutationIngressPolicy())
@@ -251,7 +255,16 @@ app.use('/uploads', async (req, res, next) => {
     return res.status(404).json({ error: 'SVG is unavailable' })
   }
 })
-app.use('/uploads', express.static(UPLOADS_DIR))
+app.use(
+  '/uploads',
+  express.static(UPLOADS_DIR, {
+    setHeaders(res, filePath) {
+      if (path.extname(filePath).toLowerCase() === '.pdf') {
+        res.setHeader('Content-Disposition', 'attachment')
+      }
+    },
+  })
+)
 if (fs.existsSync(socketIoClientDist)) {
   app.use('/vendor/socket.io', express.static(socketIoClientDist))
 }
@@ -339,7 +352,8 @@ async function renderShareView(presentationId, req, res) {
   }
 
   const html = generateRevealHTML(sanitized, {
-    baseUrl: getServingBaseUrl(req), semanticOutputResources,
+    baseUrl: getServingBaseUrl(req),
+    semanticOutputResources,
   })
   res.setHeader('Content-Type', 'text/html')
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
@@ -551,7 +565,11 @@ async function startServer(port, options = {}) {
     })
 
     const corsOptions = process.env.NODE_ENV === 'production' ? { origin: false } : { origin: '*' }
-    const io = new Server(server, { cors: corsOptions, path: '/ws' })
+    const io = new Server(server, {
+      cors: corsOptions,
+      path: '/ws',
+      allowRequest: createSocketAllowRequest(),
+    })
     server.navslidesIo = io
     app.set('io', io)
     setupSocketHandlers(io)

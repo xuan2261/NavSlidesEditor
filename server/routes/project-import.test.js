@@ -72,6 +72,18 @@ describe('project import routes', () => {
     expect(response.body.code).toBe('PROJECT_IMPORT_ORIGIN_REJECTED')
   })
 
+  it('rejects browser request with Origin, same-origin Sec-Fetch-Site, Sec-Fetch-Mode: cors, and no Referer', async () => {
+    const response = await request(app)
+      .post('/api/project-imports/preflight')
+      .set('Host', 'localhost')
+      .set('Origin', 'http://localhost')
+      .set('Sec-Fetch-Site', 'same-origin')
+      .set('Sec-Fetch-Mode', 'cors')
+      .attach('file', await deck(), 'deck.navslides')
+    expect(response.status).toBe(403)
+    expect(response.body.code).toBe('PROJECT_IMPORT_ORIGIN_REJECTED')
+  })
+
   it('requires the separate capability for media, publish, and rollback', async () => {
     const admitted = await editor(request(app).post('/api/project-imports/preflight')).attach(
       'file',

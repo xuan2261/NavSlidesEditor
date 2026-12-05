@@ -103,6 +103,16 @@ if (!hasSingleInstanceLock) {
   Menu.setApplicationMenu(null)
 
   app.whenReady().then(async () => {
+    const ALLOWED_PERMISSIONS = new Set(['fullscreen', 'clipboard-sanitized-write'])
+    session.defaultSession.setPermissionRequestHandler((wc, permission, callback) =>
+      callback(
+        ALLOWED_PERMISSIONS.has(permission) && isTrustedAppUrl(wc?.getURL?.() || '', APP_ORIGIN)
+      )
+    )
+    session.defaultSession.setPermissionCheckHandler(
+      (wc, permission) =>
+        ALLOWED_PERMISSIONS.has(permission) && isTrustedAppUrl(wc?.getURL?.() || '', APP_ORIGIN)
+    )
     session.defaultSession.webRequest.onHeadersReceived(
       { urls: [`${APP_ORIGIN}/*`] },
       (details, callback) => callback({ responseHeaders: withDesktopCsp(details.responseHeaders) })

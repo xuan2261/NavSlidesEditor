@@ -52,7 +52,7 @@ function StaticIcon({ element }) {
   const [paths, setPaths] = useState(null)
   useEffect(() => {
     let active = true
-    iconPathsPromise ||= import('../../data/icon-paths.json').then(
+    iconPathsPromise ||= import('../../../../shared/data/icon-paths.json').then(
       (module) => module.default || module
     )
     iconPathsPromise.then((value) => {
@@ -171,9 +171,7 @@ function SafeElement({ element, tokens, outputPixelScale }) {
         : element.type === 'svg'
           ? { ...element, content: sanitizeThumbnailSvg(element.content) }
           : element
-    return (
-      <Renderer element={safeElement} isEditing={false} outputPixelScale={outputPixelScale} />
-    )
+    return <Renderer element={safeElement} isEditing={false} outputPixelScale={outputPixelScale} />
   }
   if (element.type === 'markdown') return <StaticMarkdown element={element} />
   if (element.type === 'icon') return <StaticIcon element={element} />
@@ -275,12 +273,18 @@ function thumbnailProjection(document, rawNodes) {
   const previous = thumbnailProjections.get(rawNodes)
   if (previous) return previous
   function project(nodes) {
-    return Object.freeze(nodes.map((node) => Object.freeze({
-      ...node,
-      projectedElement: node.kind !== 'group' && node.element && node.instanceId
-        ? Object.freeze(semanticElement(document, node.instanceId, node.element)) : node.element,
-      children: project(node.children || []),
-    })))
+    return Object.freeze(
+      nodes.map((node) =>
+        Object.freeze({
+          ...node,
+          projectedElement:
+            node.kind !== 'group' && node.element && node.instanceId
+              ? Object.freeze(semanticElement(document, node.instanceId, node.element))
+              : node.element,
+          children: project(node.children || []),
+        })
+      )
+    )
   }
   const result = project(rawNodes)
   thumbnailProjections.set(rawNodes, result)
@@ -298,10 +302,20 @@ const SemanticContent = memo(function SemanticContent({ nodes, tokens, outputPix
     if (node.hidden) return null
     if (!node.instanceId) return element(node.element)
     return (
-      <div key={node.instanceId} data-thumbnail-instance-id={node.instanceId}
-        style={{ position: 'absolute', left: 0, top: 0, transform: node.transform,
-          transformOrigin: '0 0', overflow: 'visible', zIndex: node.paintIndex,
-          ...(node.kind === 'group' ? { opacity: node.opacity } : {}) }}>
+      <div
+        key={node.instanceId}
+        data-thumbnail-instance-id={node.instanceId}
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          transform: node.transform,
+          transformOrigin: '0 0',
+          overflow: 'visible',
+          zIndex: node.paintIndex,
+          ...(node.kind === 'group' ? { opacity: node.opacity } : {}),
+        }}
+      >
         {node.kind !== 'group' && element(node.projectedElement)}
         {node.children.map(nodeContent)}
       </div>
@@ -328,7 +342,12 @@ export function deriveNavigatorContext(options, previous) {
 
 // The optional context keeps direct callers compatible; the panel supplies its
 // single admission to every parent and child. Semantic roots never enter it.
-export function deriveNavigatorView(slide, options, previous, context = deriveNavigatorContext(options, previous?.context)) {
+export function deriveNavigatorView(
+  slide,
+  options,
+  previous,
+  context = deriveNavigatorContext(options, previous?.context)
+) {
   const { resolution, designTokens, layoutMasters, pptxSemantic } = options
   let admission = null
   if (context) {
@@ -340,29 +359,54 @@ export function deriveNavigatorView(slide, options, previous, context = deriveNa
   }
   const admitted = Boolean(context && admission)
   const source = admitted ? admission : slide
-  const effectiveSlide = admitted && admission === previous?.admission && context === previous?.context
-    ? previous.effectiveSlide
-    : source?.layoutId
-      ? resolveEffectiveSlide(source, admitted ? context.layoutMasters : layoutMasters).slide : source
-  const values = admitted ? null : JSON.stringify({ slide, effectiveSlide, resolution, designTokens, semantic: Boolean(pptxSemantic) })
-  const ownedEffective = admitted ? projectionCache.ownedSlideSnapshot(effectiveSlide) : effectiveSlide
+  const effectiveSlide =
+    admitted && admission === previous?.admission && context === previous?.context
+      ? previous.effectiveSlide
+      : source?.layoutId
+        ? resolveEffectiveSlide(source, admitted ? context.layoutMasters : layoutMasters).slide
+        : source
+  const values = admitted
+    ? null
+    : JSON.stringify({
+        slide,
+        effectiveSlide,
+        resolution,
+        designTokens,
+        semantic: Boolean(pptxSemantic),
+      })
+  const ownedEffective = admitted
+    ? projectionCache.ownedSlideSnapshot(effectiveSlide)
+    : effectiveSlide
   let semanticNodes = null
   if (pptxSemantic && effectiveSlide) {
     try {
       const prior = admitted && projectionCache.priorSlideProjection(pptxSemantic, ownedEffective)
-      semanticNodes = thumbnailProjection(pptxSemantic,
-        prior || semanticTree.immutableSemanticRenderTree(pptxSemantic, ownedEffective))
+      semanticNodes = thumbnailProjection(
+        pptxSemantic,
+        prior || semanticTree.immutableSemanticRenderTree(pptxSemantic, ownedEffective)
+      )
     } catch (error) {
       semanticNodes = error
     }
   }
   // Mutable inputs still go through validation/projection and value comparison on
   // every render. Only the immutable projection API can supply the fast identity hit.
-  const nodeValues = semanticNodes instanceof Error ? null
-    : semanticNodes === previous?.semanticNodes ? previous.nodeValues : JSON.stringify(semanticNodes)
-  if (previous && admitted && admission === previous.admission && context === previous.context &&
-      Boolean(pptxSemantic) === previous.semantic && !(semanticNodes instanceof Error) &&
-      (semanticNodes === previous.semanticNodes || nodeValues === previous.nodeValues)) return previous
+  const nodeValues =
+    semanticNodes instanceof Error
+      ? null
+      : semanticNodes === previous?.semanticNodes
+        ? previous.nodeValues
+        : JSON.stringify(semanticNodes)
+  if (
+    previous &&
+    admitted &&
+    admission === previous.admission &&
+    context === previous.context &&
+    Boolean(pptxSemantic) === previous.semantic &&
+    !(semanticNodes instanceof Error) &&
+    (semanticNodes === previous.semanticNodes || nodeValues === previous.nodeValues)
+  )
+    return previous
   const freezeOwned = (value) => {
     if (value && typeof value === 'object') {
       Object.values(value).forEach(freezeOwned)
@@ -370,10 +414,15 @@ export function deriveNavigatorView(slide, options, previous, context = deriveNa
     }
     return value
   }
-  const owned = admitted ? { ...context, slide: admission, effectiveSlide: ownedEffective }
+  const owned = admitted
+    ? { ...context, slide: admission, effectiveSlide: ownedEffective }
     : freezeOwned(JSON.parse(values))
   return Object.freeze({
-    context, admission, values, nodeValues, semanticNodes,
+    context,
+    admission,
+    values,
+    nodeValues,
+    semanticNodes,
     slide: owned.slide,
     effectiveSlide: owned.effectiveSlide,
     resolution: owned.resolution,
@@ -405,8 +454,11 @@ export function SlideThumbnailPreview({
   const hostRef = useRef(null)
   const [scale, setScale] = useState(0)
   const outputPixelScale = useOutputPixelScale(scale)
-  const effectiveSlide = renderView ? renderView.effectiveSlide
-    : slide?.layoutId ? resolveEffectiveSlide(slide, layoutMasters).slide : slide
+  const effectiveSlide = renderView
+    ? renderView.effectiveSlide
+    : slide?.layoutId
+      ? resolveEffectiveSlide(slide, layoutMasters).slide
+      : slide
   const tokenValues = JSON.stringify(
     mergeTokens(mergeTokens(DEFAULT_TOKENS, designTokens), effectiveSlide?.designTokens)
   )
@@ -439,7 +491,13 @@ export function SlideThumbnailPreview({
     if (semanticNodes instanceof Error) {
       content = <span data-thumbnail-error>{semanticNodes.message}</span>
     } else if (semanticNodes) {
-      content = <SemanticContent nodes={semanticNodes} tokens={tokens} outputPixelScale={outputPixelScale} />
+      content = (
+        <SemanticContent
+          nodes={semanticNodes}
+          tokens={tokens}
+          outputPixelScale={outputPixelScale}
+        />
+      )
     }
   } else content = elements.map(renderElement)
 

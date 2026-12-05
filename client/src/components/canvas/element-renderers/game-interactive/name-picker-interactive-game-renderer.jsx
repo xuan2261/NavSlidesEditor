@@ -304,6 +304,7 @@ function InteractiveWheel({ element, onWinner, disabled }) {
 function InteractiveDice({ element, onWinner, disabled }) {
   const [isRolling, setIsRolling] = useState(false)
   const [diceValues, setDiceValues] = useState([6, 6])
+  const [diceAngles, setDiceAngles] = useState([])
   const [winnerName, setWinnerName] = useState(null)
   const [_winnerIdx, setWinnerIdx] = useState(-1)
   const [_isLanding, setIsLanding] = useState(false)
@@ -325,13 +326,21 @@ function InteractiveDice({ element, onWinner, disabled }) {
     const cycleInterval = Math.floor(duration / maxCycles)
     const winnerIndex = Math.floor(Math.random() * items.length)
 
+    const nextAngles = () =>
+      Array.from({ length: diceCount }, () => ({
+        dx: Math.random() * 360,
+        dy: Math.random() * 360,
+      }))
+
     const cycle = () => {
       if (cycles < maxCycles) {
         setDiceValues([Math.ceil(Math.random() * 6), Math.ceil(Math.random() * 6)])
+        setDiceAngles(nextAngles())
         cycles++
         cycleRef.current = setTimeout(cycle, cycleInterval)
       } else {
         setDiceValues([Math.ceil(Math.random() * 6), Math.ceil(Math.random() * 6)])
+        setDiceAngles(nextAngles())
         setIsRolling(false)
         setIsLanding(true)
         const name = items[winnerIndex]
@@ -342,7 +351,7 @@ function InteractiveDice({ element, onWinner, disabled }) {
       }
     }
     cycle()
-  }, [isRolling, disabled, items, duration, onWinner])
+  }, [isRolling, disabled, items, duration, onWinner, diceCount])
 
   useEffect(
     () => () => {
@@ -375,8 +384,8 @@ function InteractiveDice({ element, onWinner, disabled }) {
                 : _isLanding
                   ? `dice-land 0.4s ease-out forwards`
                   : 'none',
-              '--dx': `${Math.random() * 360}deg`,
-              '--dy': `${Math.random() * 360}deg`,
+              '--dx': `${diceAngles[i]?.dx ?? 0}deg`,
+              '--dy': `${diceAngles[i]?.dy ?? 0}deg`,
             }}
           >
             <DiceFaceSVG value={diceValues[i] || 6} size={48} color={accent} />

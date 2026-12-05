@@ -1,6 +1,6 @@
 import { useRef, useEffect, useLayoutEffect } from 'react'
 import { EditorContent } from '@tiptap/react'
-import hljs from 'highlight.js'
+import hljs from '../../utils/hljs-editor'
 import katex from 'katex'
 import {
   normalizeImageAccessibility,
