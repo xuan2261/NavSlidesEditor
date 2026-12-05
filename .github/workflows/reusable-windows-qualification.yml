@@ -45,6 +45,11 @@ jobs:
       FIDELITY_PRODUCER_REF: ${{ vars.FIDELITY_PRODUCER_REF }}
       FIDELITY_PRODUCER_EVENT: ${{ vars.FIDELITY_PRODUCER_EVENT }}
     steps:
+      - name: Preserve exact LF bytes on Windows checkout
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: '${{ inputs.subject_sha }}', fetch-depth: 0 }
       - shell: pwsh
