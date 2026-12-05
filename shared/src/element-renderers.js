@@ -160,13 +160,103 @@ function safeCssFontSize(value) {
   return Number.isFinite(size) && size > 0 ? Math.round(size * 10) / 10 : null
 }
 
+const SAFE_FONT_FAMILY_ITEM = /^(?:[a-zA-Z0-9 _.-]+|'[a-zA-Z0-9 _.-]+')$/
+
 function safeCssFontFamily(value) {
   const family = typeof value === 'string' ? value.trim() : ''
   if (!family) return null
   if ([...family].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return null
-  if (/[;:()\\/]/.test(family)) return null
+  if (/[;:()\\/{}<>"]/.test(family)) return null
   if (/\/\*|\*\/|url|import|expression|javascript|behavior|binding/i.test(family)) return null
-  return /^[a-zA-Z0-9 _.-]+$/.test(family) ? family : null
+  const parts = family.split(',').map((part) => part.trim())
+  if (!parts.length || parts.some((part) => !SAFE_FONT_FAMILY_ITEM.test(part))) return null
+  return family
+}
+
+function resolveAssetOrigin(baseUrl) {
+  const candidate =
+    typeof baseUrl === 'string' && baseUrl.trim() ? baseUrl.trim() : getAssetOrigin()
+  if (!candidate) return ''
+  try {
+    const parsed = new URL(candidate)
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.origin
+  } catch {
+    // Fall back to window origin when baseUrl is not a valid absolute HTTP(S) URL.
+  }
+  const windowOrigin = getAssetOrigin()
+  if (!windowOrigin || windowOrigin === candidate) return ''
+  try {
+    const parsed = new URL(windowOrigin)
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.origin
+  } catch {
+    return ''
+  }
+  return ''
+}
+
+function stripTikzDirectivesOnce(text) {
+  // Strip TeX \special{...} and \pgfsys@literal{...} blocks (balancing nested braces)
+  // so dvisvgm:raw HTML/SVG injection directives cannot reach TikZJax output.
+  const directivePattern = /\\(?:special|pgfsys@literal)(?![a-zA-Z])/gi
+  let out = ''
+  let cursor = 0
+  let match
+  while ((match = directivePattern.exec(text)) !== null) {
+    // Ignore TeX line break `\\` immediately followed by plain text `special`.
+    let backslashes = 0
+    for (let i = match.index - 1; i >= 0 && text[i] === '\\'; i--) backslashes++
+    if (backslashes % 2 === 1) continue
+    out += text.slice(cursor, match.index)
+    let end = directivePattern.lastIndex
+    while (end < text.length && /\s/.test(text[end])) end++
+    if (text[end] === '{') {
+      let depth = 0
+      while (end < text.length) {
+        const ch = text[end]
+        if (ch === '\\' && end + 1 < text.length) {
+          end += 2
+          continue
+        }
+        if (ch === '{') depth++
+        else if (ch === '}') {
+          depth--
+          end++
+          if (depth === 0) break
+          continue
+        }
+        end++
+      }
+    }
+    cursor = end
+    directivePattern.lastIndex = end
+  }
+  out += text.slice(cursor)
+  return out.replace(/dvisvgm\s*:\s*raw/gi, '')
+}
+
+function sanitizeTikzSource(source) {
+  let current = String(source || '')
+  let next = stripTikzDirectivesOnce(current)
+  while (next !== current) {
+    current = next
+    next = stripTikzDirectivesOnce(current)
+  }
+  return current
+}
+
+function buildTikzCsp(origin) {
+  const tikzBase = origin ? `${origin}/vendor/tikzjax/` : "'self'"
+  return [
+    "default-src 'none'",
+    "base-uri 'none'",
+    "object-src 'none'",
+    "form-action 'none'",
+    `script-src 'unsafe-inline' 'wasm-unsafe-eval' ${tikzBase} blob:`,
+    'worker-src blob:',
+    `style-src 'unsafe-inline' ${tikzBase}`,
+    `font-src ${tikzBase} data: blob:`,
+    `connect-src ${tikzBase} blob: data:`,
+  ].join('; ')
 }
 
 function escapeSrcdoc(html) {
@@ -457,7 +547,7 @@ function renderMarkdown(el, style, wrap, vis, opts) {
   }
   const bodyFs = mdFont || 18
   const srcdoc = `<!doctype html><html><head><meta charset="utf-8"><style>*{margin:0;padding:0;box-sizing:border-box}html,body{background:transparent;color:${mdColor};font-family:-apple-system,sans-serif;font-size:calc(${bodyFs}px * var(--font-zoom, 1));line-height:1.6;padding:8px 12px;overflow:auto}h1,h2,h3,h4{margin:0 0 .4em}p{margin:0 0 .4em}ul,ol{padding-left:1.5em;margin:0 0 .4em}a{color:#60a5fa}pre{background:rgba(0,0,0,0.3);padding:10px 14px;border-radius:6px;overflow:auto;font-size:13px}code{font-family:'Fira Code',monospace}</style></head><body><div id="out">${html}</div></body></html>`
-  return `<iframe${wrap} data-ns-generated-frame="true" srcdoc="${escapeSrcdoc(srcdoc)}" style="${escapeHtml(`${style}border:none;background:transparent;`)}" scrolling="no"></iframe>`
+  return `<iframe${wrap} data-ns-generated-frame="true" sandbox="" referrerpolicy="no-referrer" srcdoc="${escapeSrcdoc(srcdoc)}" style="${escapeHtml(`${style}border:none;background:transparent;`)}" scrolling="no"></iframe>`
 }
 
 function suggestedImportedAxisMax(datasets, targetTicks, valueAt) {
@@ -593,7 +683,7 @@ function renderChart(el, style, wrap, vis, opts) {
   const plugins = JSON.stringify(pluginsConfig).replace(/</g, '\\u003c')
   const scales = JSON.stringify(scalesConfig).replace(/</g, '\\u003c')
   const chartSrc = `<!doctype html><html><head><meta charset="utf-8"><script src="${_origin}/vendor/chart.js/dist/chart.umd.js"></script><style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;background:transparent;overflow:hidden}</style></head><body><canvas id="c" style="width:100%;height:100%"></canvas><script>new Chart(document.getElementById('c'),{type:${serializedChartType},data:{labels:${labels},datasets:${datasets}},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:${plugins},scales:${scales}}})</script></body></html>`
-  return `<iframe${wrap} data-ns-generated-frame="true" sandbox="${HTML_SANDBOX}" srcdoc="${escapeSrcdoc(chartSrc)}" style="${escapeHtml(`${style}border:none;background:transparent;`)}" scrolling="no"></iframe>`
+  return `<iframe${wrap} data-ns-generated-frame="true" sandbox="${HTML_SANDBOX}" referrerpolicy="no-referrer" srcdoc="${escapeSrcdoc(chartSrc)}" style="${escapeHtml(`${style}border:none;background:transparent;`)}" scrolling="no"></iframe>`
 }
 
 function renderCallout(el, style, wrap, vis) {
@@ -620,7 +710,7 @@ function renderIcon(el, style, wrap, vis) {
 function renderLatex(el, style, wrap, vis, opts) {
   const content = el.content || ''
   const hasTikz = /\\begin\{tikzpicture\}/.test(content)
-  const renderContent = hasTikz ? content : normalizeLatexForRender(content)
+  const renderContent = hasTikz ? sanitizeTikzSource(content) : normalizeLatexForRender(content)
   const fontSize = safeCssFontSize(el.latexFontSize || el.fontSize) || 16
   const textColor = safeCssColor(
     el.latexColor || resolveColorField(el.textColor, 'latex', 'textColor') || el.fontColor,
@@ -638,31 +728,19 @@ function renderLatex(el, style, wrap, vis, opts) {
     return `<div${wrap} style="${escapeHtml(`${style}${vis}`)}"><img src="${escapeHtml(fallbackSrc)}" alt="Math equation" style="display:block;width:100%;height:100%;object-fit:contain;" /></div>`
   }
 
-  if (opts.forPrint) {
-    if (hasTikz) {
-      const _origin = getAssetOrigin()
-      const wrappedContent = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" type="text/css" href="${_origin}/vendor/tikzjax/fonts.css"><script src="${_origin}/vendor/tikzjax/tikzjax.js"></script><style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:transparent;overflow:hidden;color:${textColor};font-size:calc(${fontSize}px * var(--font-zoom, 1))}svg{max-width:100%;max-height:100%}</style></head><body><script type="text/tikz" data-disable-cache="true">${escapeScriptElementContent(content)}</script></body></html>`
-      return `<iframe${wrap} data-pdf-iframe="${encodeURIComponent(wrappedContent)}" style="${escapeHtml(`${style}border:none;background:transparent;`)}" scrolling="no"></iframe>`
-    }
-    return `<div${wrap} style="${escapeHtml(`${style}${vis}display:flex;align-items:center;justify-content:center;overflow:hidden;color:${textColor};font-size:calc(${fontSize}px * var(--font-zoom, 1));`)}"><span data-math-latex="${escapeHtml(renderContent)}" data-math-display="true"></span></div>`
-  }
-
   if (!hasTikz) {
     return `<div${wrap} style="${escapeHtml(`${style}${vis}display:flex;align-items:center;justify-content:center;overflow:hidden;color:${textColor};font-size:calc(${fontSize}px * var(--font-zoom, 1));`)}"><span data-math-latex="${escapeHtml(renderContent)}" data-math-display="true"></span></div>`
   }
 
-  const _origin = getAssetOrigin()
-  const tikzScript = hasTikz
-    ? `<link rel="stylesheet" type="text/css" href="${_origin}/vendor/tikzjax/fonts.css"><script src="${_origin}/vendor/tikzjax/tikzjax.js"></script>`
-    : ''
-  let bodyContent
-  if (hasTikz) {
-    bodyContent = `<script type="text/tikz" data-disable-cache="true">${escapeScriptElementContent(content)}</script>`
-  } else {
-    bodyContent = `<div id="m"></div><script>katex.render(${JSON.stringify(renderContent)},document.getElementById('m'),{displayMode:true,throwOnError:false})</script>`
+  const origin = resolveAssetOrigin(opts.baseUrl)
+  const csp = buildTikzCsp(origin)
+  const tikzDoc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${escapeHtml(csp)}"><link rel="stylesheet" type="text/css" href="${origin}/vendor/tikzjax/fonts.css"><script src="${origin}/vendor/tikzjax/tikzjax.js"></script><style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:transparent;overflow:hidden;color:${textColor};font-size:calc(${fontSize}px * var(--font-zoom, 1))}svg{max-width:100%;max-height:100%}</style></head><body><script type="text/tikz" data-disable-cache="true">${escapeScriptElementContent(renderContent)}</script></body></html>`
+
+  if (opts.forPrint) {
+    return `<iframe${wrap} sandbox="${HTML_SANDBOX}" referrerpolicy="no-referrer" data-pdf-iframe="${encodeURIComponent(tikzDoc)}" style="${escapeHtml(`${style}border:none;background:transparent;`)}" scrolling="no"></iframe>`
   }
-  const srcdoc = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${_origin}/vendor/katex/dist/katex.min.css"><script src="${_origin}/vendor/katex/dist/katex.min.js"></script>${tikzScript}<style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:transparent;overflow:hidden;color:${textColor};font-size:calc(${fontSize}px * var(--font-zoom, 1))}.katex{font-size:1.4em;color:inherit}svg{max-width:100%;max-height:100%}</style></head><body>${bodyContent}</body></html>`
-  return `<iframe${wrap} data-ns-generated-frame="true" srcdoc="${escapeSrcdoc(srcdoc)}" style="${escapeHtml(`${style}border:none;background:transparent;`)}" scrolling="no"></iframe>`
+
+  return `<iframe${wrap} data-ns-generated-frame="true" sandbox="${HTML_SANDBOX}" referrerpolicy="no-referrer" srcdoc="${escapeSrcdoc(tikzDoc)}" style="${escapeHtml(`${style}border:none;background:transparent;`)}" scrolling="no"></iframe>`
 }
 
 function renderMediaAccessibility(el) {
@@ -893,7 +971,7 @@ function renderQrcode(el, style, wrap, vis, opts) {
 
   const _origin = getAssetOrigin()
   const qrSrc = `<!doctype html><html><head><meta charset="utf-8"><script src="${_origin}/vendor/qrcode/qrcode.min.js"></script><style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;background:${bgColor};overflow:hidden;display:flex;align-items:center;justify-content:center}canvas{width:100%!important;height:100%!important;object-fit:contain}</style></head><body><canvas id="c"></canvas><script>QRCode.toCanvas(document.getElementById('c'), ${serializeEducationConfig(data)}, { color: { dark: ${serializeEducationConfig(fg)}, light: ${serializeEducationConfig(bgColor)} }, errorCorrectionLevel: '${err}', margin: 1, width: 500 });</script></body></html>`
-  return `<iframe${wrap} data-ns-generated-frame="true" srcdoc="${escapeSrcdoc(qrSrc)}" style="${escapeHtml(`${style}border:none;background:transparent;border-radius:${el.borderRadius || 0}px;overflow:hidden;`)}" scrolling="no"></iframe>`
+  return `<iframe${wrap} data-ns-generated-frame="true" sandbox="${HTML_SANDBOX}" referrerpolicy="no-referrer" srcdoc="${escapeSrcdoc(qrSrc)}" style="${escapeHtml(`${style}border:none;background:transparent;border-radius:${el.borderRadius || 0}px;overflow:hidden;`)}" scrolling="no"></iframe>`
 }
 
 function renderTimeline(el, style, wrap, vis, _opts) {
@@ -1220,4 +1298,7 @@ module.exports = {
   absoluteSrc,
   getPlaybackRate,
   getAssetOrigin,
+  safeCssColor,
+  safeCssFontFamily,
+  sanitizeTikzSource,
 }
