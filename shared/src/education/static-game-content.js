@@ -169,6 +169,18 @@ function buildStaticGameContent(gameType, config, { teacherReveal = false } = {}
       )
       break
     }
+    case 'duel-quiz':
+      add('Duel Setup', [
+        `${config.teams[0].name} vs ${config.teams[1].name}`,
+        `HP: ${config.hp} · Base Damage: ${config.baseDamage} · ${config.secondsPerTurn}s/turn`,
+        `Theme: ${config.theme} · ${config.questions.length} questions${config.reserveQuestions?.length ? ` (+${config.reserveQuestions.length} reserve)` : ''}`,
+      ])
+      config.questions.forEach((question) => {
+        sections.push(...questionContent(question, reveal))
+        if (reveal && question.feedback?.explanation)
+          add('Explanation', [question.feedback.explanation], true)
+      })
+      break
     default:
       throw new Error(`Unsupported static game subtype: ${gameType}`)
   }

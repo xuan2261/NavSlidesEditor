@@ -12,7 +12,13 @@ const references = new Set([
   'elementId',
   'targetElementId',
 ])
-const referenceArrays = new Set(['optionIds', 'itemIds', 'questionIds', 'dailyDouble'])
+const referenceArrays = new Set([
+  'optionIds',
+  'itemIds',
+  'questionIds',
+  'dailyDouble',
+  'hardQuestionIds',
+])
 
 export function cloneProjection(element) {
   const content = structuredClone(element)

@@ -229,7 +229,7 @@ navslides-editor/
 - New code should stay under the 200 LOC guideline where practical; legacy
   oversize files are refactor targets, not automatic violations.
 - Game elements are first-class slide elements with dedicated presenter/player
-  flows and 19 game types.
+  flows and 20 game types.
 
 ## Repo Notes
 

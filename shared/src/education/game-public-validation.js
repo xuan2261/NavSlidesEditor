@@ -28,6 +28,40 @@ function questions(value, path, v, minimum = 0) {
   )
   return ids
 }
+const DUEL_QUIZ_AVATARS = ['svg:knight-a', 'svg:knight-b', 'svg:mech-a', 'svg:mech-b']
+function validatePublicDuelList(list, path, v, min, max, mainIds = null) {
+  const ids = questions(list, path, v, min)
+  if (!Array.isArray(list)) return ids
+  if (list.length > max) v.add(path, `Use between ${min} and ${max} entries`)
+  list.forEach((question, i) => {
+    if (question?.kind !== 'single-choice')
+      v.add([...path, i, 'kind'], 'Duel Quiz needs single-choice questions')
+    if (!Array.isArray(question?.options) || question.options.length !== 4)
+      v.add([...path, i, 'options'], 'Duel Quiz questions must have exactly 4 options')
+    if (mainIds && typeof question?.id === 'string' && mainIds.has(question.id))
+      v.add([...path, i, 'id'], 'Reserve question ID must not collide with questions')
+  })
+  return ids
+}
+function validatePublicDuelQuiz(config, v) {
+  const questionIds = validatePublicDuelList(config.questions, ['questions'], v, 4, 20)
+  validatePublicDuelList(config.reserveQuestions, ['reserveQuestions'], v, 0, 5, questionIds)
+  const seen = new Set()
+  v.list(config.hardQuestionIds, ['hardQuestionIds'], 0, 20).forEach((id, i) => {
+    if (typeof id !== 'string' || !questionIds.has(id))
+      v.add(['hardQuestionIds', i], 'Unknown hard question ID')
+    if (seen.has(id)) v.add(['hardQuestionIds', i], 'Duplicate hard question ID')
+    seen.add(id)
+  })
+  rows(config.teams, ['teams'], ['id', 'name', 'color', 'avatar'], v, 2, 2)
+  validateTeams(config.teams, v, false, config)
+  ;(Array.isArray(config.teams) ? config.teams : []).forEach((team, i) => {
+    if (!team || typeof team !== 'object') return
+    if (typeof team.name === 'string' && team.name.trim().length > 20)
+      v.add(['teams', i, 'name'], 'Team name must be at most 20 characters')
+    v.choice(team.avatar, ['teams', i, 'avatar'], DUEL_QUIZ_AVATARS)
+  })
+}
 function validatePublicGameConfig(type, config) {
   const v = createValidation(),
     result = () => ({ isValid: v.errors.length === 0, errors: v.errors })
@@ -158,6 +192,7 @@ function validatePublicGameConfig(type, config) {
   }
   if (type === 'scoreboard' && config.maxScore < config.minScore)
     v.add(['maxScore'], 'maxScore must be at least minScore')
+  if (type === 'duel-quiz') validatePublicDuelQuiz(config, v)
   return result()
 }
 module.exports = { validatePublicGameConfig }

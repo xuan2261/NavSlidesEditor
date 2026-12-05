@@ -14,7 +14,7 @@ const ID_FIELDS = new Set([
   'elementId',
   'targetElementId',
 ])
-const ID_ARRAYS = new Set(['optionIds', 'itemIds', 'questionIds', 'dailyDouble'])
+const ID_ARRAYS = new Set(['optionIds', 'itemIds', 'questionIds', 'dailyDouble', 'hardQuestionIds'])
 function collectConfigIds(value, mapping, allocate) {
   if (!value || typeof value !== 'object') return
   if (Array.isArray(value)) {
