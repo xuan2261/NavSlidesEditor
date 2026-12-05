@@ -252,18 +252,35 @@ export function validateWindowsSignature(evidence) {
 export function assertWindowsLeafEvidence(receipt, policy, releasePolicy = null) {
   const workflowIdentity = windowsWorkflowIdentity(policy)
   const leaf = receipt.evidence
+  const requiredGates = releasePolicy?.targets?.windows?.requiredGates ?? null
+  const needOffice = releasePolicy ? (requiredGates ?? []).includes('officecli-physical') : true
+  const needFidelity = releasePolicy ? (requiredGates ?? []).includes('fidelity-powerpoint') : true
+  const checkOffice =
+    needOffice || Boolean(leaf?.office) || Boolean(receipt.gates?.['officecli-physical'])
+  const checkFidelity =
+    needFidelity || Boolean(leaf?.fidelity) || Boolean(receipt.gates?.['fidelity-powerpoint'])
   const isUnsigned =
     leaf?.signingMode === 'authenticode-unsigned' ||
     Boolean(receipt.gates?.['authenticode-unsigned'])
   if (
     !(isUnsigned ? leaf?.unsignedSignatures : leaf?.signatures) ||
-    !leaf?.office ||
-    !leaf.fidelity ||
-    !Array.isArray(leaf.attestation)
+    (checkOffice && !leaf?.office) ||
+    (checkFidelity && !leaf?.fidelity) ||
+    !Array.isArray(leaf?.attestation) ||
+    !/^[a-f0-9]{64}$/.test(leaf?.runtimeHash ?? '')
   ) {
     throw new Error('Windows actual leaf evidence is required')
   }
-  for (const kind of ['office', 'fidelity']) {
+  if (leaf?.physicalQualification) {
+    if (
+      (!needOffice && leaf.physicalQualification.officecliClaim !== false) ||
+      (!needFidelity && leaf.physicalQualification.powerpointFidelityClaim !== false)
+    ) {
+      throw new Error('physical qualification claim is forbidden for unselected gates')
+    }
+  }
+  const physicalKinds = [...(checkOffice ? ['office'] : []), ...(checkFidelity ? ['fidelity'] : [])]
+  for (const kind of physicalKinds) {
     const item = leaf[kind]
     if (
       item.status !== 'passed' ||
@@ -284,21 +301,28 @@ export function assertWindowsLeafEvidence(receipt, policy, releasePolicy = null)
     })
     assertArtifact(item.producer?.artifact, run, item.producer?.artifact?.name)
   }
-  const manifest = createRequire(import.meta.url)(
-    '../../server/services/pptx-import/officecli/qualification-manifest.json'
-  )
-  assertAuthoritativeReceipt(leaf.office.raw, manifest, receipt.subjectSha)
-  if (
-    leaf.office.kind !== 'officecli' ||
-    leaf.office.claimScope !== leaf.office.raw.claimScope ||
-    leaf.office.rawCanonicalHash !== hashCanonical(leaf.office.raw) ||
-    leaf.fidelity.kind !== 'fidelity' ||
-    leaf.fidelity.claimScope !== 'environment-bounded-powerpoint-visual-oracle' ||
-    leaf.fidelity.evaluation?.gate?.integrity?.verdict !== 'passed' ||
-    leaf.fidelity.evaluation?.gate?.qualification?.verdict !== 'passed' ||
-    leaf.fidelity.evidenceHash !== hashCanonical(leaf.fidelity.evaluation)
-  )
-    throw new Error('physical raw/evaluation leaf binding mismatch')
+  if (checkOffice) {
+    const manifest = createRequire(import.meta.url)(
+      '../../server/services/pptx-import/officecli/qualification-manifest.json'
+    )
+    assertAuthoritativeReceipt(leaf.office.raw, manifest, receipt.subjectSha)
+    if (
+      leaf.office.kind !== 'officecli' ||
+      leaf.office.claimScope !== leaf.office.raw.claimScope ||
+      leaf.office.rawCanonicalHash !== hashCanonical(leaf.office.raw)
+    )
+      throw new Error('physical raw/evaluation leaf binding mismatch')
+  }
+  if (checkFidelity) {
+    if (
+      leaf.fidelity.kind !== 'fidelity' ||
+      leaf.fidelity.claimScope !== 'environment-bounded-powerpoint-visual-oracle' ||
+      leaf.fidelity.evaluation?.gate?.integrity?.verdict !== 'passed' ||
+      leaf.fidelity.evaluation?.gate?.qualification?.verdict !== 'passed' ||
+      leaf.fidelity.evidenceHash !== hashCanonical(leaf.fidelity.evaluation)
+    )
+      throw new Error('physical raw/evaluation leaf binding mismatch')
+  }
   const artifacts = Object.values(receipt.artifacts)
   let signingGates
   if (isUnsigned) {
@@ -376,8 +400,8 @@ export function assertWindowsLeafEvidence(receipt, policy, releasePolicy = null)
     throw new Error('Windows attestation raw/leaf mismatch')
   const gates = {
     'electron-runtime-closure': leaf.runtimeHash,
-    'officecli-physical': hashCanonical(leaf.office),
-    'fidelity-powerpoint': hashCanonical(leaf.fidelity),
+    ...(checkOffice ? { 'officecli-physical': hashCanonical(leaf.office) } : {}),
+    ...(checkFidelity ? { 'fidelity-powerpoint': hashCanonical(leaf.fidelity) } : {}),
     ...signingGates,
     attestation: hashCanonical(leaf.attestation),
   }

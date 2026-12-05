@@ -33,7 +33,14 @@ function evidence() {
     tag: 'v1.17.0-rc.1',
     packageVersion: '1.17.0',
     policy: {
-      policyVersion: 'release-target-policy-v4',
+      policyVersion: 'release-target-policy-v5',
+      targets: { windows: { requiredGates: ['electron-runtime-closure', 'attestation'] } },
+      physicalQualification: {
+        officecliPhysical: 'not-selected',
+        powerpointFidelity: 'not-selected',
+        officecliClaim: false,
+        powerpointFidelityClaim: false,
+      },
       containerSecurityAdvisory: { mode: 'user-risk-accepted', securityPassClaim: false },
     },
     vulnerabilityPolicy: {
@@ -49,13 +56,19 @@ function evidence() {
       status: 'passed',
       subjectSha,
       clientDigest: digest(manifestBytes),
-      policyVersion: 'release-target-policy-v4',
+      policyVersion: 'release-target-policy-v5',
       releaseTag: 'v1.17.0-rc.1',
       children: {
         'linux-ci': { status: 'passed' },
         windows: { status: 'passed' },
         'linux-desktop': { status: 'not-selected' },
         'macos-desktop': { status: 'not-selected' },
+      },
+      physicalQualification: {
+        officecliPhysical: 'not-selected',
+        powerpointFidelity: 'not-selected',
+        officecliClaim: false,
+        powerpointFidelityClaim: false,
       },
       containerSecurityAdvisory: {
         mode: 'user-risk-accepted',
@@ -112,10 +125,34 @@ describe('release Docker promotion', () => {
     expect(() => verifyReleasePromotion(input)).toThrow(/Trivy report digest/i)
   })
 
-  it('rejects green roots missing the Windows physical evidence gate', () => {
+  it('rejects green roots missing the Windows qualification gate', () => {
     const input = evidence()
     input.root.children.windows.status = 'not-selected'
-    expect(() => verifyReleasePromotion(input)).toThrow(/Windows receipt/i)
+    expect(() => verifyReleasePromotion(input)).toThrow(
+      /Windows receipt did not pass qualification/i
+    )
+  })
+
+  it('rejects missing or false physicalQualification claims for unselected physical gates', () => {
+    const missing = evidence()
+    delete missing.root.physicalQualification
+    expect(() => verifyReleasePromotion(missing)).toThrow(
+      /physical qualification claim is forbidden/i
+    )
+
+    for (const field of ['officecliClaim', 'powerpointFidelityClaim']) {
+      const rootClaim = evidence()
+      rootClaim.root.physicalQualification[field] = true
+      expect(() => verifyReleasePromotion(rootClaim)).toThrow(
+        /physical qualification claim is forbidden/i
+      )
+
+      const policyClaim = evidence()
+      policyClaim.policy.physicalQualification[field] = true
+      expect(() => verifyReleasePromotion(policyClaim)).toThrow(
+        /physical qualification claim is forbidden/i
+      )
+    }
   })
 
   it('rejects findings exceeding maxCount or outside baselineIds', () => {

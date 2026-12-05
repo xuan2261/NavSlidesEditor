@@ -103,11 +103,13 @@ Các công cụ dạy học có thể khám phá từ tab **Insert**: Mermaid di
 
 ### Option A — Desktop App (Electron)
 
-Ứng dụng desktop Electron có thể build tại máy người dùng; bản ứng viên v1.17.0 **không** phát hành EXE Windows công khai và không yêu cầu ký Authenticode. Windows chỉ là môi trường kiểm chứng riêng cho OfficeCLI và Microsoft PowerPoint. Bản phát hành dự kiến cung cấp image Docker build một lần cùng receipt gắn với đúng commit; các cổng kiểm chứng vật lý còn chờ bằng chứng.
+Theo chính sách phát hành `release-target-policy-v5` ([`config/release-target-policy.json`](config/release-target-policy.json)), sản phẩm công khai cho `v1.17.0` bao gồm **image Docker build sẵn** (kèm khuyến cáo bảo mật container ở chế độ `user-risk-accepted`) và **gói cài đặt Windows NSIS + bản portable `.exe`** build trên GitHub Actions (được kiểm chứng runtime closure và GitHub Actions SLSA provenance qua `gh attestation verify`) tại [Releases](https://github.com/xuan2261/NavSlidesEditor/releases). Ký số Authenticode trên Windows là **tùy chọn**: khi biến `WINDOWS_SIGNING_*` không được cấu hình, bản build chưa ký được phát hành ở chế độ `authenticode-unsigned` kèm thông báo công khai, kiểm tra SHA-256 và chứng thực SLSA provenance.
 
-#### Các gói phát hành cũ
+Các cổng kiểm chứng vật lý Windows OfficeCLI (`officecli-physical`) và Microsoft PowerPoint visual-oracle G5 (`fidelity-powerpoint`) **không được chọn** (`not-selected`) cho `v1.17.0`: nhập/xuất PPTX trong phiên bản này chỉ được kiểm chứng bởi bộ corpus importer tự động trên Linux và bộ kiểm thử trình duyệt, không tuyên bố tương thích pixel-perfect với PowerPoint. Xem chi tiết tại [hướng dẫn phát hành](docs/deployment-guide.md#release).
 
-Trang [Releases](https://github.com/xuan2261/NavSlidesEditor/releases) có thể còn gói desktop từ những phiên bản trước, bao gồm v1.16.2. Các lệnh build desktop bên dưới là thao tác **tại máy**, không phải cam kết phân phối gói desktop trong v1.17.0.
+#### Gói Linux / macOS và build tại máy
+
+Gói desktop cho Linux và macOS vẫn là bản build từ mã nguồn tại máy (`not-selected` trong luồng phát hành tự động); bản Windows cũng có thể build cục bộ bằng các lệnh bên dưới. Trang [Releases](https://github.com/xuan2261/NavSlidesEditor/releases) đồng thời lưu lịch sử các phiên bản trước như v1.16.2.
 
 **Cài đặt `.deb` trên Linux:**
 

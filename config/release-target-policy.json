@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1",
-  "policyVersion": "release-target-policy-v4",
+  "policyVersion": "release-target-policy-v5",
   "receiptSchemaVersion": "release-receipt-v1",
   "targets": {
     "linux-ci": {
@@ -18,12 +18,7 @@
     "windows": {
       "selected": true,
       "publicArtifacts": ["nsis-exe", "portable-exe"],
-      "requiredGates": [
-        "electron-runtime-closure",
-        "officecli-physical",
-        "fidelity-powerpoint",
-        "attestation"
-      ],
+      "requiredGates": ["electron-runtime-closure", "attestation"],
       "signingGates": {
         "signed": ["authenticode", "post-download-authenticode"],
         "unsigned": ["authenticode-unsigned"]
@@ -39,6 +34,14 @@
       "unselectedReceiptStatus": "not-selected",
       "requiredGates": []
     }
+  },
+  "physicalQualification": {
+    "officecliPhysical": "not-selected",
+    "powerpointFidelity": "not-selected",
+    "scope": "github-hosted-ci-and-windows-packaging",
+    "officecliClaim": false,
+    "powerpointFidelityClaim": false,
+    "disclosure": "**No physical OfficeCLI / PowerPoint oracle qualification (`release-target-policy-v5`):** PPTX import/export in this release is qualified by the automated Linux importer corpus and browser suite only; physical Windows OfficeCLI and Microsoft PowerPoint visual-oracle gates are not selected for this release and no pixel-perfect PowerPoint compatibility is claimed."
   },
   "authenticode": {
     "mode": "optional",

@@ -238,15 +238,21 @@ navslides-editor/
   immutable release history.
 - Product manifests and lock metadata own the product version;
   `runtime-versions.json` owns runtime/toolchain pins.
-- Candidate release boundaries and outstanding evidence are in
-  [`deployment-guide.md#release`](deployment-guide.md#release). The selected
-  release artifact is the exact prebuilt Docker image with receipts; Windows is
-  a private unpacked-runtime and exact-source OfficeCLI G1 evidence host, not a
-  public EXE distribution target. Native edited-PPTX G0/G1/G2/G4 remain selected;
-  executable G3 and PowerPoint G5 do not. HIGH/CRITICAL container findings are
-  user-accepted advisory risk for private single-user self-hosting, not a
-  security pass. [`release-target-policy.json`](../config/release-target-policy.json)
-  owns the target; workflows and physical receipts must still prove execution.
+- Candidate release boundaries and qualification gates are in
+  [`deployment-guide.md#release`](deployment-guide.md#release) and owned by
+  [`release-target-policy.json`](../config/release-target-policy.json)
+  (`release-target-policy-v5`). Public deliverables for `v1.17.0` are the exact
+  prebuilt Docker image (with `user-risk-accepted` container vulnerability
+  advisory for private single-user self-hosting, not a security pass) and
+  GitHub-hosted Windows NSIS/portable EXEs (qualified by `electron-runtime-closure`,
+  optional Authenticode signing or disclosed `authenticode-unsigned` + SHA-256,
+  and GitHub Actions SLSA `attestation`). Physical Windows OfficeCLI
+  (`officecli-physical`) and Microsoft PowerPoint visual-oracle G5
+  (`fidelity-powerpoint`) are **not selected** for `v1.17.0`: PPTX import/export
+  is qualified by the automated Linux importer corpus and browser suite only,
+  with no pixel-perfect PowerPoint compatibility claim. Linux and macOS desktop
+  packages remain local source builds (`not-selected`). Workflows and exact-SHA
+  receipts must still prove execution.
 - Runtime baseline is Node.js >=22.22.2, >=24.15.0, or >=26; CI and the container use 22.23.3.
 - There is no database layer; persistence is file-based by design.
 - There is no full TypeScript migration; JSDoc is the type system.

@@ -15,6 +15,7 @@ import { sha256 } from './release-receipt-canonical.mjs'
 import { createSubject } from '../feature-inventory/education-qualification-stage.mjs'
 
 const cli = resolve('scripts/ci/release-receipt-workflow.mjs')
+const realPolicy = JSON.parse(readFileSync(resolve('config/release-target-policy.json'), 'utf8'))
 const subject = 'a'.repeat(40)
 const client = 'c'.repeat(64)
 const roots = []
@@ -30,24 +31,33 @@ function put(root, path, value) {
   mkdirSync(resolve(root, path, '..'), { recursive: true })
   writeFileSync(join(root, path), typeof value === 'string' ? value : JSON.stringify(value))
 }
-function run(root, ...args) {
+function runWithEnv(root, envOverrides, ...args) {
+  const loaderPath = join(root, 'register-physical-test-double.mjs')
   const nodeArgs =
-    args[0] === 'windows'
-      ? ['--import', pathToFileURL(join(root, 'register-physical-test-double.mjs')).href]
+    (args[0] === 'windows' || args[0] === 'physical-preflight') && existsSync(loaderPath)
+      ? ['--import', pathToFileURL(loaderPath).href]
       : []
+  const env = {
+    ...process.env,
+    GITHUB_REPOSITORY: 'example/repo',
+    GITHUB_RUN_ID: '101',
+    GITHUB_RUN_ATTEMPT: '1',
+    WINDOWS_SIGNING_SUBJECT: 'CN=Synthetic unit signer',
+    WINDOWS_SIGNING_THUMBPRINT: 'A'.repeat(40),
+    GITHUB_REF: args[0] === 'linux' ? 'refs/heads/master' : 'refs/tags/v1.17.0',
+    ...envOverrides,
+  }
+  for (const [key, value] of Object.entries(env)) {
+    if (value === undefined) delete env[key]
+  }
   return spawnSync(process.execPath, [...nodeArgs, cli, ...args], {
     cwd: root,
     encoding: 'utf8',
-    env: {
-      ...process.env,
-      GITHUB_REPOSITORY: 'example/repo',
-      GITHUB_RUN_ID: '101',
-      GITHUB_RUN_ATTEMPT: '1',
-      WINDOWS_SIGNING_SUBJECT: 'CN=Synthetic unit signer',
-      WINDOWS_SIGNING_THUMBPRINT: 'A'.repeat(40),
-      GITHUB_REF: args[0] === 'linux' ? 'refs/heads/master' : 'refs/tags/v1.17.0',
-    },
+    env,
   })
+}
+function run(root, ...args) {
+  return runWithEnv(root, {}, ...args)
 }
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
@@ -63,7 +73,7 @@ describe('release producer boundary (synthetic negative inputs, not qualificatio
       'linux',
       subject,
       fixture.clientDigest,
-      'release-target-policy-v4',
+      'release-target-policy-v5',
       'evidence'
     )
     expect(result.error).toBeUndefined()
@@ -73,7 +83,7 @@ describe('release producer boundary (synthetic negative inputs, not qualificatio
 
   it('rejects Linux qualification without an evidence root', () => {
     const root = sandbox()
-    const result = run(root, 'linux', subject, client, 'release-target-policy-v4')
+    const result = run(root, 'linux', subject, client, 'release-target-policy-v5')
     expect(result.error).toBeUndefined()
     expect(result.status).not.toBe(0)
     expect(existsSync(join(root, 'linux-ci-receipt.json'))).toBe(false)
@@ -109,7 +119,7 @@ describe('release producer boundary (synthetic negative inputs, not qualificatio
       'linux',
       subject,
       fixture.clientDigest,
-      'release-target-policy-v4',
+      'release-target-policy-v5',
       'evidence'
     )
     expect(result.error).toBeUndefined()
@@ -138,22 +148,143 @@ describe('release producer boundary (synthetic negative inputs, not qualificatio
       'linux',
       subject,
       fixture.clientDigest,
-      'release-target-policy-v4',
+      'release-target-policy-v5',
       'evidence'
     )
     expect(result.error).toBeUndefined()
     expect(result.status).toBe(1)
     expect(existsSync(join(root, 'linux-ci-receipt.json'))).toBe(false)
   })
-  it('Audit regression: Windows accepts the runtime producer string through the actual receipt consumer', () => {
+  it('Windows CLI qualifies cleanly under release-target-policy-v5 without physical envelopes (signed and unsigned)', () => {
+    const signedRoot = sandbox()
+    const signedFixture = stageSyntheticWindowsCli(signedRoot, {
+      policy: realPolicy,
+      includePhysical: false,
+      unsigned: false,
+    })
+    const preflight = run(
+      signedRoot,
+      'physical-preflight',
+      subject,
+      signedFixture.clientDigest,
+      'release-target-policy-v5',
+      '101',
+      '',
+      '',
+      '',
+      ''
+    )
+    expect(preflight.error).toBeUndefined()
+    expect(preflight.status).toBe(0)
+    const admission = JSON.parse(
+      readFileSync(join(signedRoot, 'evidence/physical-release-admission.json'), 'utf8')
+    )
+    expect(admission.officecli).toEqual({ status: 'not-selected' })
+    expect(admission.fidelity).toEqual({ status: 'not-selected' })
+
+    const signedResult = run(
+      signedRoot,
+      'windows',
+      subject,
+      signedFixture.clientDigest,
+      'release-target-policy-v5',
+      '101',
+      '',
+      '',
+      '',
+      ''
+    )
+    expect(signedResult.error).toBeUndefined()
+    expect(signedResult.status).toBe(0)
+    const signedReceipt = JSON.parse(
+      readFileSync(join(signedRoot, 'windows-qualification-receipt.json'), 'utf8')
+    )
+    expect(signedReceipt.status).toBe('passed')
+    expect(signedReceipt.evidence.office).toBeUndefined()
+    expect(signedReceipt.evidence.fidelity).toBeUndefined()
+    expect(signedReceipt.gates['officecli-physical']).toBeUndefined()
+    expect(signedReceipt.gates['fidelity-powerpoint']).toBeUndefined()
+    expect(signedReceipt.evidence.physicalQualification).toEqual({
+      officecliPhysical: 'not-selected',
+      powerpointFidelity: 'not-selected',
+      officecliClaim: false,
+      powerpointFidelityClaim: false,
+    })
+
+    const unsignedRoot = sandbox()
+    const unsignedFixture = stageSyntheticWindowsCli(unsignedRoot, {
+      policy: realPolicy,
+      includePhysical: false,
+      unsigned: true,
+    })
+    const unsignedResult = runWithEnv(
+      unsignedRoot,
+      {
+        WINDOWS_SIGNING_SCRIPT: undefined,
+        WINDOWS_SIGNING_SUBJECT: undefined,
+        WINDOWS_SIGNING_THUMBPRINT: undefined,
+        RFC3161_TIMESTAMP_URL: undefined,
+      },
+      'windows',
+      subject,
+      unsignedFixture.clientDigest,
+      'release-target-policy-v5',
+      '101',
+      '',
+      '',
+      '',
+      ''
+    )
+    expect(unsignedResult.error).toBeUndefined()
+    expect(unsignedResult.status).toBe(0)
+    const unsignedReceipt = JSON.parse(
+      readFileSync(join(unsignedRoot, 'windows-qualification-receipt.json'), 'utf8')
+    )
+    expect(unsignedReceipt.status).toBe('passed')
+    expect(unsignedReceipt.evidence.signingMode).toBe('authenticode-unsigned')
+    expect(unsignedReceipt.gates['authenticode-unsigned']).toMatch(/^[a-f0-9]{64}$/)
+    expect(unsignedReceipt.evidence.physicalQualification).toEqual({
+      officecliPhysical: 'not-selected',
+      powerpointFidelity: 'not-selected',
+      officecliClaim: false,
+      powerpointFidelityClaim: false,
+    })
+
+    const badPolicyRoot = sandbox()
+    const badPolicy = structuredClone(realPolicy)
+    badPolicy.physicalQualification.officecliClaim = true
+    const badFixture = stageSyntheticWindowsCli(badPolicyRoot, {
+      policy: badPolicy,
+      includePhysical: false,
+      unsigned: false,
+    })
+    const denied = run(
+      badPolicyRoot,
+      'windows',
+      subject,
+      badFixture.clientDigest,
+      'release-target-policy-v5',
+      '101'
+    )
+    expect(denied.status).toBe(1)
+    expect(existsSync(join(badPolicyRoot, 'windows-qualification-receipt.json'))).toBe(false)
+  })
+  it('Audit regression: opt-in physical policy accepts valid physical envelopes and fails closed when omitted or colliding', () => {
+    const optInPolicy = structuredClone(realPolicy)
+    optInPolicy.targets.windows.requiredGates = [
+      'electron-runtime-closure',
+      'officecli-physical',
+      'fidelity-powerpoint',
+      'attestation',
+    ]
     const root = sandbox()
-    const fixture = stageSyntheticWindowsCli(root)
+    const fixture = stageSyntheticWindowsCli(root, { policy: optInPolicy, includePhysical: true })
     const result = run(
       root,
       'windows',
       subject,
       fixture.clientDigest,
-      'release-target-policy-v4',
+      'release-target-policy-v5',
       '101',
       '202',
       '303',
@@ -176,6 +307,41 @@ describe('release producer boundary (synthetic negative inputs, not qualificatio
     expect(Object.keys(receipt.artifacts).sort()).toEqual(['nsis-exe', 'portable-exe'])
     expect(receipt.evidence.office.limitations).toContain('unit-test-double')
     expect(receipt.evidence.fidelity.limitations).toContain('unit-test-double')
+
+    const missingRunRoot = sandbox()
+    const missingFixture = stageSyntheticWindowsCli(missingRunRoot, {
+      policy: optInPolicy,
+      includePhysical: true,
+    })
+    const missingRun = run(
+      missingRunRoot,
+      'windows',
+      subject,
+      missingFixture.clientDigest,
+      'release-target-policy-v5',
+      '101',
+      '',
+      '303',
+      '',
+      'fidelity-synthetic-test-double'
+    )
+    expect(missingRun.status).toBe(1)
+    expect(existsSync(join(missingRunRoot, 'windows-qualification-receipt.json'))).toBe(false)
+
+    const duplicateRun = run(
+      missingRunRoot,
+      'windows',
+      subject,
+      missingFixture.clientDigest,
+      'release-target-policy-v5',
+      '101',
+      '101',
+      '303',
+      'officecli-synthetic-test-double',
+      'fidelity-synthetic-test-double'
+    )
+    expect(duplicateRun.status).toBe(1)
+    expect(existsSync(join(missingRunRoot, 'windows-qualification-receipt.json'))).toBe(false)
   })
   it.each([
     ['mismatched string', 'b'.repeat(40)],
@@ -184,19 +350,22 @@ describe('release producer boundary (synthetic negative inputs, not qualificatio
     'Audit regression: Windows rejects runtime %s without issuing a receipt',
     (_, clientSubject) => {
       const root = sandbox()
-      const fixture = stageSyntheticWindowsCli(root)
+      const fixture = stageSyntheticWindowsCli(root, {
+        policy: realPolicy,
+        includePhysical: false,
+      })
       fixture.put('evidence/runtime-closure.json', { clientDist: true, clientSubject })
       const result = run(
         root,
         'windows',
         subject,
         fixture.clientDigest,
-        'release-target-policy-v4',
+        'release-target-policy-v5',
         '101',
-        '202',
-        '303',
-        'officecli-synthetic-test-double',
-        'fidelity-synthetic-test-double'
+        '',
+        '',
+        '',
+        ''
       )
       expect(result.error).toBeUndefined()
       expect(result.status).toBe(1)
@@ -226,7 +395,7 @@ describe('release producer boundary (synthetic negative inputs, not qualificatio
         'linux',
         subject,
         fixture.clientDigest,
-        'release-target-policy-v4',
+        'release-target-policy-v5',
         'evidence'
       )
       expect(result.error).toBeUndefined()
@@ -254,7 +423,7 @@ describe('release producer boundary (synthetic negative inputs, not qualificatio
       fixture.put('evidence/linux-admission.json', admission)
       return spawnSync(
         process.execPath,
-        [cli, 'linux', subject, fixture.clientDigest, 'release-target-policy-v4', 'evidence'],
+        [cli, 'linux', subject, fixture.clientDigest, 'release-target-policy-v5', 'evidence'],
         {
           cwd: root,
           encoding: 'utf8',
@@ -325,7 +494,7 @@ describe('release producer boundary (synthetic negative inputs, not qualificatio
       JSON.parse(readFileSync(join(root, 'evidence/attestation-policy.json'), 'utf8'))[0].verified
     ).toBe(true)
   })
-  it('round-trips full synthetic receipt DAG and rejects a changed child through current CLI', () => {
+  it('round-trips full synthetic receipt DAG under v5 and rejects a changed child through current CLI', () => {
     const root = sandbox()
     const fixture = stageSyntheticLinuxCli(root)
     const linux = run(
@@ -333,7 +502,7 @@ describe('release producer boundary (synthetic negative inputs, not qualificatio
       'linux',
       subject,
       fixture.clientDigest,
-      'release-target-policy-v4',
+      'release-target-policy-v5',
       'evidence'
     )
     expect(linux.status).toBe(0)
@@ -346,19 +515,24 @@ describe('release producer boundary (synthetic negative inputs, not qualificatio
     })
     fixture.put('receipts/linux-ci-receipt.json', linuxReceipt)
     fixture.put('receipts/windows-qualification-receipt.json', windowsReceipt)
-    fixture.put(
-      'config/release-target-policy.json',
-      JSON.parse(readFileSync(resolve('config/release-target-policy.json'), 'utf8'))
-    )
+    fixture.put('config/release-target-policy.json', realPolicy)
     const created = run(
       root,
       'create-root',
       subject,
       fixture.clientDigest,
-      'release-target-policy-v4',
+      'release-target-policy-v5',
       'v1.17.0'
     )
     expect(created.status).toBe(0)
+    const createdRoot = JSON.parse(readFileSync(join(root, 'green-sha-root-receipt.json'), 'utf8'))
+    expect(createdRoot.physicalQualification).toMatchObject({
+      officecliPhysical: 'not-selected',
+      powerpointFidelity: 'not-selected',
+      officecliClaim: false,
+      powerpointFidelityClaim: false,
+      disclosure: realPolicy.physicalQualification.disclosure,
+    })
     const verified = run(root, 'verify-root', '.')
     expect(verified.status).toBe(0)
     const policyPath = 'config/release-target-policy.json'
@@ -372,7 +546,7 @@ describe('release producer boundary (synthetic negative inputs, not qualificatio
     expect(run(root, 'verify-root', '.').status).toBe(1)
     expect(readFileSync(join(root, rootPath), 'utf8')).toBe(frozenRoot)
     expect(
-      run(root, 'create-root', subject, fixture.clientDigest, 'release-target-policy-v4', 'v1.17.0')
+      run(root, 'create-root', subject, fixture.clientDigest, 'release-target-policy-v5', 'v1.17.0')
         .status
     ).toBe(0)
     expect(run(root, 'verify-root', '.').status).toBe(0)
