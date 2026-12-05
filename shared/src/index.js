@@ -126,6 +126,7 @@ module.exports = {
   ...require('./education/interaction-references.js'),
   ...require('./education/game-media-references.js'),
   ...require('./education/crossword-generator.js'),
+  ...require('./education/duel-quiz-appendix.js'),
   ...require('./education/presets/catalog.js'),
   ...require('./education/live-player-state.js'),
   ...require('./education/browser/game-connection.js'),

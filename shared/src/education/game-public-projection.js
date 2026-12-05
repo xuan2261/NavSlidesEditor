@@ -18,16 +18,24 @@ function projectPublicGameConfig(type, config) {
   const output = copyPublicFields(config, PUBLIC_DISPLAY_FIELDS[type])
   if (
     config.questions !== undefined &&
-    ['hot-potato', 'four-corners', 'relay-race', 'trivia-champ', 'quiz'].includes(type)
+    ['hot-potato', 'four-corners', 'relay-race', 'trivia-champ', 'quiz', 'duel-quiz'].includes(type)
   )
     output.questions = projectRows(config.questions, projectPublicQuestion)
-  if (['jeopardy', 'relay-race', 'trivia-champ', 'scattergories', 'scoreboard'].includes(type))
+  if (type === 'duel-quiz' && config.reserveQuestions !== undefined)
+    output.reserveQuestions = projectRows(config.reserveQuestions, projectPublicQuestion)
+  if (
+    ['jeopardy', 'relay-race', 'trivia-champ', 'scattergories', 'scoreboard', 'duel-quiz'].includes(
+      type
+    )
+  )
     output.teams = projectRows(config.teams, (team) =>
       copyPublicFields(
         team,
         type === 'scoreboard'
           ? ['id', 'name', 'color', 'initialScore', 'variableId']
-          : ['id', 'name', 'color']
+          : type === 'duel-quiz'
+            ? ['id', 'name', 'color', 'avatar']
+            : ['id', 'name', 'color']
       )
     )
   if (type === 'jeopardy')

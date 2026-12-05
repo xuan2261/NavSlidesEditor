@@ -15,6 +15,54 @@ const {
 } = require('./game-content-validation.js')
 const { validateWords } = require('./game-word-validation.js')
 
+const DUEL_QUIZ_AVATARS = ['svg:knight-a', 'svg:knight-b', 'svg:mech-a', 'svg:mech-b']
+
+function validateDuelQuestionList(list, path, v, min, max, mainIds = null) {
+  const ids = validateQuestions(list, path, v, min)
+  if (!Array.isArray(list)) return ids
+  if (list.length > max) v.add(path, `Use between ${min} and ${max} entries`)
+  list.forEach((question, i) => {
+    const at = [...path, i]
+    if (question?.kind !== 'single-choice')
+      v.add([...at, 'kind'], 'Duel Quiz requires single-choice questions')
+    if (!Array.isArray(question?.options) || question.options.length !== 4)
+      v.add([...at, 'options'], 'Duel Quiz questions must have exactly 4 options')
+    if (
+      typeof question?.feedback?.explanation !== 'string' ||
+      !question.feedback.explanation.trim()
+    )
+      v.add(
+        [...at, 'feedback', 'explanation'],
+        'Explanation is required for every Duel Quiz question'
+      )
+    if (mainIds && typeof question?.id === 'string' && mainIds.has(question.id))
+      v.add([...at, 'id'], 'Reserve question ID must not collide with questions')
+  })
+  return ids
+}
+
+function validateDuelQuiz(config, v) {
+  const questionIds = validateDuelQuestionList(config.questions, ['questions'], v, 4, 20)
+  validateDuelQuestionList(config.reserveQuestions, ['reserveQuestions'], v, 0, 5, questionIds)
+  const seenHard = new Set()
+  v.list(config.hardQuestionIds, ['hardQuestionIds'], 0, 20).forEach((id, i) => {
+    if (typeof id !== 'string' || !questionIds.has(id))
+      v.add(['hardQuestionIds', i], 'Unknown hard question ID')
+    if (seenHard.has(id)) v.add(['hardQuestionIds', i], 'Duplicate hard question ID')
+    seenHard.add(id)
+  })
+  validateTeams(config.teams, v, false, config)
+  if (Array.isArray(config.teams)) {
+    if (config.teams.length !== 2) v.add(['teams'], 'Duel Quiz requires exactly 2 teams')
+    config.teams.forEach((team, i) => {
+      if (!team || typeof team !== 'object') return
+      if (typeof team.name === 'string' && team.name.trim().length > 20)
+        v.add(['teams', i, 'name'], 'Team name must be at most 20 characters')
+      v.choice(team.avatar, ['teams', i, 'avatar'], DUEL_QUIZ_AVATARS)
+    })
+  }
+}
+
 function validateGameConfig(gameType, config) {
   const v = createValidation()
   const result = () => ({ isValid: v.errors.length === 0, errors: v.errors })
@@ -64,6 +112,7 @@ function validateGameConfig(gameType, config) {
   if (gameType === 'sorting') validateSorting(config, v)
   if (['crossword', 'word-search'].includes(gameType))
     validateWords(config, v, gameType === 'crossword')
+  if (gameType === 'duel-quiz') validateDuelQuiz(config, v)
   return result()
 }
 module.exports = { validateGameConfig }

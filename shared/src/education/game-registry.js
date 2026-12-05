@@ -96,6 +96,13 @@ const definitions = [
   ['sorting', 'Sorting', false, 'title buckets items answerKey attemptLimit points', {}],
   ['crossword', 'Crossword', false, 'title rows columns entries seed', {}],
   ['word-search', 'Word Search', false, 'title rows columns words seed directions alphabet', {}],
+  [
+    'duel-quiz',
+    'Duel Quiz',
+    false,
+    'title theme hp baseDamage secondsPerTurn shuffleQuestions shuffleChoices includeAppendix teams questions hardQuestionIds reserveQuestions',
+    { questions: true, teams: true },
+  ],
 ]
 const implementedLive = new Set([
   'name-picker',

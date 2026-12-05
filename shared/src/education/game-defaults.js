@@ -275,6 +275,90 @@ const factories = {
     directions: ['E', 'S', 'SE'],
     alphabet: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
   }),
+  'duel-quiz': () => {
+    const q = (id, prompt, texts, correctIdx, correct, incorrect, explanation) => {
+      const options = texts.map((label, i) => ({ id: `${id}-opt-${i + 1}`, text: label }))
+      return {
+        id,
+        kind: 'single-choice',
+        prompt,
+        points: 100,
+        timeLimit: 30,
+        options,
+        answerKey: { optionId: options[correctIdx].id },
+        feedback: { correct, incorrect, explanation },
+      }
+    }
+    return {
+      title: 'Duel Quiz — Cổng logic',
+      theme: 'blueprint',
+      hp: 1000,
+      baseDamage: 100,
+      secondsPerTurn: 30,
+      shuffleQuestions: true,
+      shuffleChoices: true,
+      includeAppendix: false,
+      teams: [
+        { id: 'team-a', name: 'Đội A', color: '#00b4d8', avatar: 'svg:knight-a' },
+        { id: 'team-b', name: 'Đội B', color: '#f97316', avatar: 'svg:knight-b' },
+      ],
+      questions: [
+        q(
+          'duel-q1',
+          'Cổng AND với hai đầu vào A = 1 và B = 0 cho đầu ra bằng bao nhiêu?',
+          ['0', '1', 'Không xác định', 'Phụ thuộc xung nhịp'],
+          0,
+          'Chính xác! Cổng AND chỉ ra 1 khi cả hai đầu vào đều bằng 1.',
+          'Chưa đúng. Với A = 1 và B = 0, phép nhân logic 1 · 0 = 0.',
+          'Cổng AND thực hiện phép hội (A · B): chỉ cho đầu ra 1 khi tất cả đầu vào bằng 1, nên 1 AND 0 = 0.'
+        ),
+        q(
+          'duel-q2',
+          'Cổng OR với hai đầu vào A = 0 và B = 1 cho đầu ra bằng bao nhiêu?',
+          ['0', '1', 'A', 'B đảo'],
+          1,
+          'Chính xác! Cổng OR cho đầu ra 1 khi có ít nhất một đầu vào bằng 1.',
+          'Chưa đúng. Vì B = 1 nên 0 OR 1 cho kết quả bằng 1.',
+          'Cổng OR thực hiện phép tuyển (A + B): chỉ cần ít nhất một đầu vào bằng 1 thì đầu ra là 1, nên 0 OR 1 = 1.'
+        ),
+        q(
+          'duel-q3',
+          'Cổng XOR cho đầu ra bằng 1 khi nào?',
+          [
+            'Khi hai đầu vào khác nhau',
+            'Khi cả hai đầu vào bằng 1',
+            'Khi cả hai đầu vào bằng 0',
+            'Luôn bằng 1 với mọi đầu vào',
+          ],
+          0,
+          'Chính xác! XOR phát hiện sự khác nhau giữa hai bit đầu vào.',
+          'Chưa đúng. XOR chỉ trả về 1 khi hai đầu vào có giá trị khác nhau.',
+          'Cổng XOR (Exclusive OR) cho đầu ra 1 khi hai đầu vào khác nhau (0-1 hoặc 1-0) và bằng 0 khi hai đầu vào giống nhau.'
+        ),
+        q(
+          'duel-q4',
+          'Theo định luật De Morgan, biểu thức NOT (A AND B) tương đương với biểu thức nào?',
+          ['(NOT A) OR (NOT B)', '(NOT A) AND (NOT B)', 'A XOR B', 'A OR B'],
+          0,
+          'Xuất sắc! Bạn đã áp dụng đúng định luật De Morgan cho cổng NAND.',
+          'Chưa đúng. Khi đảo phép AND, dấu AND đổi thành OR và từng biến bị đảo.',
+          'Định luật De Morgan khẳng định NOT (A AND B) = (NOT A) OR (NOT B), tương ứng chuyển đổi cổng NAND.'
+        ),
+      ],
+      hardQuestionIds: ['duel-q4'],
+      reserveQuestions: [
+        q(
+          'duel-r1',
+          'Cổng NOR với hai đầu vào A = 0 và B = 0 cho đầu ra bằng bao nhiêu?',
+          ['0', '1', 'Bằng A', 'Không xác định'],
+          1,
+          'Chính xác! 0 OR 0 = 0, đảo lại qua NOT được 1.',
+          'Chưa đúng. Cổng NOR là đảo của OR: NOT (0 OR 0) = 1.',
+          'Cổng NOR là tổ hợp OR nối tiếp NOT: khi A = 0 và B = 0 thì A OR B = 0, sau khi đảo cho đầu ra 1.'
+        ),
+      ],
+    }
+  },
 }
 function createDefaultGameConfig(type) {
   if (!isGameSubtype(type)) throw new Error(`Unknown game subtype: ${String(type)}`)

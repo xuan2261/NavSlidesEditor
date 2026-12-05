@@ -20,6 +20,8 @@ const PUBLIC_DISPLAY_FIELDS = Object.fromEntries(
     sorting: 'title attemptLimit points',
     crossword: 'title rows columns seed',
     'word-search': 'title rows columns seed directions alphabet',
+    'duel-quiz':
+      'title theme hp baseDamage secondsPerTurn shuffleQuestions shuffleChoices includeAppendix hardQuestionIds',
   }).map(([type, fields]) => [type, Object.freeze(fields.split(' '))])
 )
 const PUBLIC_COLLECTION_FIELDS = {
@@ -42,6 +44,7 @@ const PUBLIC_COLLECTION_FIELDS = {
   sorting: ['items', 'buckets'],
   crossword: ['entries'],
   'word-search': ['words'],
+  'duel-quiz': ['teams', 'questions', 'reserveQuestions'],
 }
 function copyPublicFields(source, fields) {
   return Object.fromEntries(

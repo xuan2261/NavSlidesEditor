@@ -16,6 +16,7 @@ import { clearPptxRasterAssetCaches } from './export-pptx-raster'
 import { getSlideNotes } from './slide-notes'
 import {
   DEFAULT_TOKENS,
+  collectDuelQuizAppendixSlides,
   getPptxElementExportStrategy,
   mergeTokens,
   resolveConnectorGeometry,
@@ -203,10 +204,76 @@ async function exportToPptxClient(presentation, rasterOverrides = {}, options = 
 
     const speakerNotes = getSlideNotes(source)
     if (speakerNotes) slide.addNotes(speakerNotes)
+
+    for (const entry of collectDuelQuizAppendixSlides(source)) {
+      addDuelQuizAppendixSlide(pptx, entry, layout)
+    }
   }
 
   await pptx.writeFile({ fileName: getSafeFilename(presentation?.title) })
   return warnings
+}
+
+function addDuelQuizAppendixSlide(pptx, entry, layout) {
+  const appendixSlide = pptx.addSlide()
+  const isBlueprint = entry.theme === 'blueprint'
+  const bgColor = isBlueprint ? '0A2540' : '1E293B'
+  const accentColor = isBlueprint ? '38BDF8' : 'F59E0B'
+  const cardColor = isBlueprint ? '133457' : '293548'
+  const padX = Number((layout.width * 0.06).toFixed(4))
+  const contentW = Number((layout.width - padX * 2).toFixed(4))
+  const h = layout.height
+
+  appendixSlide.background = { color: bgColor }
+  appendixSlide.addText(
+    `${entry.gameTitle} — Câu ${entry.index}/${entry.total}${entry.isHard ? ' [HARD]' : ''}`,
+    {
+      x: padX,
+      y: Number((h * 0.07).toFixed(4)),
+      w: contentW,
+      h: Number((h * 0.1).toFixed(4)),
+      fontFace: 'Arial',
+      fontSize: 16,
+      bold: true,
+      color: accentColor,
+      valign: 'mid',
+      fit: 'shrink',
+    }
+  )
+  appendixSlide.addText(entry.prompt || '', {
+    x: padX,
+    y: Number((h * 0.19).toFixed(4)),
+    w: contentW,
+    h: Number((h * 0.24).toFixed(4)),
+    fontFace: 'Arial',
+    fontSize: 22,
+    bold: true,
+    color: 'F8FAFC',
+    valign: 'top',
+    fit: 'shrink',
+  })
+  const choiceStartY = h * 0.47
+  const choiceGap = h * 0.025
+  const choiceCount = Math.max(1, (entry.choices || []).length)
+  const choiceH = Number(
+    Math.min(h * 0.11, (h * 0.46 - choiceGap * (choiceCount - 1)) / choiceCount).toFixed(4)
+  )
+  ;(entry.choices || []).forEach((choice, idx) => {
+    appendixSlide.addText(`${choice.label}. ${choice.text}`, {
+      x: padX,
+      y: Number((choiceStartY + idx * (choiceH + choiceGap)).toFixed(4)),
+      w: contentW,
+      h: choiceH,
+      fontFace: 'Arial',
+      fontSize: 15,
+      color: 'E2E8F0',
+      fill: { color: cardColor },
+      margin: [0.06, 0.14, 0.06, 0.14],
+      valign: 'mid',
+      fit: 'shrink',
+    })
+  })
+  if (entry.notes) appendixSlide.addNotes(entry.notes)
 }
 
 export async function exportToPptx(presentation, options = { teacherReveal: false }) {

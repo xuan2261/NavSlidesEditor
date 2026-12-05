@@ -9,6 +9,7 @@ const { createPollState, reducePoll } = require('../games/poll.js')
 const { createWordCloudState, reduceWordCloud } = require('../games/word-cloud.js')
 const { createMatchingState, reduceMatching } = require('../games/matching.js')
 const { createSortingState, reduceSorting } = require('../games/sorting.js')
+const { createDuelQuizState, reduceDuelQuiz } = require('../games/duel-quiz.js')
 const { createLuckyWheelState, reduceLuckyWheel } = require('../lucky-wheel-state.js')
 const { createCountdownState, reduceCountdown } = require('../countdown-state.js')
 const { createScoreboardState, reduceScoreboard } = require('../scoreboard-state.js')
@@ -34,6 +35,7 @@ const presenters = {
   'word-cloud': require('./games/word-cloud.js').presentWordCloud,
   matching: require('./games/matching.js').presentMatching,
   sorting: require('./sorting-presenter.js').presentSorting,
+  'duel-quiz': require('./games/duel-quiz.js').presentDuelQuiz,
   quiz: require('./quiz-presenter.js').presentQuiz,
   'lucky-wheel': require('./lucky-wheel-presenter.js').presentLuckyWheel,
   countdown: require('./countdown-presenter.js').presentCountdown,
@@ -54,6 +56,7 @@ const rules = {
   'word-cloud': [createWordCloudState, reduceWordCloud],
   matching: [createMatchingState, reduceMatching],
   sorting: [createSortingState, reduceSorting],
+  'duel-quiz': [createDuelQuizState, reduceDuelQuiz],
   'lucky-wheel': [createLuckyWheelState, reduceLuckyWheel],
   scoreboard: [createScoreboardState, reduceScoreboard],
 }

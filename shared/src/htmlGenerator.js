@@ -41,6 +41,10 @@ const {
 const { resolveEffectiveSlide } = require('./slide-layouts.js')
 const { normalizeElementAction } = require('./element-actions.js')
 const { collectEffectiveGameDescriptors } = require('./education/effective-game-descriptors.js')
+const {
+  collectDuelQuizAppendixSlides,
+  renderDuelQuizAppendixPrintPage,
+} = require('./education/duel-quiz-appendix.js')
 const { effectiveSlideIdentity } = require('./education/effective-slide-identity.js')
 const { generatedRuntimeMetadata } = require('./education/generated-runtime-metadata.js')
 const { INTERACTION_ACTION_KINDS } = require('./education/interaction-actions.js')
@@ -697,30 +701,40 @@ function generatePrintHTML(presentation, options = {}) {
     const slide = resolveSlideForRender(sourceSlide, presentation)
     if (fragmentMode === 'final') {
       pages.push({ slide, slideNumber, maxIdx: Infinity, countPageNumber: true })
-      return
+    } else {
+      // Expand each slide into one page per fragment step (initial + one per unique index)
+      const fragIndices = [
+        ...new Set(
+          (slide.elements || [])
+            .filter((el) => !(el.hidden || false))
+            .filter((el) => el.fragment)
+            .map((el) => el.fragmentIndex || 1)
+        ),
+      ].sort((a, b) => a - b)
+      pages.push({ slide, slideNumber, maxIdx: -Infinity, countPageNumber: true }) // initial: no fragments
+      fragIndices.forEach((idx) =>
+        pages.push({ slide, slideNumber, maxIdx: idx, countPageNumber: false })
+      )
     }
-
-    // Expand each slide into one page per fragment step (initial + one per unique index)
-    const fragIndices = [
-      ...new Set(
-        (slide.elements || [])
-          .filter((el) => !(el.hidden || false))
-          .filter((el) => el.fragment)
-          .map((el) => el.fragmentIndex || 1)
-      ),
-    ].sort((a, b) => a - b)
-    pages.push({ slide, slideNumber, maxIdx: -Infinity, countPageNumber: true }) // initial: no fragments
-    fragIndices.forEach((idx) =>
-      pages.push({ slide, slideNumber, maxIdx: idx, countPageNumber: false })
+    collectDuelQuizAppendixSlides(slide).forEach((appendixEntry) =>
+      pages.push({ slide, slideNumber, appendixEntry, countPageNumber: false })
     )
   })
   const totalPages = pages.length
 
   const pagesHtml = pages
     // eslint-disable-next-line unused-imports/no-unused-vars
-    .map(({ slide, slideNumber, maxIdx, countPageNumber }, pageIndex) => {
+    .map(({ slide, slideNumber, maxIdx, countPageNumber, appendixEntry }, pageIndex) => {
       const slidePrintTokens = mergeTokens(printDeckTokens, slide?.designTokens)
       const bgStyle = getBgPrintStyle(slide.background, slidePrintTokens)
+
+      if (appendixEntry) {
+        return renderDuelQuizAppendixPrintPage(appendixEntry, {
+          bgStyle,
+          teacherReveal: options.teacherReveal === true,
+          escapeHtml,
+        })
+      }
 
       const elementsHtml = renderSlideElements(slide, {
         forPrint: true,

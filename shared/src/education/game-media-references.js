@@ -58,6 +58,10 @@ function collectNativeGameConfigMediaReferences(gameType, config) {
     rows(config.questions).forEach((question, i) =>
       questionReferences(refs, question, ['questions', i])
     )
+  if (gameType === 'duel-quiz')
+    rows(config.reserveQuestions).forEach((question, i) =>
+      questionReferences(refs, question, ['reserveQuestions', i])
+    )
   if (gameType === 'jeopardy')
     rows(config.categories).forEach((category, i) => {
       rows(category?.questions).forEach((question, j) =>

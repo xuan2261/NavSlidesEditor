@@ -59,6 +59,15 @@ const FIELD_RULES = {
   sorting: { attemptLimit: [1, 100, true], points: [0, 1e9] },
   crossword: { rows: [2, 20, true], columns: [2, 20, true], seed: [0, 4294967295, true] },
   'word-search': { rows: [2, 20, true], columns: [2, 20, true], seed: [0, 4294967295, true] },
+  'duel-quiz': {
+    theme: ['blueprint', 'neutral'],
+    hp: [100, 5000, true],
+    baseDamage: [50, 300, true],
+    secondsPerTurn: [5, 120, true],
+    shuffleQuestions: 'boolean',
+    shuffleChoices: 'boolean',
+    includeAppendix: 'boolean',
+  },
 }
 function validateFields(type, config, v) {
   if (type !== 'name-picker') v.text(config.title, ['title'])

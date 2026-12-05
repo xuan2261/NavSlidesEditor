@@ -156,11 +156,292 @@
     opacity: 0;
   }
 }
+.ns-duel-arena {
+  --ns-duel-bg: #0a2540;
+  --ns-duel-surface: #13385e;
+  --ns-duel-accent: #00b4d8;
+  width: 100%;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75em;
+  padding: 0.85em;
+  border-radius: 0.65em;
+  border: 1px solid color-mix(in srgb, var(--ns-duel-accent) 45%, transparent);
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--ns-duel-accent) 10%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--ns-duel-accent) 10%, transparent) 1px,
+      transparent 1px
+    ),
+    var(--ns-duel-bg);
+  background-size:
+    24px 24px,
+    24px 24px,
+    auto;
+  color: #f8fafc;
+  box-sizing: border-box;
+}
+.ns-duel-arena[data-duel-theme='neutral'] {
+  --ns-duel-bg: #1e293b;
+  --ns-duel-surface: #334155;
+  --ns-duel-accent: #38bdf8;
+  background: var(--ns-duel-bg);
+}
+.ns-duel-hud {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65em;
+  width: 100%;
+}
+.ns-duel-team {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.55em 0.7em;
+  border-radius: 0.55em;
+  background: var(--ns-duel-surface);
+  border: 2px solid transparent;
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.25s ease,
+    transform 0.25s ease;
+}
+.ns-duel-team[data-duel-active='true'] {
+  border-color: var(--ns-duel-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ns-duel-accent) 35%, transparent);
+}
+.ns-duel-avatar {
+  flex-shrink: 0;
+  width: clamp(38px, 8cqw, 56px);
+  height: auto;
+}
+.ns-duel-team-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+}
+.ns-duel-team-name {
+  font-size: 0.95em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ns-duel-hp-bar {
+  width: 100%;
+  height: 0.65em;
+  border-radius: 999px;
+  overflow: hidden;
+  accent-color: var(--ns-duel-accent);
+  transition: all 0.35s ease;
+}
+.ns-duel-hp-text {
+  font-size: 0.75em;
+  opacity: 0.9;
+}
+.ns-duel-streak {
+  align-self: flex-start;
+  font-size: 0.7em;
+  font-weight: 700;
+  padding: 0.12em 0.45em;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #0f172a;
+}
+.ns-duel-stage {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  padding: 0.75em;
+  border-radius: 0.55em;
+  background: color-mix(in srgb, var(--ns-duel-surface) 82%, transparent);
+  box-sizing: border-box;
+  text-align: center;
+}
+.ns-duel-meta {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+  flex-wrap: wrap;
+  font-size: 0.8em;
+}
+.ns-duel-hard-badge {
+  padding: 0.15em 0.5em;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #0f172a;
+  font-weight: 700;
+}
+.ns-duel-timer {
+  font-weight: 700;
+  color: var(--ns-duel-accent);
+}
+.ns-duel-prompt {
+  margin: 0.15em 0;
+  font-size: 1.05em;
+}
+.ns-duel-choices {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.5em;
+}
+.ns-duel-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  text-align: left;
+  background: var(--ns-duel-surface) !important;
+  border-color: color-mix(in srgb, var(--ns-duel-accent) 55%, transparent) !important;
+}
+.ns-duel-choice[data-duel-correct='true'] {
+  background: #065f46 !important;
+  border-color: #34d399 !important;
+}
+.ns-duel-choice[data-duel-selected='true']:not([data-duel-correct='true']) {
+  background: #7f1d1d !important;
+  border-color: #f87171 !important;
+}
+.ns-duel-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 0.3em;
+  background: color-mix(in srgb, var(--ns-duel-accent) 25%, transparent);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.ns-duel-explanation {
+  width: 100%;
+  text-align: left;
+  padding: 0.6em 0.8em;
+  border-left: 4px solid var(--ns-duel-accent);
+  border-radius: 0.35em;
+  background: color-mix(in srgb, var(--ns-duel-bg) 80%, transparent);
+  font-size: 0.85em;
+  box-sizing: border-box;
+}
+.ns-duel-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  cursor: pointer;
+}
+.ns-duel-check input {
+  min-height: 20px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+}
+.ns-duel-damage {
+  font-size: 1.8em !important;
+  color: #f87171;
+  animation: ns-duel-combo-pop 0.35s ease-out;
+}
+.ns-duel-combo {
+  padding: 0.25em 0.75em;
+  border-radius: 999px;
+  background: #fbbf24;
+  color: #0f172a;
+  font-weight: 800;
+  animation: ns-duel-combo-pop 0.4s ease-out;
+}
+.ns-duel-totals {
+  display: flex;
+  gap: 1em;
+  flex-wrap: wrap;
+  justify-content: center;
+  font-size: 0.85em;
+}
+.ns-duel-summary-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75em;
+  text-align: left;
+}
+.ns-duel-summary-table th,
+.ns-duel-summary-table td {
+  padding: 0.4em 0.5em;
+  border-bottom: 1px solid color-mix(in srgb, var(--ns-duel-accent) 25%, transparent);
+}
+.ns-duel-intro .ns-duel-team {
+  animation: ns-duel-intro 0.45s ease-out;
+}
+.ns-duel-attack .ns-duel-lunge {
+  animation: ns-duel-lunge 0.38s ease-in-out;
+}
+.ns-duel-attack .ns-duel-hit {
+  animation: ns-duel-hit 0.4s ease-in-out;
+}
+@keyframes ns-duel-intro {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ns-duel-lunge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  45% {
+    transform: translateX(12px) scale(1.03);
+  }
+}
+@keyframes ns-duel-hit {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-8px);
+  }
+  50% {
+    transform: translateX(8px);
+  }
+  75% {
+    transform: translateX(-4px);
+  }
+}
+@keyframes ns-duel-combo-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .ns-picker-confetti {
     display: none;
   }
   .ns-picker-wheel svg {
     animation-timing-function: steps(1, end) !important;
+  }
+  .ns-duel-arena *,
+  .ns-duel-arena *::before,
+  .ns-duel-arena *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

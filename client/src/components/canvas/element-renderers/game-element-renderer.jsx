@@ -22,6 +22,7 @@ import { ScattergoriesRenderer } from './game-renderers/scattergories.jsx'
 import { PollRenderer } from './game-renderers/poll.jsx'
 import { WordCloudRenderer } from './game-renderers/word-cloud.jsx'
 import { MatchingRenderer } from './game-renderers/matching.jsx'
+import { DuelQuizRenderer } from './game-renderers/duel-quiz.jsx'
 import { FallbackRenderer } from './game-renderers/fallback.jsx'
 import { GameControls } from './game-renderers/game-controls.jsx'
 
@@ -64,6 +65,8 @@ export function GameElementRenderer(props) {
         return <WordCloudRenderer element={el} isPresenting={isPresenting} />
       case 'matching':
         return <MatchingRenderer element={el} isPresenting={isPresenting} />
+      case 'duel-quiz':
+        return <DuelQuizRenderer element={el} isPresenting={isPresenting} />
       default:
         return <FallbackRenderer element={el} />
     }
@@ -147,7 +150,7 @@ export function GameElementRenderer(props) {
       {/* Controls — only in presentation mode (name-picker has its own controls) */}
       {isPresenting &&
         (isRunning || !isEnded) &&
-        !['name-picker', 'poll', 'word-cloud'].includes(el.gameType) && (
+        !['name-picker', 'poll', 'word-cloud', 'duel-quiz'].includes(el.gameType) && (
           <GameControls element={el} />
         )}
     </div>

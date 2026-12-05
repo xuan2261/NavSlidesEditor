@@ -56,5 +56,12 @@ const LEARNING_GAME_PRESETS = Object.freeze([
     ],
   }),
   gamePreset('sorting', 'Phân loại kiến thức', 'learning', ['sorting', 'buckets']),
+  gamePreset(
+    'duel-quiz',
+    'Đấu trường Quiz 2 đội (Cổng logic)',
+    'learning',
+    ['duel', 'quiz', 'teams', 'logic-gates'],
+    {}
+  ),
 ])
 module.exports = { LEARNING_GAME_PRESETS }

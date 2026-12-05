@@ -20,15 +20,43 @@ import MemoryProperties from './memory-properties'
 import FlashcardsProperties from './flashcards-properties'
 import SortingProperties from './sorting-properties'
 import WordPuzzleProperties from './word-puzzle-properties'
+import DuelQuizProperties from './duel-quiz-properties'
+
+const HOT_POTATO_FLAGS = [
+  ['shuffleQuestions', 'Shuffle questions'],
+  ['allowLate', 'Allow late answers'],
+  ['showLeaderboard', 'Show leaderboard'],
+]
 
 export default function GameProperties({ element, onUpdate, onDelete, variables = [] }) {
   const [activeTab, setActiveTab] = useState('Content')
   const [editing, setEditing] = useState(null)
+  const [highlightedQuestionIndex, setHighlightedQuestionIndex] = useState(null)
   const gameType = element.gameType || 'name-picker'
   const config = useMemo(() => normalizeGameConfig(element, gameType), [element, gameType])
   const change = (partial) => onUpdate({ [gameType]: { ...config, ...partial } })
   const editQuestion = (question, save) => setEditing({ question, save })
-  const props = { config, onChange: change, onEditQuestion: editQuestion, gameType, variables }
+  const openErrorQuestion = (listKey, qIndex) => {
+    const list = Array.isArray(config[listKey]) ? config[listKey] : null
+    const target = list?.[qIndex]
+    if (!target) return
+    setActiveTab('Content')
+    if (listKey === 'questions') setHighlightedQuestionIndex(qIndex)
+    editQuestion(target, (saved) =>
+      change({
+        [listKey]: list.map((it, at) => (at === qIndex ? { ...saved, id: target.id } : it)),
+      })
+    )
+  }
+  const props = {
+    config,
+    onChange: change,
+    onEditQuestion: editQuestion,
+    gameType,
+    variables,
+    highlightedQuestionIndex,
+    onHighlightClear: () => setHighlightedQuestionIndex(null),
+  }
   const validation = validateGameConfig(gameType, config)
   const tabs = ['Content', 'Display']
   return (
@@ -54,6 +82,7 @@ export default function GameProperties({ element, onUpdate, onDelete, variables 
             const next = event.target.value
             setActiveTab('Content')
             setEditing(null)
+            setHighlightedQuestionIndex(null)
             onUpdate({ gameType: next, [next]: normalizeGameConfig(element, next) })
           }}
         >
@@ -82,8 +111,8 @@ export default function GameProperties({ element, onUpdate, onDelete, variables 
               event.preventDefault()
               const next = tabs[(tabs.indexOf(tab) + 1) % tabs.length]
               setActiveTab(next)
-              const nextTab = event.currentTarget.parentElement.querySelectorAll('[role="tab"]')[tabs.indexOf(next)]
-              nextTab?.focus()
+              const tabEls = event.currentTarget.parentElement.querySelectorAll('[role="tab"]')
+              tabEls[tabs.indexOf(next)]?.focus()
             }}
             className={`flex-1 px-2 py-1.5 text-[11px] ${activeTab === tab ? 'text-accent border-b-2 border-accent' : 'text-text-muted'}`}
           >
@@ -100,11 +129,30 @@ export default function GameProperties({ element, onUpdate, onDelete, variables 
       </div>
       {!validation.isValid && (
         <ul role="alert" className="text-xs text-red-400 space-y-1">
-          {validation.errors.map((error, index) => (
-            <li key={index}>
-              {error.path.join('.')}: {error.message}
-            </li>
-          ))}
+          {validation.errors.map((error, index) => {
+            const text = `${error.path.join('.')}: ${error.message}`
+            const listKey = error.path?.[0]
+            const qIndex = Number(error.path?.[1])
+            const canJump =
+              (listKey === 'questions' || listKey === 'reserveQuestions') &&
+              Number.isInteger(qIndex) &&
+              Boolean(config[listKey]?.[qIndex])
+            return (
+              <li key={index}>
+                {canJump ? (
+                  <button
+                    type="button"
+                    onClick={() => openErrorQuestion(listKey, qIndex)}
+                    className="text-left underline decoration-dotted hover:text-red-300"
+                  >
+                    {text}
+                  </button>
+                ) : (
+                  text
+                )}
+              </li>
+            )
+          })}
         </ul>
       )}
       <GamePropertiesQuestionEditor
@@ -121,7 +169,7 @@ export default function GameProperties({ element, onUpdate, onDelete, variables 
 }
 
 function ContentFields(props) {
-  const { gameType, config, onChange, onEditQuestion } = props
+  const { gameType, config, onChange, onEditQuestion, highlightedQuestionIndex } = props
   switch (gameType) {
     case 'name-picker':
       return <PickerAuthoring {...props} />
@@ -135,25 +183,15 @@ function ContentFields(props) {
             onChange={(questions) => onChange({ questions })}
             onEditQuestion={onEditQuestion}
           />
-          {['shuffleQuestions', 'allowLate', 'showLeaderboard'].map((key) => (
+          {HOT_POTATO_FLAGS.map(([key, label]) => (
             <label key={key} className="flex items-center gap-2 text-xs">
               <input
                 type="checkbox"
-                aria-label={
-                  key === 'shuffleQuestions'
-                    ? 'Shuffle questions'
-                    : key === 'allowLate'
-                      ? 'Allow late answers'
-                      : 'Show leaderboard'
-                }
+                aria-label={label}
                 checked={config[key] === true}
-                onChange={(event) => onChange({ [key]: event.target.checked })}
+                onChange={(e) => onChange({ [key]: e.target.checked })}
               />
-              {key === 'shuffleQuestions'
-                ? 'Shuffle questions'
-                : key === 'allowLate'
-                  ? 'Allow late answers'
-                  : 'Show leaderboard'}
+              {label}
             </label>
           ))}
         </div>
@@ -184,6 +222,8 @@ function ContentFields(props) {
     case 'crossword':
     case 'word-search':
       return <WordPuzzleProperties {...props} />
+    case 'duel-quiz':
+      return <DuelQuizProperties {...props} highlightedQuestionIndex={highlightedQuestionIndex} />
     default:
       throw new Error(`Unknown game subtype: ${gameType}`)
   }

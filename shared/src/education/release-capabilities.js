@@ -90,11 +90,11 @@ function buildRequiredCells({
   if (
     !elementDefaults ||
     Object.keys(elementDefaults).length !== 19 ||
-    Object.keys(gameCatalog).length !== 19 ||
+    Object.keys(gameCatalog).length !== 20 ||
     questionKinds.length !== 7
   )
     throw new Error(
-      'Qualification requires actual canonical 19 elements, 19 game subtypes and seven question kinds.'
+      'Qualification requires actual canonical 19 elements, 20 game subtypes and seven question kinds.'
     )
   const cells = []
   const add = (identity, surface, scenarioId, mode = 'local', lane = 'production-browser') => {

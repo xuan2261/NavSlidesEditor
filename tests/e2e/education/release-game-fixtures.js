@@ -51,6 +51,11 @@ export function gameFixture(gameType, questionKind = null) {
     config.lightningRound.enabled = true
     config.jackpotRound.enabled = true
   }
+  if (gameType === 'duel-quiz') {
+    config.shuffleQuestions = false
+    config.shuffleChoices = false
+    config.secondsPerTurn = 30
+  }
   return {
     ...GAME_BASE_DEFAULTS,
     id: `release-${gameType}`,

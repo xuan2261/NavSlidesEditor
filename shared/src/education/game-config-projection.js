@@ -88,6 +88,19 @@ const TYPE_TRANSIENTS = {
     'generation',
   ],
   'word-search': ['selectedCell', 'foundWords', 'selectedPath', 'feedbackState', 'generation'],
+  'duel-quiz': [
+    'phase',
+    'activeTeamIndex',
+    'hpByTeam',
+    'streaks',
+    'history',
+    'lastTurn',
+    'winnerId',
+    'suddenDeath',
+    'paused',
+    'deadline',
+    'generation',
+  ],
 }
 const LEGACY_FLAT_FIELDS = new Set(
   CANONICAL_GAME_TYPES.flatMap((type) => GAME_CATALOG[type].authoringFields)
@@ -105,6 +118,8 @@ function stripTransients(value, type) {
     return clean
   }
   if (Array.isArray(result.questions)) result.questions = result.questions.map(cleanQuestion)
+  if (Array.isArray(result.reserveQuestions))
+    result.reserveQuestions = result.reserveQuestions.map(cleanQuestion)
   if (type === 'jeopardy' && Array.isArray(result.categories))
     result.categories = result.categories.map((category) => ({
       ...category,

@@ -19,6 +19,7 @@ const content = {
   sorting: 'Apple',
   crossword: 'A small feline',
   'word-search': 'CAT',
+  'duel-quiz': 'Duel Setup',
 }
 const solution = {
   'hot-potato': /\bAnswer\b/i,
@@ -26,6 +27,7 @@ const solution = {
   'four-corners': /\bAnswer\b/i,
   'relay-race': /\bAnswer\b/i,
   'trivia-champ': /\bAnswer\b/i,
+  'duel-quiz': /\bAnswer\b/i,
   matching: /\bMatches\b/i,
   memory: /\bParis\b/i,
   flashcards: /\bParis\b/i,

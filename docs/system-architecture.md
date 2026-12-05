@@ -179,7 +179,7 @@ client/src/components/canvas/
 Constants:
 - `client/src/constants/` holds typed constants and factory functions. Each
   element group gets its own file (`*-element-*-constants.js`).
-- `game-element-types-constants.js` exports `GAME_TYPES` (19 game types), `DEFAULT_GAME_COLORS`,
+- `game-element-types-constants.js` exports `GAME_TYPES` (20 game types), `DEFAULT_GAME_COLORS`,
   `createGameElement()`, `createQuestion()`, and `createTeam()`.
 ```
 

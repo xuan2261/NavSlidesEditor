@@ -112,10 +112,22 @@ function migrateCollections(config, type) {
       delete team.score
       if (type === 'scoreboard' && team.variableId === undefined && team.initialScore === undefined)
         team.initialScore = 0
+      if (type === 'duel-quiz' && team.avatar === undefined)
+        team.avatar = i === 0 ? 'svg:knight-a' : 'svg:knight-b'
       return team
     })
-  if (['hot-potato', 'four-corners', 'relay-race', 'trivia-champ', 'quiz'].includes(type))
+  if (
+    ['hot-potato', 'four-corners', 'relay-race', 'trivia-champ', 'quiz', 'duel-quiz'].includes(type)
+  )
     config.questions = questions(config.questions, `${type}-questions`, ['questions'])
+  if (type === 'duel-quiz') {
+    if (config.hardQuestionIds === undefined) config.hardQuestionIds = []
+    if (config.reserveQuestions === undefined) config.reserveQuestions = []
+    else
+      config.reserveQuestions = questions(config.reserveQuestions, 'duel-quiz-reserve', [
+        'reserveQuestions',
+      ])
+  }
   if (type === 'jeopardy') migrateBoard(config, type)
   if (type === 'trivia-champ') migrateTrivia(config, type)
   if (type === 'scattergories')

@@ -8,7 +8,7 @@ describe('canonical release requirements', () => {
     expect(
       new Set(cells.filter((c) => !c.gameType && !c.presetId).map((c) => c.element)).size
     ).toBe(19)
-    expect(new Set(cells.filter((c) => c.gameType).map((c) => c.gameType)).size).toBe(19)
+    expect(new Set(cells.filter((c) => c.gameType).map((c) => c.gameType)).size).toBe(20)
     expect(
       new Set(
         cells

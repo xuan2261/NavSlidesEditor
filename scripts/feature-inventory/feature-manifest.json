@@ -572,7 +572,15 @@
     { "id": "game.word-search.file", "scope": "game" },
     { "id": "game.word-search.pdf", "scope": "game" },
     { "id": "game.word-search.pptx", "scope": "game" },
-    { "id": "game.word-search.desktop", "scope": "game" }
+    { "id": "game.word-search.desktop", "scope": "game" },
+    { "id": "game.duel-quiz.editor", "scope": "game" },
+    { "id": "game.duel-quiz.try", "scope": "game" },
+    { "id": "game.duel-quiz.present", "scope": "game" },
+    { "id": "game.duel-quiz.share", "scope": "game" },
+    { "id": "game.duel-quiz.file", "scope": "game" },
+    { "id": "game.duel-quiz.pdf", "scope": "game" },
+    { "id": "game.duel-quiz.pptx", "scope": "game" },
+    { "id": "game.duel-quiz.desktop", "scope": "game" }
   ],
   "education": [
     {
@@ -648,6 +656,9 @@
     { "id": "preset.education-word-search.editor", "scope": "education" },
     { "id": "preset.education-word-search.present", "scope": "education" },
     { "id": "preset.education-word-search.file", "scope": "education" },
+    { "id": "preset.education-duel-quiz.editor", "scope": "education" },
+    { "id": "preset.education-duel-quiz.present", "scope": "education" },
+    { "id": "preset.education-duel-quiz.file", "scope": "education" },
     { "id": "preset.sim-logic-gates.editor", "scope": "education" },
     { "id": "preset.sim-logic-gates.present", "scope": "education" },
     { "id": "preset.sim-logic-gates.file", "scope": "education" },
