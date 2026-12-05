@@ -36,7 +36,7 @@ function assertPrivateEditorOrigin(req, { allowReadNavigation = false } = {}) {
   const fetchSite = req.get('sec-fetch-site')
   if (fetchSite && fetchSite !== 'same-origin') throw originError()
   const referer = req.get('referer')
-  if (req.get('sec-fetch-mode') && !referer) throw originError()
+  if (fetchSite && req.get('sec-fetch-mode') && !referer) throw originError()
   if (referer) {
     let refererUrl
     try {
