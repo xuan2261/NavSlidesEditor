@@ -21,15 +21,15 @@ Dùng menu thả tiêu đề trên thanh công cụ để đặt cấp độ:
 
 ## Kiểu nội dòng
 
-| Kiểu | Nút trên thanh công cụ | Phím tắt |
-|---|---|---|
-| Bold | **B** | `Ctrl+B` |
-| Italic | *I* | `Ctrl+I` |
-| Underline | U&#x0332; | `Ctrl+U` |
-| Strikethrough | ~~S~~ | `Ctrl+Shift+X` |
-| Highlight | H | `Ctrl+Shift+H` |
-| Inline code | `{ }` | `` Ctrl+` `` |
-| Inline math | ∑ | qua thanh công cụ |
+| Kiểu          | Nút trên thanh công cụ | Phím tắt       |
+| ------------- | ---------------------- | -------------- |
+| Bold          | **B**                  | `Ctrl+B`       |
+| Italic        | _I_                    | `Ctrl+I`       |
+| Underline     | U&#x0332;              | `Ctrl+U`       |
+| Strikethrough | ~~S~~                  | `Ctrl+Shift+X` |
+| Highlight     | H                      | `Ctrl+Shift+H` |
+| Inline code   | `{ }`                  | `` Ctrl+` ``   |
+| Inline math   | Nút KaTeX              | Nhấp để sửa    |
 
 ## Màu chữ & tô sáng
 
@@ -46,11 +46,11 @@ Nhấp biểu tượng **A** (màu chữ) hoặc **highlight** trên thanh công
 
 ## Căn chỉnh văn bản
 
-| Căn chỉnh | Phím tắt |
-|---|---|
-| Trái | `Ctrl+Shift+L` |
-| Giữa | `Ctrl+Shift+E` |
-| Phải | `Ctrl+Shift+R` |
+| Căn chỉnh   | Phím tắt       |
+| ----------- | -------------- |
+| Trái        | `Ctrl+Shift+L` |
+| Giữa        | `Ctrl+Shift+E` |
+| Phải        | `Ctrl+Shift+R` |
 | Đều hai bên | `Ctrl+Shift+J` |
 
 ## Danh sách
@@ -79,15 +79,11 @@ def greet(name: str) -> str:
 
 ## Liên kết
 
-Chọn văn bản và nhấp biểu tượng **link** trên thanh công cụ (hoặc nhấn `Ctrl+K`) để thêm siêu liên kết. Liên kết sẽ mở trong tab mới khi được nhấp ở chế độ trình chiếu.
+Chọn văn bản khi đang chỉnh sửa và nhấn `Ctrl+K` để mở **Bảng lệnh (Command Palette)**, rồi chọn **Insert Link** để thêm siêu liên kết (trong NavSlides, `Ctrl+K` mở Bảng lệnh ngay cả khi đang chỉnh sửa văn bản phong phú thay vì mở thẳng hộp thoại liên kết, và không có nút liên kết riêng trên dải lệnh). Liên kết sẽ mở trong tab mới khi được nhấp ở chế độ trình chiếu.
 
 ## Math nội dòng
 
-Gõ một biểu thức LaTeX bao quanh bằng dấu `$` bên trong bất kỳ phần tử văn bản nào, hoặc dùng nút **math** (∑) trên thanh công cụ:
+Hộp văn bản hiển thị các nút toán LaTeX nội dòng qua **KaTeX** bên trong văn bản phong phú TipTap (`<span data-math-latex="...">`):
 
-- `$E = mc^2$` hiển thị nội dòng dưới dạng $E = mc^2$
-- Math nội dòng được kết xuất qua KaTeX
-
-::: tip
-Để có phương trình display-math đầy đủ hoặc sơ đồ TikZ, hãy dùng phần tử **LaTeX block** chuyên dụng thay thế. Xem [LaTeX & Math](/vi/features/latex) để biết chi tiết.
-:::
+- Khi đang chỉnh sửa hộp văn bản, nhấp vào bất kỳ nút toán nội dòng nào để sửa biểu thức LaTeX ngay tại chỗ (`Enter` xác nhận, `Escape` hủy).
+- Để thêm phương trình mới, công thức dạng khối hoặc sơ đồ TikZ, hãy chèn phần tử **LaTeX / TikZ** chuyên dụng qua **Insert → Content → Add LaTeX / TikZ** (`Σ`). Xem [LaTeX & Math](/vi/features/latex) để biết chi tiết.

@@ -21,15 +21,15 @@ Use the heading dropdown in the toolbar to set the level:
 
 ## Inline styles
 
-| Style | Toolbar button | Shortcut |
-|---|---|---|
-| Bold | **B** | `Ctrl+B` |
-| Italic | *I* | `Ctrl+I` |
-| Underline | U&#x0332; | `Ctrl+U` |
-| Strikethrough | ~~S~~ | `Ctrl+Shift+X` |
-| Highlight | H | `Ctrl+Shift+H` |
-| Inline code | `{ }` | `` Ctrl+` `` |
-| Inline math | ∑ | via toolbar |
+| Style         | Toolbar button | Shortcut       |
+| ------------- | -------------- | -------------- |
+| Bold          | **B**          | `Ctrl+B`       |
+| Italic        | _I_            | `Ctrl+I`       |
+| Underline     | U&#x0332;      | `Ctrl+U`       |
+| Strikethrough | ~~S~~          | `Ctrl+Shift+X` |
+| Highlight     | H              | `Ctrl+Shift+H` |
+| Inline code   | `{ }`          | `` Ctrl+` ``   |
+| Inline math   | KaTeX node     | Click to edit  |
 
 ## Text color & highlight
 
@@ -46,12 +46,12 @@ Click the **A** (text color) or **highlight** icon in the toolbar to open a colo
 
 ## Text alignment
 
-| Alignment | Shortcut |
-|---|---|
-| Left | `Ctrl+Shift+L` |
-| Center | `Ctrl+Shift+E` |
-| Right | `Ctrl+Shift+R` |
-| Justify | `Ctrl+Shift+J` |
+| Alignment | Shortcut       |
+| --------- | -------------- |
+| Left      | `Ctrl+Shift+L` |
+| Center    | `Ctrl+Shift+E` |
+| Right     | `Ctrl+Shift+R` |
+| Justify   | `Ctrl+Shift+J` |
 
 ## Lists
 
@@ -79,15 +79,11 @@ def greet(name: str) -> str:
 
 ## Links
 
-Select text and click the **link** icon in the toolbar (or press `Ctrl+K`) to add a hyperlink. Links open in a new tab when clicked in presentation mode.
+Select text and press `Ctrl+K` to open the **Command Palette**, then choose **Insert Link** to add a hyperlink (in NavSlides, `Ctrl+K` opens the Command Palette even while editing rich text rather than opening a link dialog directly, and there is no separate ribbon link button). Links open in a new tab when clicked in presentation mode.
 
 ## Inline math
 
-Type a LaTeX expression surrounded by `$` signs inside any text element, or use the toolbar's **math** (∑) button:
+Text boxes render inline LaTeX math nodes via **KaTeX** inside TipTap rich text (`<span data-math-latex="...">`):
 
-- `$E = mc^2$` renders inline as $E = mc^2$
-- Inline math is rendered via KaTeX
-
-::: tip
-For full display-math equations or TikZ diagrams, use a dedicated **LaTeX block** element instead. See [LaTeX & Math](/features/latex) for details.
-:::
+- Click any rendered inline math node while editing a text box to edit its LaTeX expression inline (`Enter` commits, `Escape` cancels).
+- For new slide equations, display math, or TikZ diagrams, insert a dedicated **LaTeX / TikZ** block via **Insert → Content → Add LaTeX / TikZ** (`Σ`). See [LaTeX & Math](/features/latex) for details.

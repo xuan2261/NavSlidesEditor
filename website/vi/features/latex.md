@@ -4,10 +4,11 @@ NavSlides Editor cung cấp hỗ trợ hạng nhất cho ký hiệu toán học 
 
 ## Chèn một khối LaTeX
 
-1. Nhấp chuột phải vào vùng canvas của slide và chọn **Insert → LaTeX**, hoặc dùng nút **Insert** trên thanh công cụ.
-2. Một phần tử LaTeX được đặt trên slide, và **bảng trình chỉnh sửa LaTeX** mở ra bên phải.
-3. Gõ mã nguồn LaTeX vào khung bên trái; khung bên phải hiển thị một **bản xem trước trực tiếp** cập nhật khi bạn gõ.
-4. Nhấp vào nơi khác trên slide để đóng trình chỉnh sửa và thấy kết quả kết xuất cuối cùng được nhúng vào slide của bạn.
+1. Trên tab dải lệnh **Insert**, nhấp **Add LaTeX / TikZ** (`Σ`) — hoặc nhấp chuột phải vào vùng canvas của slide rồi chọn **Insert → LaTeX**, hay nhấn **Edit LaTeX / TikZ** trong bảng thuộc tính của phần tử đã chọn.
+2. Một **hộp thoại modal chia đôi khung căn giữa** (`LaTeX / TikZ`) sẽ mở ra:
+   - **Bên trái**: bảng ký hiệu nhanh (symbol palette) và vùng nhập mã nguồn LaTeX / TikZ kèm kiểm tra cú pháp tức thì.
+   - **Bên phải**: khung **xem trước trực tiếp** cập nhật ngay khi bạn gõ.
+3. Nhấn **Apply** để lưu và nhúng kết quả kết xuất lên slide của bạn, hoặc nhấn **Cancel** (hay `Escape`) để đóng hộp thoại mà không lưu thay đổi.
 
 ::: tip
 Bạn có thể thay đổi kích thước và di chuyển khối LaTeX giống như bất kỳ phần tử nào khác — kéo để di chuyển, kéo các góc để điều chỉnh tỷ lệ.
@@ -85,26 +86,24 @@ Kết xuất TikZ dùng WebAssembly và có thể mất một chút thời gian 
 
 ## Math nội dòng trong phần tử văn bản
 
-Bên trong bất kỳ **phần tử văn bản** nào, bạn có thể chèn math nội dòng bằng dấu đô-la:
+Phần tử văn bản hỗ trợ các nút toán nội dòng KaTeX (`MathNode` trong TipTap, lưu dưới dạng `<span data-math-latex="...">`):
 
-- Gõ `$f(x) = x^2$` để kết xuất $f(x) = x^2$ nội dòng cùng văn bản xung quanh.
-- Dùng `$$...$$` cho một phương trình kiểu display được căn giữa trong khối văn bản.
-
-Math nội dòng được kết xuất qua **KaTeX** tự động khi bạn thoát khỏi trình chỉnh sửa văn bản.
+- Khi đang chỉnh sửa văn bản, nhấp vào một nút toán nội dòng đã hiển thị để sửa mã LaTeX ngay tại chỗ (`Enter` để áp dụng, `Escape` để hủy).
+- Việc gõ cặp dấu `$...$` thông thường không tự chuyển thành nút toán; để tạo phương trình mới hoặc công thức dạng khối căn giữa, hãy dùng **Insert → Content → Add LaTeX / TikZ** (`Σ`) hoặc trình chỉnh sửa cấu trúc công thức đối với công thức nhập từ PowerPoint.
 
 ## Các gói và lệnh KaTeX thông dụng
 
 KaTeX hỗ trợ một tập con lớn của LaTeX. Các lệnh thường dùng:
 
-| Lệnh | Kết quả |
-|---|---|
-| `\frac{a}{b}` | Phân số |
-| `\sqrt{x}` | Căn bậc hai |
-| `\vec{v}`, `\mathbf{v}` | Ký hiệu vector |
-| `\hat{x}`, `\tilde{x}` | Dấu phụ (accent) |
-| `\text{word}` | Văn bản bên trong math |
-| `\begin{pmatrix}...\end{pmatrix}` | Ma trận |
-| `\left( ... \right)` | Dấu ngoặc tự động co giãn |
+| Lệnh                              | Kết quả                   |
+| --------------------------------- | ------------------------- |
+| `\frac{a}{b}`                     | Phân số                   |
+| `\sqrt{x}`                        | Căn bậc hai               |
+| `\vec{v}`, `\mathbf{v}`           | Ký hiệu vector            |
+| `\hat{x}`, `\tilde{x}`            | Dấu phụ (accent)          |
+| `\text{word}`                     | Văn bản bên trong math    |
+| `\begin{pmatrix}...\end{pmatrix}` | Ma trận                   |
+| `\left( ... \right)`              | Dấu ngoặc tự động co giãn |
 
 Xem [bảng hỗ trợ KaTeX](https://katex.org/docs/support_table.html) đầy đủ để có tài liệu tham khảo hoàn chỉnh.
 
@@ -116,5 +115,5 @@ Kiểm tra mã nguồn LaTeX để tìm lỗi cú pháp — thiếu `\end{}`, d�
 **Kết quả TikZ trống**
 Đảm bảo bạn có một khối `\begin{tikzpicture}...\end{tikzpicture}`. Một số thư viện PGF (ví dụ `tikz-cd`) có thể không có sẵn trong TikZJax.
 
-**Math nội dòng không kết xuất**
-Thoát khỏi trình chỉnh sửa văn bản (nhấn `Escape`) — math nội dòng kết xuất sau khi bạn hoàn tất chỉnh sửa.
+**Biểu thức math nội dòng chưa cập nhật**
+Nhấp vào nút toán nội dòng, sửa mã trong ô nhập tại chỗ và nhấn `Enter` (nhấn `Escape` sẽ hủy thay đổi). Nếu cần khối phương trình mới, chèn qua **Insert → Content → Add LaTeX / TikZ**.

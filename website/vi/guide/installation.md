@@ -49,46 +49,54 @@ response dùng CSP sandbox, `nosniff` và resource policy cùng origin.
 ### Các lệnh Docker hữu ích
 
 ```bash
-# Start in background
+# Khởi chạy ở chế độ nền
 docker compose up -d
 
-# View logs
+# Xem nhật ký (logs)
 docker compose logs -f
 
-# Stop
+# Dừng container
 docker compose down
 
-# Rebuild after pulling updates
+# Build lại sau khi kéo mã nguồn mới
 git pull
 docker compose up -d --build
 ```
 
 ### Lưu trữ dữ liệu bền vững
 
-| Đường dẫn bên trong container | Nội dung lưu trữ |
-|---|---|
-| `/app/server/data` | Dữ liệu bài trình chiếu, package authority, cấu hình và lịch sử |
-| `/app/server/uploads` | Hình ảnh và tài nguyên đã tải lên |
+| Named volume       | Đường dẫn bên trong container | Nội dung lưu trữ                                                |
+| ------------------ | ----------------------------- | --------------------------------------------------------------- |
+| `revealjs-data`    | `/app/server/data`            | Dữ liệu bài trình chiếu, package authority, cấu hình và lịch sử |
+| `revealjs-uploads` | `/app/server/uploads`         | Hình ảnh và tài nguyên đã tải lên                               |
 
-Các thư mục này dùng named volumes trong `docker-compose.yml`, không phải mặc định các thư mục host `./presentations` và `./uploads`. Sao lưu cả hai khi dịch vụ đã dừng để giữ một điểm nhất quán; các entry point là `scripts/backup-docker-volumes.ps1` và `scripts/restore-docker-volumes.ps1`.
+Các named volume và đường dẫn trong container được khai báo trong [`docker-compose.yml`](https://github.com/xuan2261/NavSlidesEditor/blob/main/docker-compose.yml), không mặc định dùng thư mục bind mount `./presentations` hay `./uploads` trên máy chủ. Sao lưu cả hai volume tại cùng một điểm nhất quán khi dịch vụ đã dừng bằng `npm run backup:docker` (`scripts/backup-docker-volumes.ps1`), và khôi phục vào các volume rỗng bằng `npm run restore:docker` (`scripts/restore-docker-volumes.ps1`).
+
+::: warning Lưu ý image & bảo mật container (`release-target-policy-v5`)
+Image Docker dùng nền `node:22.23.3-trixie-slim`. Theo `release-target-policy-v5`, các phát hiện từ bản quét Trivy được đánh dấu ở chế độ `user-risk-accepted` dưới dạng khuyến cáo cho triển khai riêng, một người dùng (không phải chứng nhận đạt chuẩn bảo mật). Hãy kiểm tra `container-trivy.json`, `container-sbom.spdx.json` và `container-supply-chain-receipt.json` đi kèm trước khi triển khai, và đặt lớp xác thực bên ngoài nếu mở ra Internet.
+:::
 
 ---
 
 ## Phương án 2: Ứng dụng desktop (Electron)
 
-Ứng dụng desktop đóng gói trình soạn thảo và máy chủ thành một ứng dụng độc lập — không cần Docker hay Node.js.
+Ứng dụng desktop đóng gói trình soạn thảo và máy chủ thành một ứng dụng độc lập dựa trên **Electron 44.11.5** — không cần Docker hay Node.js.
 
 ### Tải về
 
 Truy cập [trang Releases](https://github.com/xuan2261/NavSlidesEditor/releases) và tải về bản dựng cho nền tảng của bạn:
 
-| Nền tảng | Tệp | Ghi chú |
-|---|---|---|
-| Windows (trình cài đặt) | `NavSlides Editor Setup x.x.x.exe` | Cài vào Program Files và tạo lối tắt trong Start menu |
-| Windows (portable) | `NavSlides Editor x.x.x.exe` | Chạy trực tiếp, không cần cài đặt |
+| Nền tảng                     | Tệp (`v1.18.0`)                     | Ghi chú                                               |
+| ---------------------------- | ----------------------------------- | ----------------------------------------------------- |
+| Windows (trình cài đặt NSIS) | `NavSlides Editor Setup 1.18.0.exe` | Cài vào Program Files và tạo lối tắt trong Start menu |
+| Windows (portable)           | `NavSlides Editor 1.18.0.exe`       | Chạy trực tiếp, không cần cài đặt                     |
+
+::: warning Ký số Windows (Authenticode tùy chọn)
+Ký số Authenticode trên Windows là tùy chọn: khi chưa cấu hình thông tin ký, các bản dựng Windows được phát hành ở chế độ `authenticode-unsigned`. Windows SmartScreen hoặc Defender có thể hiện cảnh báo nhà phát hành không xác định — hãy kiểm tra mã băm SHA-256 và xác minh nguồn gốc SLSA từ GitHub Actions bằng `gh attestation verify` trước khi chạy.
+:::
 
 ::: tip Linux & macOS
-Các gói Linux và macOS dựng sẵn chưa được phát hành. Bạn có thể tự build từ mã nguồn — xem [Build từ mã nguồn](/vi/develop/building-from-source) (`npm run electron:build:linux` hoặc `electron:build:mac`).
+Các gói dựng sẵn cho Linux và macOS không được chọn trong luồng phát hành tự động (`not-selected`); đây vẫn là các bản build cục bộ từ mã nguồn. Bạn có thể tự build trên máy — xem [Build từ mã nguồn](/vi/develop/building-from-source) (`npm run electron:build:linux` hoặc `npm run electron:build:mac`).
 :::
 
 ::: tip
@@ -103,7 +111,7 @@ Dành cho nhà phát triển hoặc bất kỳ ai muốn tùy biến trình so�
 
 ### Yêu cầu trước
 
-- Node.js >=22.22.2, >=24.15.0 hoặc >=26 và npm. CI và image container Debian Trixie Slim khóa Node.js 22.23.3. Xem [`runtime-versions.json`](https://github.com/xuan2261/NavSlidesEditor/blob/master/runtime-versions.json) để đối chiếu phiên bản khóa trong mã nguồn, không phải bằng chứng qualification hay phát hành.
+- Node.js >=22.22.2, >=24.15.0 hoặc >=26 và npm. CI và image container Debian Trixie Slim khóa Node.js 22.23.3. Xem [`runtime-versions.json`](https://github.com/xuan2261/NavSlidesEditor/blob/main/runtime-versions.json) để đối chiếu phiên bản khóa trong mã nguồn, không phải bằng chứng qualification hay phát hành.
 
 ### Các bước
 

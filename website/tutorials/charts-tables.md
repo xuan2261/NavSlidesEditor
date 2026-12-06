@@ -2,15 +2,16 @@
 
 ## Charts
 
-Insert data visualizations directly on your slides.
+Insert data visualizations directly on your slides and edit them live in the **Properties Panel**.
 
-1. Click the **Chart** button in the toolbar.
-2. A chart element appears. Double-click to edit the data.
-3. Choose the chart type: **Bar**, **Line**, **Pie**, or **Doughnut**.
-4. Edit labels and datasets in the data table.
-5. Click **Apply**.
+1. Open the **Insert** ribbon tab and click **Chart** (under **Content**).
+2. A chart element appears on the slide. Select it to configure everything in the right **Properties Panel**:
+   - **Chart Type** (also available in the contextual **Chart Design** ribbon tab): choose from **6 chart types** — **Bar**, **Line**, **Pie**, **Doughnut**, **Radar**, or **Polar Area**.
+   - **Styling & layout**: toggle **Fill area under line** (for Line charts) or **Stacked**, choose **Legend** position (`right`, `left`, `top`, `bottom`, `topRight`), and set **Category axis title** / **Value axis title**.
+   - **Labels (comma-separated)**: edit the category labels.
+   - **Series**: for each dataset, edit **Series Label**, **Values (comma-separated)**, and **Color**, or click **Add Series** / **Remove** to manage multiple series.
 
-Charts are rendered with Chart.js and update live as you change the data.
+Charts are rendered with Chart.js and update live on the slide as you type.
 
 ![A bar chart element on a slide with the Design ribbon open](/img/editor-chart-element.png)
 
@@ -22,14 +23,13 @@ Charts are rendered with Chart.js and update live as you change the data.
 
 ## Tables
 
-1. Click the **Table** button in the toolbar.
-2. A table element appears with default dimensions. Double-click to edit.
-3. Click any cell to type content.
-4. In the right panel, configure:
-   - **Rows / Columns** — add or remove
-   - **Header row** — toggle header styling
-   - **Colors** — header background, cell background, border color, text color
-   - **Font size** and **cell padding**
+1. Open the **Insert** ribbon tab and click **Table** (under **Content**), then select dimensions (up to `6×8`) in the size picker.
+2. Double-click the table on the canvas to edit cells directly, or edit cell text under **Edit Cells** in the right **Properties Panel**.
+3. In the right **Properties Panel** (and **R** / **C** inputs in the contextual **Table Design** ribbon tab), configure:
+   - **+Row / -Row / +Col / -Col** — add or remove rows and columns
+   - **Header row** — toggle header row styling
+   - **Colors & borders** — **Header BG**, **Header Text**, **Text Color**, **Border** color, and **Border Style** (`solid`, `dashed`, `dotted`, `double`)
+   - **Font Size** (`8–32`) and per-cell **Cell BG**, **Cell Text**, **Cell Bold**, **Cell Align**, **Cell VAlign**, merge controls, and cell padding/insets
 
 ### Example output
 

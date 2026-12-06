@@ -30,6 +30,11 @@ separate fidelity choices:
 - Validated edited export is capability-dependent and does not itself prove
   PowerPoint visual parity. Use **Download Original** whenever recovery of the
   uploaded package is the goal.
+- **v1.18.0 qualification boundary (`release-target-policy-v5`)**: PPTX import and
+  export in `v1.18.0` are qualified by the automated Linux importer corpus and
+  browser suite only. Both `officecli-physical` and `fidelity-powerpoint` gates
+  are `not-selected` in release automation, so no physical OfficeCLI or
+  Microsoft PowerPoint pixel-parity is claimed.
 
 Detailed recovery, qualification, and evidence boundaries are maintained in
-[Export Fidelity and Known Limitations](https://github.com/xuan2261/NavSlidesEditor/blob/master/docs/export-fidelity-and-limits.md).
+[Export Fidelity and Known Limitations](https://github.com/xuan2261/NavSlidesEditor/blob/main/docs/export-fidelity-and-limits.md).

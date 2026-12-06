@@ -21,7 +21,7 @@ features:
   - title: Trình chiếu trực tiếp
     details: Trình chiếu thời gian thực cho nhiều người xem qua Socket.IO, với chế độ điều khiển từ xa và chế độ xem dành cho người trình bày.
   - title: Chế độ trò chơi
-    details: Tổ chức các bài đố tương tác với khán giả, vận hành bởi cùng một bộ máy slide.
+    details: Tổ chức 20 loại game tương tác chuẩn với khán giả (chế độ trực tiếp và trò chơi lớp học cục bộ bao gồm Duel Quiz), vận hành bởi cùng một bộ máy slide.
   - title: Nhập / Xuất PPTX
     details: Nhập bộ slide PowerPoint, khôi phục tệp gốc đã xác minh và chọn rõ giữa xuất phiên bản chỉnh sửa đã xác thực hoặc tạo PPTX dựng lại.
   - title: Soạn thảo có hỗ trợ AI

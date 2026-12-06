@@ -4,11 +4,11 @@
 
 Chèn các trực quan hóa dữ liệu trực tiếp lên slide của bạn.
 
-1. Nhấn nút **Chart** trên thanh công cụ.
-2. Một phần tử biểu đồ xuất hiện. Nhấn đúp để chỉnh sửa dữ liệu.
-3. Chọn loại biểu đồ: **Bar**, **Line**, **Pie**, hoặc **Doughnut**.
-4. Chỉnh sửa nhãn và bộ dữ liệu trong bảng dữ liệu.
-5. Nhấn **Apply**.
+1. Chọn **Insert → Content → Chart** trên dải lệnh (ribbon).
+2. Một phần tử biểu đồ xuất hiện trên slide. Chọn phần tử để chỉnh sửa trực tiếp dữ liệu và kiểu dáng trong **Properties Panel** bên phải (mọi thay đổi cập nhật ngay lập tức mà không cần mở modal hay nhấn Apply).
+3. Chọn **Chart Type** từ **6 loại biểu đồ**: **Bar**, **Line**, **Pie**, **Doughnut**, **Radar**, hoặc **Polar Area**.
+4. Nhập danh sách nhãn trục phân loại vào ô **Labels** (phân tách bằng dấu phẩy).
+5. Với từng chuỗi dữ liệu, chỉnh **Series Label**, nhập danh sách số ở ô **Values** (phân tách bằng dấu phẩy), và chọn **Color**; nhấn **Add Series** để thêm chuỗi hoặc **Remove** để xóa bớt chuỗi. Bạn cũng có thể bật **Stacked**, **Fill area under line** (với biểu đồ Line), đặt vị trí **Legend**, và nhập tiêu đề trục.
 
 Biểu đồ được hiển thị bằng Chart.js và cập nhật trực tiếp khi bạn thay đổi dữ liệu.
 
@@ -22,14 +22,13 @@ Biểu đồ được hiển thị bằng Chart.js và cập nhật trực tiế
 
 ## Bảng
 
-1. Nhấn nút **Table** trên thanh công cụ.
-2. Một phần tử bảng xuất hiện với kích thước mặc định. Nhấn đúp để chỉnh sửa.
-3. Nhấn vào bất kỳ ô nào để gõ nội dung.
-4. Trong bảng bên phải, cấu hình:
-   - **Rows / Columns** — thêm hoặc xóa
+1. Chọn **Insert → Content → Table** trên dải lệnh và kéo chọn số hàng × cột mong muốn.
+2. Một phần tử bảng xuất hiện trên slide. Nhấn đúp để chỉnh sửa trực tiếp trên slide hoặc chỉnh từng ô trong mục **Edit Cells** của **Properties Panel**.
+3. Trong **Properties Panel**, cấu hình:
+   - **+Row / -Row / +Col / -Col** — thêm hoặc xóa hàng và cột
    - **Header row** — bật/tắt kiểu dáng hàng tiêu đề
-   - **Colors** — nền tiêu đề, nền ô, màu đường viền, màu chữ
-   - **Font size** và **cell padding**
+   - **Colors & Border** — nền tiêu đề (`Header BG`), chữ tiêu đề (`Header Text`), màu chữ, màu đường viền và kiểu viền
+   - **Font Size**, căn lề từng ô, khoảng đệm ô (`cell padding`) và gộp/tách ô
 
 ### Kết quả mẫu
 

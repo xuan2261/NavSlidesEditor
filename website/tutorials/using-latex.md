@@ -6,12 +6,12 @@ This tutorial is a deep dive into writing mathematical notation and diagrams in 
 
 A **LaTeX block** is a dedicated slide element for display math and diagrams.
 
-1. Right-click anywhere on the slide canvas.
-2. Choose **Insert → LaTeX** from the context menu.
-3. A LaTeX element is placed on the slide and the **LaTeX editor panel** opens on the right side.
-4. The panel has two panes: the left pane is the editor, the right pane is a live preview.
+1. Open the **Insert** ribbon tab and click **Add LaTeX / TikZ** (`Σ`, under **Content**).
+2. A LaTeX element is placed on the slide and the centered split-pane **LaTeX / TikZ** modal dialog opens.
+3. On the **left**, use the **Symbols** & **Templates** palette and type in the **LaTeX source** editor (with live syntax feedback below); the **right** pane displays a live preview.
+4. Click **Apply** to save your changes, or **Cancel** to close without saving.
 
-You can move and resize the LaTeX block like any other element after closing the panel.
+To edit the block later, double-click the LaTeX element on the canvas or click **Edit LaTeX / TikZ** in the right **Properties Panel** (where you can also adjust **Font Size** and **Color**). You can move and resize the LaTeX block like any other element.
 
 ## 2. Writing display math
 
@@ -107,25 +107,23 @@ TikZJax runs in the browser using WebAssembly. Use a `tikzpicture` environment:
 
 ## 4. Inline math in text elements
 
-Inside any **text box**, surround expressions with `$...$`:
+Text boxes support KaTeX inline math nodes (`MathNode` in TipTap, stored as `<span data-math-latex="...">`):
 
-- `The variance is $\sigma^2 = \frac{1}{N}\sum_i (x_i - \mu)^2$.`
-- `Set $\alpha = 0.05$ for a 95% confidence interval.`
-
-Inline math renders via KaTeX when you exit the text editor (press `Escape`).
+- Click a rendered math node inside a text box to edit its LaTeX source inline (`Enter` commits, `Escape` cancels).
+- Typing plain `$...$` delimiters does not auto-convert plain text into math; to create a new equation or TikZ block, use **Insert → Content → Add LaTeX / TikZ** (`Σ`) (or use the Properties Panel equation structure editor for imported PowerPoint equations).
 
 ## 5. Common KaTeX packages and commands
 
 KaTeX ships with built-in support for the most common LaTeX packages. A selection:
 
-| Package / feature | Example |
-|---|---|
-| `amsmath` | `\begin{align}`, `\begin{cases}`, `\text{}` |
-| `amssymb` | `\mathbb{R}`, `\mathcal{L}`, `\varnothing` |
-| `boldsymbol` | `\boldsymbol{\theta}`, `\boldsymbol{\mu}` |
-| `physics` (partial) | `\bra{}`, `\ket{}`, `\braket{}` |
-| `cancel` | `\cancel{x}`, `\bcancel{x}` |
-| `color` | `\color{red}{x}` |
+| Package / feature   | Example                                     |
+| ------------------- | ------------------------------------------- |
+| `amsmath`           | `\begin{align}`, `\begin{cases}`, `\text{}` |
+| `amssymb`           | `\mathbb{R}`, `\mathcal{L}`, `\varnothing`  |
+| `boldsymbol`        | `\boldsymbol{\theta}`, `\boldsymbol{\mu}`   |
+| `physics` (partial) | `\bra{}`, `\ket{}`, `\braket{}`             |
+| `cancel`            | `\cancel{x}`, `\bcancel{x}`                 |
+| `color`             | `\color{red}{x}`                            |
 
 See the [KaTeX support table](https://katex.org/docs/support_table.html) for a full list of supported functions.
 
@@ -138,8 +136,9 @@ The command is not supported by KaTeX. Check the KaTeX support table and find an
 The LaTeX block element is too small. Resize it by dragging the corner handles.
 
 **TikZ diagram is blank (no output, no error)**
+
 - Make sure you have `\begin{tikzpicture}` and `\end{tikzpicture}`.
 - Some TikZ libraries (`tikz-cd`, `pgfplots`) may not be available in TikZJax. Try removing `\usetikzlibrary{...}` calls if you added any — basic TikZ works without them.
 
-**Inline math not rendering after typing**
-Press `Escape` to exit the text editor first. Inline math only renders in view mode.
+**Inline math edit did not apply**
+Press `Enter` after editing an inline math node's expression (pressing `Escape` cancels the edit). For brand-new equations on a slide, use **Insert → Content → Add LaTeX / TikZ** (`Σ`).

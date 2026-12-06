@@ -1,38 +1,45 @@
 # Video & Audio
 
-## Video
+This tutorial covers adding video and audio elements, configuring playback and trim controls, and attaching accessibility tracks.
 
-### From a URL
+## Inserting video and audio
 
-1. Click the **Video** button in the toolbar.
-2. Paste a video URL (MP4, WebM, or Ogg).
-3. The video element appears on the slide with playback controls.
+Open the **Insert** ribbon tab and locate the **Media** section:
 
-### By uploading
+- **Video from URL:** Click **Add video from URL** (video icon) and paste an HTTP(S), project-relative, upload, or video data URL.
+- **Upload Video or Audio:** Click **Audio / Upload** (music icon) and select an audio or video file (`audio/*` or `video/*`) from your computer. It uploads to the server and inserts a Video or Audio element on the slide.
+- **Reuse existing media:** Click **Open media library** or **Open file browser** to insert previously uploaded files.
 
-1. Click the upload arrow next to the Video button.
-2. Select a video file from your computer.
-3. The file is uploaded to the server and embedded on the slide.
+You can also update the **Source URL** anytime in the right **Properties Panel** or the contextual **Media** ribbon tab.
 
-### Video properties
+## Video properties
 
-Select the video element to configure in the right panel:
+Select a video element to configure video-specific options in the right **Properties Panel**:
 
-- **Controls** — show/hide playback controls
-- **Autoplay** — start playback when the slide becomes active
-- **Loop** — repeat when finished
-- **Muted** — start with audio muted (required for autoplay in most browsers)
-- **Object Fit** — `contain` or `cover`
-- **Poster** — a thumbnail image shown before playback starts
+- **Source URL** — media path or URL
+- **Poster Image URL** — thumbnail image shown before playback starts
+- **Object Fit** — `contain`, `cover`, `fill`, or `none`
+
+## Playback & trim controls
+
+Both video and audio elements support the following controls in the right **Properties Panel**:
+
+- **Start Time** / **End Time** — trim playback range in seconds (set **End Time** to `0` for no end limit)
+- **Playback Speed** — adjust rate from `0.25x` to `4x` (in `0.25` steps)
+- **Volume** — set default volume from `0` to `1` (in `0.05` steps)
+- **Show controls** — show or hide native playback controls
+- **Autoplay** — start playback automatically when the slide becomes active
+- **Loop** — repeat playback when finished
+- **Muted** — start with audio muted
 
 ::: tip
-For autoplay to work in most browsers, you need to also enable **Muted**. Browsers block unmuted autoplay to prevent unwanted audio.
+For autoplay to work in most browsers, you also need to enable **Muted**. Browsers block unmuted autoplay to prevent unwanted audio.
 :::
 
-## Audio
+## Accessibility
 
-1. Click the **Audio** button in the toolbar (under the media section).
-2. Enter an audio file URL or upload a file.
-3. An audio player element appears on the slide.
+Under **Accessibility** in the right **Properties Panel**, both video and audio elements support:
 
-Audio elements support the same controls, autoplay, loop, and muted options as video.
+- **Transcript** — text transcript associated with the media element
+- **Audio description** — descriptive text for visual content
+- **Caption tracks** — click **Add track** to attach WebVTT caption/subtitle files with **Track URL**, **Language**, **Label**, **kind** (`captions`, `subtitles`, `descriptions`, `chapters`, `metadata`), and **Default track** toggles, plus **Up** / **Down** / **Remove** controls.

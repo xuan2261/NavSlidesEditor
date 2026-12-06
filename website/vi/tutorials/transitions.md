@@ -1,51 +1,37 @@
 # Chuyển Cảnh
 
-Kiểm soát cách các slide thay đổi trong khi trình chiếu.
+Kiểm soát cách các slide chuyển tiếp trong khi trình chiếu.
 
-## Chuyển cảnh tích hợp sẵn
+## 6 chuyển cảnh tích hợp sẵn
 
-Đặt chuyển cảnh toàn cục trong thanh công cụ của trình soạn ở mục **Transition**:
+Mở tab **Transitions** trên dải lệnh (ribbon) và chọn kiểu chuyển cảnh trong nhóm **Transition**:
 
-| Chuyển cảnh | Mô tả |
-|-----------|-------------|
-| None | Chuyển tức thì |
-| Fade | Mờ chéo giữa các slide |
-| Slide | Các slide trượt theo chiều ngang |
-| Convex | Xoay lồi 3D |
-| Concave | Xoay lõm 3D |
-| Zoom | Phóng to/thu nhỏ |
+| Chuyển cảnh | Mô tả                            |
+| ----------- | -------------------------------- |
+| `none`      | Chuyển tức thì, không hiệu ứng   |
+| `fade`      | Mờ chéo giữa các slide           |
+| `slide`     | Các slide trượt theo chiều ngang |
+| `convex`    | Xoay lồi 3D                      |
+| `concave`   | Xoay lõm 3D                      |
+| `zoom`      | Phóng to / thu nhỏ               |
 
-Bạn cũng có thể đặt một **chuyển cảnh riêng cho từng slide** trong bảng bên phải ở mục **Slide transition**, ghi đè lên mặc định toàn cục.
+Khi đang chọn một slide, việc chọn chuyển cảnh trong nhóm **Transition** sẽ áp dụng **riêng cho slide đó** (ghi đè mặc định toàn bài trình chiếu). Nhấn nút đặt lại (**Use presentation default**) ngay bên cạnh nếu bạn muốn slide quay lại dùng mặc định chung.
 
-## Differential Rotation
+## Hướng, thời lượng, tốc độ và tự động chuyển (`Auto-Advance`)
 
-Một chuyển cảnh tùy chỉnh lấy cảm hứng từ vật lý, trong đó các dải ngang quét qua ở các tốc độ khác nhau — nhanh ở trung tâm (xích đạo), chậm ở các rìa (cực) — mô phỏng cách các ngôi sao xoay.
+Tất cả các điều khiển chuyển cảnh nằm ngay trên tab **Transitions** của dải lệnh:
 
-1. Đặt chuyển cảnh thành **Differential Rotation** (toàn cục hoặc cho từng slide).
-2. Trong chế độ trình chiếu, chuyển sang slide tiếp theo sẽ kích hoạt hiệu ứng cắt trượt.
+- **Hướng và thời lượng riêng của slide (nhóm `Slide`)**:
+  - **Direction**: chọn hướng chuyển cảnh cho slide hiện tại (`default`, `left`, `right`, `up`, `down`).
+  - **Duration**: nhập thời lượng tùy chỉnh từ `0` đến `10000 ms`.
+- **Tốc độ chung (nhóm `Speed`)**: chọn **Default** (thời gian chuẩn), **Fast** (nhanh), hoặc **Slow** (chậm rãi).
+- **Tự động chuyển slide (nhóm `Auto-Advance`)**: bật **On/Off** để tự động chuyển sang slide tiếp theo và đặt khoảng thời gian chờ từ `1` đến `120 sec`.
+- **Xem trước (nhóm `Preview`)**: nhấn **Preview** để xem thử hiệu ứng chuyển cảnh của slide hiện tại.
 
-### Cách hoạt động
+## Auto-Animate
 
-16 dải ngang phủ kín màn hình, mỗi dải trượt ra với vận tốc không đổi tỉ lệ với cos²(vĩ độ). Các đường phân cách mỏng theo màu chủ đạo Bauhaus (đỏ, lam, vàng) đánh dấu ranh giới các dải. Hiệu ứng chạy ~1,4 giây cho dải chậm nhất.
+Để tạo hiệu ứng biến hình mượt mà (morph) giữa hai slide liên tiếp:
 
-### Kết quả mẫu
-
-<div style="border: 1px solid #333; border-radius: 8px; overflow: hidden; margin: 16px 0;">
-  <iframe src="/NavSlidesEditor/demos/dr-transition.html" style="width:100%;height:240px;border:none"></iframe>
-</div>
-
-## Tốc độ chuyển cảnh
-
-Đối với bất kỳ chuyển cảnh nào, đặt tốc độ trong bảng bên phải:
-
-- **Fast** — chuyển cảnh nhanh cho nhịp độ nhanh
-- **Default** — thời gian chuẩn
-- **Slow** — chuyển cảnh chậm rãi, kịch tính
-
-## Auto-animate
-
-Để có chuyển cảnh biến hình giữa các slide:
-
-1. Trong bảng bên phải, bật **Auto-Animate** trên slide.
-2. Nhân đôi slide và sắp xếp lại các phần tử.
-3. Các phần tử có cùng `data-id` (được gán tự động) sẽ biến hình mượt mà giữa các vị trí, kích thước, và kiểu dáng.
+1. Trong **Slide Panel** bên trái, nhấp chuột phải vào ảnh thu nhỏ của slide và chọn **Enable Auto-Animate** (chọn lại **Disable Auto-Animate** khi muốn tắt).
+2. Nhân đôi slide (nhấp chuột phải vào ảnh thu nhỏ → **Duplicate**) và sắp xếp lại vị trí, kích thước hoặc kiểu dáng các phần tử trên slide kế tiếp.
+3. Các phần tử giữ nguyên `data-id` khớp nhau giữa hai slide sẽ tự động biến hình mượt mà khi trình chiếu.

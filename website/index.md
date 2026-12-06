@@ -21,7 +21,7 @@ features:
   - title: Live Presentations
     details: Real-time multi-viewer presentations over Socket.IO with remote-control and speaker-view modes.
   - title: Game Mode
-    details: Run audience-interaction quizzes powered by the same slide engine.
+    details: Run 20 canonical game subtypes — live multiplayer activities and local classroom games including Duel Quiz — powered by the same slide engine.
   - title: PPTX Import / Export
     details: Import PowerPoint decks, recover verified originals, and choose clearly between validated edited export and reconstructed PPTX generation.
   - title: AI-Assisted Authoring

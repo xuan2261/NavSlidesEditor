@@ -4,45 +4,44 @@ NavSlides Editor cung cấp sẵn một bộ hình khối vector mà bạn có t
 
 ## Chèn một hình khối
 
-1. Nhấp chuột phải vào vùng canvas của slide và chọn **Insert → Shape**, hoặc nhấp nút **Shape** trên thanh công cụ Insert.
-2. Một menu con hiển thị các loại hình khối có sẵn:
-   - **Rectangle** — hộp tô màu hoặc viền; hỗ trợ bo góc
-   - **Ellipse / Circle** — hình bầu dục hoặc hình tròn hoàn hảo (giữ `Shift` khi kéo để ràng buộc thành hình tròn)
-   - **Line** — đường thẳng với đầu mũi tên tùy chọn ở hai đầu
-   - **Arrow** — mũi tên một đầu hoặc hai đầu
-   - **Triangle** — tam giác đều, vuông hoặc cân
-   - **Star** — ngôi sao 4, 5 hoặc 6 cánh
+1. Nhấp chuột phải vào vùng canvas của slide và chọn **Insert → Shape**, hoặc nhấp nút **Shapes** trên dải lệnh **Insert**.
+2. Thư viện hiển thị **15 hình khối** được chia thành **4 nhóm**:
+   - **Hình học (Geometric)**: Hình chữ nhật (`Rectangle`), Hình chữ nhật bo góc (`Rounded Rect`), Hình tròn (`Circle`), Tam giác (`Triangle`), Hình thoi (`Diamond`), Lục giác (`Hexagon`), Ngũ giác (`Pentagon`)
+   - **Điều hướng (Directional)**: Mũi tên phải (`Arrow Right`), Đường thẳng (`Line`)
+   - **Tự nhiên (Organic)**: Đám mây (`Cloud`), Ngôi sao (`Star`), Dấu ngoặc (`Bracket`)
+   - **3D**: Hình trụ (`Cylinder`), Hình bình hành (`Parallelogram`), Hình thang (`Trapezoid`)
 
-3. Nhấp vào hình khối mong muốn. Nó sẽ được đặt ở giữa slide.
+3. Nhấp vào hình khối mong muốn. Nó sẽ được đặt lên slide.
 
 ## Thay đổi kích thước và định vị
 
 - **Kéo** phần tử để di chuyển vị trí.
 - **Kéo một tay nắm ở góc** để thay đổi kích thước (giữ `Shift` để khóa tỷ lệ khung hình).
 - **Kéo tay nắm xoay** (vòng tròn phía trên phần tử) để xoay; giữ `Shift` để bắt theo bước 15°.
-- Dùng bảng **Position & Size** bên phải để nhập giá trị pixel chính xác cho X, Y, chiều rộng và chiều cao.
+- Dùng bảng thuộc tính bên phải để nhập giá trị pixel chính xác cho X, Y, chiều rộng, chiều cao và góc xoay.
 
 ## Tạo kiểu cho hình khối
 
-Khi một hình khối được chọn, bảng bên phải hiển thị các tùy chọn tạo kiểu:
+Khi một hình khối được chọn, bảng thuộc tính bên phải hiển thị các tùy chọn tạo kiểu:
 
-| Thuộc tính | Tùy chọn |
-|---|---|
-| Màu tô | Đặc, gradient (tuyến tính hoặc tỏa tròn), hoặc không (trong suốt) |
-| Màu viền | Bất kỳ màu nào, hoặc không |
-| Độ rộng viền | 0–20 px |
-| Kiểu viền | Đặc, gạch nét, chấm |
-| Bán kính bo góc | 0–50 px (chỉ áp dụng cho hình chữ nhật) |
-| Độ mờ | 0–100% |
-| Đổ bóng | Độ lệch, độ nhòe và màu |
+| Thuộc tính                        | Tùy chọn                                                                    |
+| --------------------------------- | --------------------------------------------------------------------------- |
+| Màu tô (`Fill`)                   | Màu đặc hoặc không (trong suốt; hình khối nhập từ PPTX còn hỗ trợ gradient) |
+| Màu viền (`Stroke Color`)         | Bất kỳ màu nào, hoặc `none`                                                 |
+| Độ rộng viền (`Stroke Width`)     | `0–20 px`                                                                   |
+| Bán kính bo góc (`Corner Radius`) | `0–100 px` (cho `Rectangle` và `Rounded Rect`)                              |
+| Độ mờ (`Opacity`)                 | `0–100%`                                                                    |
+| Đổ bóng                           | Bật/tắt, độ lệch, độ nhòe và màu trong điều khiển chung của phần tử         |
+| Nhãn văn bản                      | Nhập chữ bên trong hình khối kèm cỡ chữ và màu chữ                          |
 
-## Tùy chọn cho đường thẳng và mũi tên
+## Tùy chọn cho đường thẳng và Smart Connector
 
-Đối với phần tử **Line** và **Arrow**:
+Đối với phần tử **Line** (được chèn từ nhóm Điều hướng hoặc nút **Line** / **Arrow** trên dải lệnh **Insert**):
 
-- Đặt kiểu đầu mũi tên ở điểm **đầu** và **cuối**: không có, mũi tên hở, mũi tên đặc, hình tròn
-- Đặt **độ rộng nét** và **kiểu nét** (đặc, gạch nét)
-- Đường thẳng sẽ bắt theo các góc 45° khi bạn giữ `Shift` lúc vẽ
+- **Đầu mũi tên (`Start Marker` & `End Marker`)**: `None`, `Arrow`, `Circle`, `Square`, `Diamond`
+- **Độ rộng nét (`1–20 px`)** và **kiểu nét (`Line Style`)**: `Solid`, `Dashed`, `Long Dashed`, `Dotted`
+- **Smart Connector (`Connector attachments`)**: gắn điểm đầu (`Start`) và điểm cuối (`End`) vào các phần tử khác trên cùng slide theo 9 điểm neo (`Center`, `Top`, `Top right`, `Right`, `Bottom right`, `Bottom`, `Bottom left`, `Left`, `Top left`), hoặc chọn `Free endpoint` để đặt tự do
+- Đường thẳng sẽ bắt theo các góc 45° khi bạn giữ `Shift` lúc kéo/chỉnh sửa
 
 ## Phân lớp
 

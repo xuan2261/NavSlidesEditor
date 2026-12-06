@@ -1,6 +1,6 @@
 # Đóng góp
 
-Các quy ước khi đóng góp cho NavSlides Editor. Tài liệu tham khảo nội bộ là [`docs/code-standards.md`](https://github.com/xuan2261/NavSlidesEditor/blob/master/docs/code-standards.md).
+Các quy ước khi đóng góp cho NavSlides Editor. Tài liệu tham khảo nội bộ là [`docs/code-standards.md`](https://github.com/xuan2261/NavSlidesEditor/blob/main/docs/code-standards.md).
 
 ## Phong cách mã nguồn
 
@@ -21,12 +21,12 @@ Bất kỳ logic nào được dùng bởi cả client lẫn server đều thu�
 
 - Dùng **conventional commits** (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`). Giữ thông điệp tập trung vào thay đổi; không tham chiếu AI.
 - Chạy **lint** trước khi commit: `npm run lint` (và `npm run format` để áp dụng Prettier).
-- Chạy **kiểm thử** trước khi push: `npm run test`. Đừng bỏ qua các bài kiểm thử thất bại để build xanh.
+- Chạy **kiểm thử** trước khi push: `npm run test` (và `npm run docs:verify` khi sửa tài liệu hoặc thông số công khai). Đừng bỏ qua các bài kiểm thử thất bại để build xanh.
 - Không bao giờ commit secrets — `.env`, thông tin đăng nhập, hay token.
 
 ## Giữ tài liệu chính xác
 
-Trang này phản chiếu sản phẩm. Khi bạn thay đổi nhãn UI, phím tắt, số đếm, hay tính năng, hãy cập nhật các trang tương ứng — các bài kiểm thử bảo vệ độ chính xác ghim chặt những dữ kiện dễ sai nhất (loại biểu đồ, số lượng preset, phím tắt trình chiếu). Nếu bạn thay đổi UI trình soạn thảo xuất hiện trong một ảnh chụp màn hình, hãy chạy lại script chụp màn hình để hình ảnh luôn cập nhật.
+Trang này phản chiếu sản phẩm. Khi bạn thay đổi nhãn UI, phím tắt, số đếm, hay tính năng, hãy cập nhật các trang tương ứng — `npm run docs:verify` và các bài kiểm thử bảo vệ độ chính xác bằng Vitest ghim chặt những dữ kiện dễ sai nhất (loại biểu đồ, số lượng preset, phím tắt trình chiếu). Nếu bạn thay đổi UI trình soạn thảo xuất hiện trong một ảnh chụp màn hình, hãy chạy lại script chụp màn hình để hình ảnh luôn cập nhật.
 
 ## Mô hình bảo mật
 
