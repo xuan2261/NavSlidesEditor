@@ -1,66 +1,60 @@
 # Shapes & Elements
 
-NavSlides Editor includes a set of built-in vector shapes that you can place, style, and animate on any slide.
+NavSlides Editor includes 15 built-in vector shapes organized into 4 groups, plus connectors with arrowheads and attachment anchors.
 
 ## Inserting a shape
 
-1. Right-click on the slide canvas and choose **Insert → Shape**, or click the **Shape** button in the Insert toolbar.
-2. A submenu shows the available shape types:
-   - **Rectangle** — filled or outlined box; supports rounded corners
-   - **Ellipse / Circle** — oval or perfect circle (hold `Shift` while dragging to constrain to circle)
-   - **Line** — straight line with optional arrowheads at either end
-   - **Arrow** — single or double-headed arrow
-   - **Triangle** — equilateral, right-angle, or isosceles
-   - **Star** — 4-, 5-, or 6-pointed star
-
-3. Click the desired shape. It is placed at the center of the slide.
+1. Open the **Insert** ribbon tab and click **Shapes** (or right-click the slide canvas and choose **Insert → Shape**).
+2. The shape gallery groups the **15 shapes** into 4 categories:
+   - **Geometric**: **Rectangle**, **Rounded Rectangle** (`Rounded Rect`), **Circle**, **Triangle**, **Diamond**, **Hexagon**, **Pentagon**
+   - **Directional**: **Arrow Right**, **Line**
+   - **Organic**: **Cloud**, **Star**, **Bracket**
+   - **3D**: **Cylinder**, **Parallelogram**, **Trapezoid**
+3. You can also insert **Line** and **Arrow** directly from the **Shapes** section of the **Insert** tab.
+4. Click a shape to place it on the slide.
 
 ## Resizing and positioning
 
 - **Drag** the element to reposition it.
 - **Drag a corner handle** to resize (hold `Shift` to lock aspect ratio).
 - **Drag the rotation handle** (circle above the element) to rotate; hold `Shift` to snap to 15° increments.
-- Use the **Position & Size** panel on the right to enter exact pixel values for X, Y, width, and height.
+- Use the **Position & Size** controls in the Properties Panel or the contextual **Format** (`Shape Format`) ribbon tab to enter exact values for X, Y, width, height, and rotation.
 
 ## Styling shapes
 
-With a shape selected, the right panel shows styling options:
+With a shape selected, the Properties Panel shows styling options:
 
-| Property | Options |
-|---|---|
-| Fill color | Solid, gradient (linear or radial), or none (transparent) |
-| Border color | Any color, or none |
-| Border width | 0–20 px |
-| Border style | Solid, dashed, dotted |
-| Corner radius | 0–50 px (rectangles only) |
-| Opacity | 0–100% |
-| Shadow | Offset, blur, and color |
+| Property      | Options                                                                          |
+| ------------- | -------------------------------------------------------------------------------- |
+| Fill          | Solid color (imported or theme-token shapes can also preserve gradients)         |
+| Stroke Color  | Any color                                                                        |
+| Stroke Width  | 0–20 px                                                                          |
+| Opacity       | 0–100%                                                                           |
+| Corner Radius | 0–100 px (Rectangle and Rounded Rectangle)                                       |
+| Label Text    | Plain text label (with Text Size 8–144 and Text Color) or rich-text label editor |
 
-## Line and arrow options
+## Line, arrow, and Smart Connector options
 
-For **Line** and **Arrow** elements:
+For **Line** elements (including lines inserted with arrowheads):
 
-- Set the **start** and **end** arrowhead style: none, open arrow, filled arrow, circle
-- Set **stroke width** and **stroke style** (solid, dashed)
-- Lines snap to 45° angles when you hold `Shift` while drawing
+- **Line Style** (stroke style): `Solid`, `Dashed`, `Long Dashed`, `Dotted`
+- **Start Marker** and **End Marker** (arrowheads): `None`, `Arrow`, `Circle`, `Square`, `Diamond`
+- **Stroke Color**, **Stroke Width** (1–20 px), and **Opacity** (0–100%)
+- **Connector attachments** (Smart Connectors): attach the **Start** and **End** endpoints to any non-line element on the slide (`Free endpoint` or a target element) using one of 9 anchor points (`Center`, `Top`, `Top right`, `Right`, `Bottom right`, `Bottom`, `Bottom left`, `Left`, `Top left`)
 
 ## Layering
 
-Use the layer controls to adjust the stacking order of overlapping elements:
+Use the arrange controls to adjust the stacking order of overlapping elements:
 
 - **Bring to Front** — move in front of all other elements
 - **Send to Back** — move behind all other elements
-- **Bring Forward** — move up one layer
-- **Send Backward** — move down one layer
+- **Bring Forward** (`Ctrl+]`) — move up one layer
+- **Send Backward** (`Ctrl+[`) — move down one layer
 
-Right-click an element and choose the layer option, or use the toolbar buttons.
+Right-click an element and choose the layer option, or use the **Home** ribbon's **Arrange** controls.
 
 ## Grouping elements
 
 Select multiple elements (click one, then `Shift+click` others, or drag a selection box) and press `Ctrl+G` to group them. A grouped set of elements can be moved and resized as a single unit.
 
 Press `Ctrl+Shift+G` to ungroup.
-
-::: tip
-Groups are useful for building diagrams or slide components that you want to reuse. After grouping, right-click and choose **Save as Template** to add the group to your template library.
-:::

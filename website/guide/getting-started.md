@@ -14,14 +14,14 @@ Unlike editing raw Markdown or HTML reveal.js files, NavSlides Editor lets you:
 ## Key capabilities
 
 - **Rich text formatting** via TipTap: headings, bold/italic/underline, font size & color, highlight, lists, tables, and code blocks
-- **Ribbon UI** — a familiar PowerPoint-style ribbon (Home, Insert, Design, View) with a contextual Format tab that appears when an element is selected; an explicit **More** menu keeps lower-frequency groups reachable at constrained widths
+- **Ribbon UI** — a familiar PowerPoint-style ribbon with 6 permanent tabs (`Home`, `Insert`, `Design`, `Transitions`, `Animations`, `View`) plus a contextual `Format` tab that appears when an element is selected; an explicit **More** menu keeps lower-frequency groups reachable at constrained widths
 - **PowerPoint-style status bar** — zoom slider with Fit controls, current slide position, and a Normal / Slide Sorter / Present view switcher; status bar, ribbon, canvas controls, shortcuts, and command palette share the same zoom state
 - **Adaptive workspace** — the slide navigator and shared Properties / Design Ideas inspector dock when space permits and open as overlays at narrower editor widths so the canvas stays usable
 - **Mouse, pen, and touch editing** — select, drag, resize, rotate, and crop through one pointer interaction model, with 2-finger pinch zoom on touch devices
 - **LaTeX & TikZ** — write display math or full TikZ diagrams in a split-pane editor with live preview
 - **Charts** — insert bar, line, pie, doughnut, radar, and polar area charts powered by Chart.js
 - **Slide navigation** — first-class vertical (child) slides, reorderable slides, speaker notes
-- **Themes & presets** — 11 built-in reveal.js themes plus 39 token-based design presets across 7 categories
+- **Themes & presets** — 12 built-in reveal.js themes (`black`, `white`, `league`, `beige`, `sky`, `night`, `serif`, `simple`, `solarized`, `blood`, `moon`, `dracula`) plus 39 token-based design presets across 7 categories
 - **Footer sequences** — automatic section progress footers for academic talks
 - **Export options** — [standard HTML and scoped offline HTML](/features/export), PDF, [three PPTX modes](/features/pptx-import-export), view-only share links, GitHub push
 - **Cloud sync** — Proton Drive, S3, Google Drive, or any rclone remote
@@ -30,24 +30,23 @@ Unlike editing raw Markdown or HTML reveal.js files, NavSlides Editor lets you:
 
 NavSlides Editor can be run in three ways:
 
-| Method | Best for |
-|--------|----------|
+| Method                   | Best for                                       |
+| ------------------------ | ---------------------------------------------- |
 | **Docker** (recommended) | Private, always-on deployment for one operator |
-| **Desktop App** | Single-user, offline, local files |
-| **Node.js from source** | Development, customization |
+| **Desktop App**          | Single-user, offline, local files              |
+| **Node.js from source**  | Development, customization                     |
 
 See the [Installation guide](/guide/installation) for step-by-step instructions.
 
 ## Opening the editor
 
-Once running, navigate to `http://localhost:3002` in your browser. You'll land on the **home screen**, which shows:
+Once running, navigate to `http://127.0.0.1:3002` in your browser (or `http://localhost:5173` when running the Vite dev server). You'll land on the **home screen**, which shows:
 
 ![The NavSlides Editor home dashboard](/img/home-dashboard.png)
 
-
 - **New Presentation** — create a blank deck or pick a template
 - **Recent files** — re-open presentations you've worked on before
-- **Open file** — load an existing `.json` presentation file from disk
+- **Import** — open or import `.pptx`, `.pdf`, `.md` / `.markdown` / `.txt`, `.navslides`, and `.json` files from the Home sidebar (**Import PPTX**, **Import PDF**, **Import Markdown**, **Import Project**)
 
 ## Your first slide
 

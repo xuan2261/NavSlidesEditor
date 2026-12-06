@@ -32,4 +32,8 @@ ba lựa chọn độ trung thực riêng biệt:
   **Download Original** khi mục tiêu là khôi phục gói đã tải lên.
 
 Ranh giới chi tiết về khôi phục, điều kiện xác thực và bằng chứng được duy trì trong
-[Export Fidelity and Known Limitations](https://github.com/xuan2261/NavSlidesEditor/blob/master/docs/export-fidelity-and-limits.md).
+[Export Fidelity and Known Limitations](https://github.com/xuan2261/NavSlidesEditor/blob/main/docs/export-fidelity-and-limits.md).
+
+::: info Phạm vi kiểm chứng phát hành `v1.18.0` (`release-target-policy-v5`)
+Theo `release-target-policy-v5`, nhập/xuất PPTX trong bản phát hành `v1.18.0` chỉ được kiểm chứng bởi bộ corpus importer tự động trên Linux và bộ kiểm thử trình duyệt. Hai cổng kiểm chứng vật lý Windows OfficeCLI (`officecli-physical`) và đối chiếu trực quan Microsoft PowerPoint G5 (`fidelity-powerpoint`) đều ở trạng thái `not-selected`, và không có tuyên bố tương thích pixel-perfect với PowerPoint.
+:::

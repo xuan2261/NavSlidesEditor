@@ -45,7 +45,7 @@ This evidence supports the application parser and its software contracts only. I
 ### Semantic projection working-tree evidence (2026-10-25)
 
 The approved acceptance ledger remains **10/29**, Tasks1–10 only. The
-[execution ledger](../.omo/drafts/pptx-semantic-execution.md#current-acceptance-ledger--2026-10-25)
+execution ledger (archived/external path: `.omo/drafts/pptx-semantic-execution.md#current-acceptance-ledger--2026-10-25`)
 owns the remaining task prerequisites; historical family receipts are not task
 promotion or native edited-PPTX qualification.
 
@@ -55,13 +55,13 @@ later NavSlides transition edits survive normalization/reopen without rewriting
 that source. Owners: [transition contract](../shared/src/pptx-transition-document.js),
 [source adapter](../server/services/pptx-import/semantic-source-transitions.js), and
 [reopen/provenance regressions](../tests/pptx-semantic/transition-oct25-source.test.js).
-The [90/90 focused result](../.omo/evidence/pptx-semantic/transition-oct25-tests.json)
+The 90/90 focused result (archived/external receipt: `.omo/evidence/pptx-semantic/transition-oct25-tests.json`)
 is not full-deck admission. The unchanged `Bai_2_2.pptx`
-[full-import receipt](../.omo/evidence/pptx-semantic/transition-oct25-smoke-receipt.json)
+full-import receipt (archived/external receipt: `.omo/evidence/pptx-semantic/transition-oct25-smoke-receipt.json`)
 fails at **Semantic data budget exceeded**, not the old unmapped transition.
 No budget increase or source/corpus rewrite is qualified by this result.
 
-The [compatibility receipt](../.omo/evidence/pptx-semantic/compatibility-oct25-execution-receipt.md)
+The compatibility receipt (archived/external receipt: `.omo/evidence/pptx-semantic/compatibility-oct25-execution-receipt.md`)
 records **83/83** focused tests, narrow lint, reverse restoration between base and
 edited pending semantic snapshots, nine byte/hash-identical Original responses,
 and actual HTTP/package-store shutdown/restart proof. Its residual slide12
@@ -70,7 +70,7 @@ consumer/history results do not complete Task23, its family dependencies, native
 validation, or Docker/Electron runtime qualification. The journal-epoch reader
 change remains under independent security review; no security approval is claimed.
 
-Retained native inputs ([prerequisites](../.omo/evidence/pptx-semantic/native-evidence-oct25-prerequisites-f4096ecf.json))
+Retained native inputs (prerequisites, archived/external receipt: `.omo/evidence/pptx-semantic/native-evidence-oct25-prerequisites-f4096ecf.json`)
 have verified integrity for 11 decks/152 PNGs and exact Arial regular/bold assets.
 That is **input integrity, not a current visual pass**: the attempted canonical
 capture failed on its first deck and published no actuals. Native line boxes,
@@ -97,7 +97,7 @@ resolution must not contaminate later reads or source geometry. Compatibility
 projection reuses one materialization only within the current schema-2 element
 pass; ordinary elements and other schema versions retain their existing route.
 
-The [geometry regression receipt](../.omo/evidence/pptx-semantic/oct27-geometry-local-reuse-regressions.json)
+The geometry regression receipt (archived/external receipt: `.omo/evidence/pptx-semantic/oct27-geometry-local-reuse-regressions.json`)
 records **1,953/1,953** passing tests across 68 files. Strict lint passed for both
 changed shared modules. A mixed ordinary/semantic element smoke passed; repeated
 normalization of the retained double-ellipse presentation remained equal and took
@@ -123,7 +123,7 @@ unit results.
 
 Signed zero is excluded from validation-proof reuse and admission: JSON encoding
 alone conflates `0` and `-0`, although guide evaluation can distinguish them.
-The failing-before regression and [current full geometry receipt](../.omo/evidence/pptx-semantic/oct27-outline-signed-zero-full-regressions.json)
+The failing-before regression and current full geometry receipt (archived/external receipt: `.omo/evidence/pptx-semantic/oct27-outline-signed-zero-full-regressions.json`)
 record **1,957/1,957** passing tests across 68 files. A current-code smoke on the
 retained native presentation returned independent normalized values without
 changing its input; measured calls took approximately 2,013ms, 175ms and 160ms.
@@ -140,7 +140,7 @@ merging historical authorities. This also preserves older-package journal source
 references; compacting only the retained-result range made a re-export fail with
 `Invalid source package generation`.
 
-The [portable boundary receipt](../.omo/evidence/pptx-semantic/oct27-portable-full-range-green.json)
+The portable boundary receipt (archived/external receipt: `.omo/evidence/pptx-semantic/oct27-portable-full-range-green.json`)
 records **51/51** passing tests across three files, including multi-save
 edit/undo/redo histories, same-package replacement, older journal references,
 Original bytes and input-bundle immutability. The earlier wider post-fixture run
@@ -160,20 +160,20 @@ is read-only, including when a receipt belongs to a different presentation.
 Schema 3 picture operations and geometry-provider resolution use the existing
 semantic record adapters; parent topology is checked before catalog decoding.
 
-The [ownership/replay regression receipt](../.omo/evidence/pptx-semantic/oct27-picture-portable-cycle-green.json)
-records **114/114** tests; the [provider/geometry regression receipt](../.omo/evidence/pptx-semantic/oct27-portable-provider-geometry-regressions.json)
+The ownership/replay regression receipt (archived/external receipt: `.omo/evidence/pptx-semantic/oct27-picture-portable-cycle-green.json`)
+records **114/114** tests; the provider/geometry regression receipt (archived/external receipt: `.omo/evidence/pptx-semantic/oct27-portable-provider-geometry-regressions.json`)
 records **2,472/2,472** across 101 files. Independent review removed repeated
 identity-index construction from receipt traversal; raw wire keys and identity
-catalogs remain unchanged, with [24/24 affected regressions](../.omo/evidence/pptx-semantic/oct27-picture-literal-receipt-green.json).
+catalogs remain unchanged, with 24/24 affected regressions (archived/external receipt: `.omo/evidence/pptx-semantic/oct27-picture-literal-receipt-green.json`).
 Changed-file strict ESLint, the final client build and runtime closure passed.
 
-The [four-environment browser receipt](../.omo/evidence/pptx-semantic/oct27-picture-portable-final-browser.json)
+The four-environment browser receipt (archived/external receipt: `.omo/evidence/pptx-semantic/oct27-picture-portable-final-browser.json`)
 passes desktop/phone, light/dark and pointer/keyboard journeys for crop500,
 whole-image replacement, explicit save, Undo/Redo, reopen, shared-occurrence and
 Original immutability, and portable project reimport. That runtime predates only
-the traversal-performance correction. The [final reviewed runtime binding](../.omo/evidence/pptx-semantic/oct27-picture-linear-runtime.json)
+the traversal-performance correction. The final reviewed runtime binding (archived/external receipt: `.omo/evidence/pptx-semantic/oct27-picture-linear-runtime.json`)
 records actual HTTP asset-byte equality, source-visitor hash and readiness; its
-[desktop pointer/light lifecycle](../.omo/evidence/pptx-semantic/oct27-picture-linear-browser.json)
+desktop pointer/light lifecycle (archived/external receipt: `.omo/evidence/pptx-semantic/oct27-picture-linear-browser.json`)
 also passed. These are genuine application lifecycle results, not native visual
 qualification, full Task12 acceptance or promotion beyond the **10/29** ledger.
 
@@ -199,7 +199,7 @@ The importer uses its 72-DPI point coordinate space for paragraph EMU lengths (1
 
 Table source matching restores ordinary spaces, genuine NBSP and paragraph/break boundaries only with exact provenance; selected table-style `noFill` remains transparent without overriding applicable direct fills. The owners are [`table-source-text.js`](../server/services/pptx-import/mapper/table-source-text.js), [`table-source-fill.js`](../server/services/pptx-import/mapper/table-source-fill.js) and [`table-rich-cell.js`](../server/services/pptx-import/mapper/table-rich-cell.js). Canonical rich content has one sanitized authority; primitive strings remain literal to avoid silently reinterpreting old authored cells as markup.
 
-The [Phase 17 verification contract](../plans/261009-0901-navslides-full-reliability-deep-tdd/phase-17-worst-slide-table-text-tdd.md) and [affected regression receipt](../plans/261009-0901-navslides-full-reliability-deep-tdd/reports/rich-cell-affected-final-green.json) own the bounded evidence. Rich editing and reconstructed exports do not qualify validated edited-package export, numerical corpus fidelity or release acceptance.
+The Phase 17 verification contract (archived/external plan: `plans/261009-0901-navslides-full-reliability-deep-tdd/phase-17-worst-slide-table-text-tdd.md`) and affected regression receipt (archived/external receipt: `plans/261009-0901-navslides-full-reliability-deep-tdd/reports/rich-cell-affected-final-green.json`) own the bounded evidence. Rich editing and reconstructed exports do not qualify validated edited-package export, numerical corpus fidelity or release acceptance.
 
 ### Native projection corrections (2026-10-11, working tree)
 
@@ -207,7 +207,7 @@ Native parser layout/master elements now pass through the existing mapper instea
 
 Relationship-linked OOXML text styles resolve supported Latin fonts and untransformed colors through direct, layout, master and theme inheritance. Paragraph spacing and leading use the source body defaults; unsupported or ambiguous styling remains in the parser payload. Canvas and generated shape text retain sanitized rich markup. Valid XML whitespace around attribute `=` is accepted; malformed attributes still reject.
 
-The visual capture excludes only owned presenter chrome, retaining the fixed viewport and authored pixels. A real blank/red sentinel smoke changed from 1,626/1,636 contaminated pixels to zero. The final affected run passed 1,592 tests with zero failures and two platform skips; actual production-editor import displayed Times New Roman on slide 18 and returned byte-identical Original PPTX. Full canonical capture completed 11 decks / 152 slides with valid source/image manifests and unchanged declared source inputs. Mean SSIM is 0.566244 and minimum 0.026795: the unchanged `phase08_full` policy (0.99 / 0.97) still fails, with 151 slides below its minimum. Existing 960×540 normalization remains unchanged; the 4:3 actual is stretched while the native-aspect golden is letterboxed. Closing this mismatch requires an explicit geometry-contract decision, not a threshold override. [Scoped repair evidence](../plans/261009-0901-navslides-full-reliability-deep-tdd/reports/261011-fidelity-remediation.json) records the full comparison and authority blockers; this is not release qualification.
+The visual capture excludes only owned presenter chrome, retaining the fixed viewport and authored pixels. A real blank/red sentinel smoke changed from 1,626/1,636 contaminated pixels to zero. The final affected run passed 1,592 tests with zero failures and two platform skips; actual production-editor import displayed Times New Roman on slide 18 and returned byte-identical Original PPTX. Full canonical capture completed 11 decks / 152 slides with valid source/image manifests and unchanged declared source inputs. Mean SSIM is 0.566244 and minimum 0.026795: the unchanged `phase08_full` policy (0.99 / 0.97) still fails, with 151 slides below its minimum. Existing 960×540 normalization remains unchanged; the 4:3 actual is stretched while the native-aspect golden is letterboxed. Closing this mismatch requires an explicit geometry-contract decision, not a threshold override. Scoped repair evidence (archived/external receipt: `plans/261009-0901-navslides-full-reliability-deep-tdd/reports/261011-fidelity-remediation.json`) records the full comparison and authority blockers; this is not release qualification.
 
 ## Current EMF/WMF converter boundary (2026-07-26)
 
@@ -902,8 +902,8 @@ server/data/test-corpus/
 ## Semantic continuation evidence
 
 The current implementation checkpoint is
-[the semantic execution record](../.omo/drafts/pptx-semantic-execution.md);
-[the integration receipt](../.omo/evidence/pptx-semantic/resume-oct20-repair-integration.json)
+the semantic execution record (archived/external path: `.omo/drafts/pptx-semantic-execution.md`);
+the integration receipt (archived/external receipt: `.omo/evidence/pptx-semantic/resume-oct20-repair-integration.json`)
 separates actual editor observations from source-reader diagnostics and native-corpus qualification.
 
 Source-bound media playback authoring is owned by `shared/src/pptx-media-document.js`
@@ -914,8 +914,7 @@ or native edited-PPTX export. Those acceptance gates remain independent.
 The import diagnostics panel uses the editor's theme text tokens in both light and
 dark modes. The October29 correction was checked on actual desktop and phone
 surfaces; dark heading/summary contrast measured14.18:1/7.98:1. The retained
-[picture lifecycle observation](../.omo/evidence/pptx-semantic/oct29-integration32/picture-lifecycle.json)
+picture lifecycle observation (archived/external receipt: `.omo/evidence/pptx-semantic/oct29-integration32/picture-lifecycle.json`)
 proves dashboard import,0.5% occurrence crop, Undo/Redo, save/reopen and immutable
 Original/siblings for one unchanged corpus deck. It does not qualify native text
 layout, all image effects, or the full semantic/native acceptance matrix.
-

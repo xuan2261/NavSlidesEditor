@@ -1,6 +1,6 @@
 # Contributing
 
-Conventions for contributing to NavSlides Editor. The internal reference is [`docs/code-standards.md`](https://github.com/xuan2261/NavSlidesEditor/blob/master/docs/code-standards.md).
+Conventions for contributing to NavSlides Editor. The internal reference is [`docs/code-standards.md`](https://github.com/xuan2261/NavSlidesEditor/blob/main/docs/code-standards.md).
 
 ## Code style
 
@@ -21,12 +21,12 @@ The 19 element types are defined in `client/src/data/element-defaults.js` — th
 
 - Use **conventional commits** (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`). Keep messages focused on the change; no AI references.
 - Run **lint** before committing: `npm run lint` (and `npm run format` to apply Prettier).
-- Run **tests** before pushing: `npm run test`. Don't ignore failing tests to get a build green.
+- Run **tests** and **doc verification** before pushing: `npm run test` and `npm run docs:verify`. Don't ignore failing tests to get a build green.
 - Never commit secrets — `.env`, credentials, or tokens.
 
 ## Keeping docs accurate
 
-This site mirrors the product. When you change UI labels, shortcuts, counts, or features, update the matching pages — accuracy guard tests pin the most error-prone facts (chart types, preset count, present shortcut). If you change editor UI that appears in a screenshot, re-run the screenshot capture script so the images stay current.
+This site mirrors the product. When you change UI labels, shortcuts, counts, or features, update the matching pages — accuracy guard tests (`npm run test`) and `npm run docs:verify` pin the most error-prone facts (chart types, preset count, present shortcut, runtime versions). If you change editor UI that appears in a screenshot, re-run the screenshot capture script so the images stay current.
 
 ## Security model
 

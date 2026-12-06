@@ -18,13 +18,14 @@ NavSlides Editor ships with a built-in **live presentation mode** powered by Soc
 ## Starting a session
 
 1. Open a presentation in the editor
-2. Click **Present → Live**
+2. Click **Share → Present Live**
 3. Share the generated room code or the URL with viewers
 
-The room state lives in memory on the server (`server/services/live-rooms.js`); rooms expire when the presenter disconnects.
+The room state lives in memory on the server (`server/services/live-rooms.js`). Orphaned rooms stay alive for a 60-second reconnect grace window (`DEFAULT_LIVE_ROOM_TTL_MS`) before expiring, while an active room gives a disconnected presenter a short reconnect grace period before terminating.
 
 ## Implementation notes
 
-- Real-time transport: Socket.IO over the `/ws` namespace
+- Real-time transport: Socket.IO over **path `/ws`** on the default `/` namespace (not a `/ws` namespace)
+- Capability tokens: `/speaker/:roomCode` and `/remote/:roomCode` receive server-issued capability tokens in URL fragments (`#cap=...`), while presenter REST endpoints (`GET /api/live/room/:code/annotations` and `DELETE /api/live/room/:code`) require `Authorization: Bearer <presenterToken>`
 - Slide-change events are broadcast to every viewer in the room
 - Annotation strokes use the same socket to keep latency under one frame

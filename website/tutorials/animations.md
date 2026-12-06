@@ -1,49 +1,55 @@
 # Animations & Fragments
 
-## Entry animations
+NavSlides Editor uses **Reveal.js Fragments** to reveal or emphasize elements step-by-step within a slide.
 
-Make elements animate in when a slide becomes active.
+## Fragment animations
 
-1. Select an element.
-2. In the right panel, find **Animation** > **Entry Animation**.
-3. Choose a preset:
+Configure fragment animations from either the **Animations** ribbon tab or the right **Properties Panel**:
 
-| Animation | Description |
-|-----------|-------------|
-| Fade In | Simple opacity fade |
-| Fade Up/Down/Left/Right | Fade + directional slide |
-| Zoom In / Zoom Out | Scale from smaller/larger |
-| Slide Up/Down/Left/Right | Full offscreen slide |
-| Flip X / Flip Y | 3D rotation flip |
+**From the Animations ribbon tab:**
 
-4. Set **Duration** (ms) and **Delay** (ms).
+1. Select an element on the slide.
+2. Open the **Animations** tab in the ribbon and toggle **Animation** to **On**.
+3. Pick an animation preset from the dropdown and set **Order → Step** (`1–20`). If two elements on the same slide share a step, a **Duplicate order** badge warns you.
+4. Click **Preview** to test the slide's animation sequence.
 
-### Example output
-
-<div style="border: 1px solid #333; border-radius: 8px; overflow: hidden; margin: 16px 0;">
-  <iframe src="/NavSlidesEditor/demos/animations.html" style="width:100%;height:200px;border:none"></iframe>
-</div>
-
-## Animation timeline
-
-For fine-grained control over animation ordering:
-
-1. Click the **Timeline** button in the top toolbar.
-2. A timeline panel opens at the bottom showing all animated elements.
-3. Drag elements to reorder their sequence.
-4. Adjust delays to stagger entry times.
-
-## Fragments
-
-Fragments let you reveal elements step-by-step within a single slide (advancing with arrow keys or clicks).
+**From the Properties Panel:**
 
 1. Select an element.
-2. In the right panel, enable **Fragment**.
-3. Choose the fragment animation: fade-in, fade-up, highlight, etc.
-4. Set the **fragment index** to control the reveal order (lower numbers appear first).
+2. In the right **Properties Panel**, check **Fragment (animate in)**.
+3. Set **Order** (`1–20`) and choose an **Animation** preset.
 
-In present mode, each click or arrow press reveals the next fragment before advancing to the next slide.
+### Supported fragment animation types (13)
+
+| Animation         | Description                    |
+| ----------------- | ------------------------------ |
+| `Fade In`         | Simple opacity fade in         |
+| `Fade Out`        | Fade out when stepped          |
+| `Fade Up`         | Fade in while sliding up       |
+| `Fade Down`       | Fade in while sliding down     |
+| `Fade Left`       | Fade in while sliding left     |
+| `Fade Right`      | Fade in while sliding right    |
+| `Strike`          | Strike-through emphasis        |
+| `Grow`            | Scale up                       |
+| `Shrink`          | Scale down                     |
+| `Zoom In`         | Scale in from smaller          |
+| `Highlight Red`   | Highlight text/border in red   |
+| `Highlight Green` | Highlight text/border in green |
+| `Highlight Blue`  | Highlight text/border in blue  |
+
+## Animation Timeline
+
+For visual step-by-step ordering across all elements on a slide:
+
+1. Open the **View** ribbon tab and click **Timeline** (under **Tools**), or open the Command Palette (`Ctrl+K`) and run **Animation Timeline**.
+2. The **Animation Timeline** drawer opens at the bottom of the editor, showing an **Initial** column (elements without fragments) followed by **Step 1**, **Step 2**, etc., plus a **Drop here for new step** zone.
+3. Drag elements from **Initial** onto a step column (or the new-step drop zone) to animate them, or drag animated cards between step columns to reorder their sequence.
+4. Change any element's fragment preset directly via its inline dropdown on the timeline card, and click **Preview** to play the sequence.
+
+## Presenting fragments
+
+In present mode, each click or `Right` / `Space` press advances to the next fragment **Step** before moving to the next slide.
 
 ::: tip
-Combine fragments with entry animations for maximum impact — the fragment controls *when* the element appears, and the entry animation controls *how* it appears.
+Give multiple elements the same **Step** number (`Order`) when you want them to appear or highlight together on a single click.
 :::

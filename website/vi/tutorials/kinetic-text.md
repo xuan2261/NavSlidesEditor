@@ -4,17 +4,16 @@ Công cụ Kinetic Text cho phép bạn chèn các hiệu ứng văn bản độ
 
 ## Mở thư viện
 
-Nhấn nút **Kinetic** trên thanh công cụ (bên cạnh Embed). Một hộp thoại mở ra với lưới mẫu, bản xem trước trực tiếp, và các điều khiển tham số.
+Chọn **Insert → Advanced → Kinetic Text** trên dải lệnh (ribbon). Một hộp thoại mở ra với danh sách **11 tùy chọn** ở bên trái (10 mẫu hiệu ứng chữ động dựng sẵn và tùy chọn **Custom Code**) cùng các điều khiển tham số ở bên phải.
 
 ## Quy trình
 
-1. **Chọn một mẫu** từ bảng bên trái.
-2. **Gõ văn bản của bạn** vào ô văn bản.
-3. **Điều chỉnh tham số**: phông chữ, cỡ chữ, màu, thời lượng.
-4. Xem **bản xem trước trực tiếp** cập nhật theo thời gian thực.
-5. Nhấn **Insert** để đặt nó lên slide hiện tại dưới dạng một phần tử HTML embed.
+1. **Chọn một mẫu** từ cột bên trái (hoặc chọn **Custom Code** để tự nhập mã HTML/CSS động của riêng bạn).
+2. **Gõ văn bản của bạn** vào ô **Text** (đối với 10 mẫu dựng sẵn).
+3. **Điều chỉnh tham số**: **Font Size** (`12–120`), **Duration (s)** (`0.5–10`), **Text Color**, và **Background** (nếu chọn **Custom Code**, nhập trực tiếp mã HTML vào vùng soạn thảo).
+4. Nhấn **Insert** để đặt hiệu ứng lên slide hiện tại dưới dạng một phần tử HTML embed.
 
-Sau khi chèn, bạn có thể đổi kích thước và định vị lại phần tử như bất kỳ phần tử nào khác. Để chỉnh sửa nội dung sau này, nhấn đúp vào nó để mở trình soạn HTML.
+Sau khi chèn, bạn có thể đổi kích thước và định vị lại phần tử như bất kỳ phần tử nào khác. Để chỉnh sửa mã HTML sau này, nhấn đúp vào phần tử (hoặc nhấn **Edit HTML / D3 Code** trong Properties Panel) để mở trình soạn HTML.
 
 ## Các mẫu
 
@@ -98,9 +97,14 @@ Các chữ cái bật ra ngoài từ trung tâm kèm xoay.
   <iframe src="/NavSlidesEditor/demos/kinetic-stagger.html" style="width:100%;height:100px;border:none"></iframe>
 </div>
 
+### Custom Code
+
+Tùy chọn thứ 11 cho phép bạn tự viết hoặc dán mã HTML/CSS/JavaScript đầy đủ (`<!DOCTYPE html>...`) để tạo hoạt ảnh chữ động tùy biến hoàn toàn ngoài 10 mẫu dựng sẵn.
+
 ## Mẹo
 
 - Sau khi chèn, đổi kích thước phần tử để vừa với bố cục slide của bạn.
-- HTML được tạo ra là độc lập — nó hoạt động trong các bản xuất và liên kết chia sẻ.
-- Để chỉnh sửa hiệu ứng sau khi chèn, nhấn đúp vào phần tử để mở trình soạn HTML.
+- Các mẫu dựng sẵn tải Google Fonts (`Barlow` / `Inter`) qua `@import`; khi trình chiếu ngoại tuyến không có kết nối mạng, phông chữ sẽ **tự động lùi về phông sans-serif hệ thống** mà hoạt ảnh vẫn chạy bình thường.
+- HTML được tạo ra chạy bên trong iframe độc lập — hoạt động ổn định trong bản xuất và liên kết chia sẻ.
+- Để chỉnh sửa hiệu ứng sau khi chèn, nhấn đúp vào phần tử (hoặc nhấn **Edit HTML / D3 Code** trong Properties Panel) để mở trình soạn HTML.
 - Các hiệu ứng phát lại mỗi khi slide trở nên hoạt động trong chế độ trình chiếu.

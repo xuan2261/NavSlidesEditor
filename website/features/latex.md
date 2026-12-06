@@ -4,10 +4,10 @@ NavSlides Editor provides first-class support for mathematical notation and diag
 
 ## Inserting a LaTeX block
 
-1. Right-click on the slide canvas and choose **Insert → LaTeX**, or use the **Insert** toolbar button.
-2. A LaTeX element is placed on the slide, and the **LaTeX editor panel** opens on the right.
-3. Type your LaTeX source in the left pane; the right pane shows a **live preview** that updates as you type.
-4. Click elsewhere on the slide to close the editor and see the final rendered output embedded in your slide.
+1. On the **Insert** ribbon tab click **Add LaTeX / TikZ** (`Σ`), right-click the slide canvas and choose **Insert → LaTeX**, or double-click an existing LaTeX element on a slide.
+2. A centered split-pane **LaTeX / TikZ** modal dialog opens with a symbol palette and source editor (plus live syntax validation feedback) on the left and a **live preview** pane on the right.
+3. Type your LaTeX or TikZ source (or click shortcuts in the symbol palette) to preview the rendered output as you edit.
+4. Click **Apply** to save your changes to the slide element, or click **Cancel** (or press `Escape`) to discard them.
 
 ::: tip
 You can resize and reposition the LaTeX block just like any other element — drag to move, drag corners to scale.
@@ -85,26 +85,24 @@ TikZ rendering uses WebAssembly and may take a moment on first load. Complex dia
 
 ## Inline math in text elements
 
-Inside any **text element**, you can include inline math using dollar signs:
+Text elements support KaTeX inline math nodes (`MathNode` in TipTap, stored as `<span data-math-latex="...">`):
 
-- Type `$f(x) = x^2$` to render $f(x) = x^2$ inline with surrounding text.
-- Use `$$...$$` for a display-style equation centered within the text block.
-
-Inline math is rendered via **KaTeX** automatically when you exit the text editor.
+- Click a rendered inline math node while editing a text element to edit its LaTeX expression inline (press `Enter` to apply or `Escape` to cancel).
+- Typing plain `$...$` delimiters in TipTap does not automatically convert text into math; for authoring new equations or centered display math, use **Insert → Content → Add LaTeX / TikZ** (`Σ`) or the equation structure editor for imported PowerPoint equations.
 
 ## Common KaTeX packages and commands
 
 KaTeX supports a large subset of LaTeX. Frequently used commands:
 
-| Command | Output |
-|---|---|
-| `\frac{a}{b}` | Fraction |
-| `\sqrt{x}` | Square root |
-| `\vec{v}`, `\mathbf{v}` | Vector notation |
-| `\hat{x}`, `\tilde{x}` | Accents |
-| `\text{word}` | Text inside math |
-| `\begin{pmatrix}...\end{pmatrix}` | Matrix |
-| `\left( ... \right)` | Auto-sized delimiters |
+| Command                           | Output                |
+| --------------------------------- | --------------------- |
+| `\frac{a}{b}`                     | Fraction              |
+| `\sqrt{x}`                        | Square root           |
+| `\vec{v}`, `\mathbf{v}`           | Vector notation       |
+| `\hat{x}`, `\tilde{x}`            | Accents               |
+| `\text{word}`                     | Text inside math      |
+| `\begin{pmatrix}...\end{pmatrix}` | Matrix                |
+| `\left( ... \right)`              | Auto-sized delimiters |
 
 See the full [KaTeX support table](https://katex.org/docs/support_table.html) for a complete reference.
 
@@ -116,5 +114,5 @@ Check the LaTeX source for syntax errors — missing `\end{}`, mismatched braces
 **TikZ output is blank**
 Make sure you have a `\begin{tikzpicture}...\end{tikzpicture}` block. Some PGF libraries (e.g., `tikz-cd`) may not be available in TikZJax.
 
-**Inline math not rendering**
-Exit the text editor (press `Escape`) — inline math renders after you finish editing.
+**Inline math expression did not update**
+Click the inline math node, edit the expression in the inline input overlay, and press `Enter` (pressing `Escape` discards changes). If you need a new equation block, insert a **LaTeX / TikZ** element via **Insert → Content → Add LaTeX / TikZ**.

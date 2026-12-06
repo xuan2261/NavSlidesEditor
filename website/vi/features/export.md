@@ -2,36 +2,22 @@
 
 NavSlides Editor hỗ trợ nhiều định dạng xuất để bạn có thể chia sẻ bài trình chiếu trong mọi bối cảnh — trực tiếp trên web, ngoại tuyến tại hội nghị, hoặc nhúng vào một tài liệu.
 
-## Xuất HTML (độc lập)
+## Xuất HTML (tiêu chuẩn và ngoại tuyến)
 
-Xuất HTML thông thường tạo tệp `.html` tham chiếu runtime cục bộ `/vendor/` do manifest quản lý, không dùng CDN. Đây không phải là tệp ngoại tuyến hoàn toàn tự chứa.
+Menu **File → Export** trong trình soạn thảo cung cấp hai hình thức HTML khác nhau về cách đóng gói runtime:
 
-- Mở bài trình chiếu của bạn trong trình soạn thảo.
-- Nhấp **File → Export → HTML**.
-- Lưu tệp `.html` về máy tính của bạn.
-- Mở tệp trong bất kỳ trình duyệt nào để trình chiếu.
+- **HTML ngoại tuyến (`File → Export → Export HTML`)**: nhúng các tài nguyên runtime `/vendor/` cục bộ bắt buộc đã được công bố vào chính tệp `.html` tải về và sẽ chặn xuất nếu thiếu tài nguyên bắt buộc. Điều này không làm cho mọi iframe, script, media hoặc dịch vụ bên ngoài tự hoạt động ngoại tuyến.
+- **HTML tiêu chuẩn (`GET /api/presentations/:id/export`)**: tạo tệp `.html` tham chiếu runtime cục bộ `/vendor/` do manifest quản lý, không dùng CDN. Đây không phải tệp tự chứa ngoại tuyến; khi mở cần giữ tài nguyên `/vendor/` và media được tham chiếu ở trạng thái truy cập được.
 
 ::: tip
-Khi mở HTML thông thường, các tài nguyên runtime cục bộ và media được tham chiếu phải còn truy cập được. Xem [Export Fidelity and Known Limitations](https://github.com/xuan2261/NavSlidesEditor/blob/master/docs/export-fidelity-and-limits.md#revealjs-runtime-contract) để biết nguồn quản lý runtime và yêu cầu tài nguyên.
-:::
-
-## HTML ngoại tuyến
-
-HTML ngoại tuyến nhúng các tài nguyên runtime cục bộ bắt buộc đã được công bố và chặn xuất nếu thiếu tài nguyên bắt buộc. Điều này không làm cho mọi iframe, script, media hoặc dịch vụ bên ngoài có thể dùng ngoại tuyến.
-
-- Nhấp **File → Export → Offline HTML**.
-- Quá trình xuất nhúng các tài nguyên runtime cục bộ bắt buộc.
-- Lưu tệp kết quả để phân phối ngoại tuyến; kiểm tra riêng nội dung bên ngoài.
-
-::: tip
-Dùng HTML ngoại tuyến khi Wi-Fi không ổn định, nhưng hãy kiểm tra bộ slide đã xuất trên máy trình chiếu. Nội dung nhúng bên ngoài, nhà cung cấp AI và đồng bộ đám mây vẫn cần tài nguyên hoặc dịch vụ mạng tương ứng.
+Xem [Export Fidelity and Known Limitations](https://github.com/xuan2261/NavSlidesEditor/blob/main/docs/export-fidelity-and-limits.md#revealjs-runtime-contract) để biết nguồn quản lý runtime và yêu cầu tài nguyên. Khi trình chiếu ở nơi Wi-Fi không ổn định, hãy dùng **File → Export → Export HTML** và kiểm tra trước bộ slide trên máy trình chiếu (các nội dung nhúng bên ngoài, nhà cung cấp AI và đồng bộ đám mây vẫn cần kết nối mạng tương ứng).
 :::
 
 ## PDF
 
 Xuất một **PDF sẵn sàng để in** bằng hộp thoại in của trình duyệt với kiểu in của reveal.js được áp dụng.
 
-- Nhấp **File → Export → PDF**.
+- Nhấp **File → Export → Export PDF**.
 - Trình soạn thảo mở một chế độ xem tối ưu cho in trong tab mới với tất cả fragment được mở rộng.
 - Dùng **Ctrl+P** (hoặc Cmd+P) và chọn "Save as PDF" trong hộp thoại in.
 - Đặt lề thành "None" để có kết quả tốt nhất.
@@ -42,64 +28,49 @@ Xuất PDF dựa vào bộ máy in của trình duyệt. Bố cục phức tạp
 
 ## PPTX (PowerPoint)
 
-Xem [Nhập & Xuất PPTX](/vi/features/pptx-import-export) để chọn giữa **Download Original**, **Export Validated Edited Revision** và **Generate Reconstructed PPTX**. Các chế độ có giới hạn khác nhau về khôi phục, xác thực và khả năng chỉnh sửa; tệp được tạo không phải là bằng chứng đã xác thực độ trung thực khi chỉnh sửa trong Microsoft Office hoặc Google Slides.
+Nhấp **File → Export → Export PPTX** (hoặc xem [Nhập & Xuất PPTX](/vi/features/pptx-import-export)) để chọn giữa **Download Original**, **Export Validated Edited Revision** và **Generate Reconstructed PPTX**. Các chế độ có giới hạn khác nhau về khôi phục, xác thực và khả năng chỉnh sửa; tệp được tạo không phải là bằng chứng đã xác thực độ trung thực khi chỉnh sửa trong Microsoft Office hoặc Google Slides.
+
+## Gói dự án & Tùy chọn đáp án
+
+- **Export Project (`File → Export → Export Project`)**: đóng gói toàn bộ bài trình chiếu cùng tài nguyên và manifest thành tệp lưu trữ di động `.navslides` để mở lại hoặc chuyển sang máy chủ NavSlides khác (nhập lại qua **File → File → Open Project** hoặc thanh bên trang chủ).
+- **Include answers in PDF / reconstructed PPTX**: hộp kiểm trong mục **Export** của menu **File** cho phép kèm đáp án và lời giải thích của giáo viên khi xuất PDF hoặc PPTX dựng lại (hệ thống nhắc không phát các tệp này cho học viên).
 
 ## Liên kết chia sẻ
 
 Tạo một **URL chỉ xem** mà người khác có thể mở trong trình duyệt. Liên kết chia sẻ không cấp quyền cộng tác chỉnh sửa.
 
-- Nhấp **Share → Get Link**.
+- Nhấp **Share → Share Link**.
 - Có thể đặt tên liên kết, mật khẩu hoặc thời hạn hết hạn.
 - Sao chép và chia sẻ URL.
 
 ::: tip
-Liên kết chia sẻ yêu cầu phiên bản NavSlides Editor của bạn có thể truy cập được từ internet (hoặc mạng cục bộ của bạn). Nếu chạy cục bộ sau tường lửa, hãy chia sẻ tệp HTML đã xuất thay thế.
+Liên kết chia sẻ yêu cầu phiên bản NavSlides Editor của bạn có thể truy cập được từ internet (hoặc mạng cục bộ của bạn). Nếu chạy cục bộ sau tường lửa, hãy chia sẻ tệp HTML hoặc `.navslides` đã xuất thay thế.
 :::
 
-## Đồng bộ & lưu trữ với GitHub
+## Lưu lên GitHub (`Save to GitHub`)
 
-Đẩy các bài trình chiếu của bạn lên một **kho lưu trữ GitHub** và lưu trữ chúng miễn phí với **GitHub Pages** — không cần thiết lập lưu trữ riêng.
+Đẩy các bài trình chiếu của bạn lên một **kho lưu trữ GitHub** để sao lưu và xem trực tuyến qua `htmlpreview.github.io`.
 
 ### Thiết lập GitHub
 
-1. Mở bất kỳ bài trình chiếu nào và nhấp nút **GitHub** trên thanh công cụ trên cùng.
-2. Nhập **chủ kho** (tên người dùng hoặc tổ chức của bạn) và **tên kho**.
-3. Tạo một [Personal Access Token](https://github.com/settings/tokens) với phạm vi `repo` và dán nó vào ô token.
-4. Tùy chọn đặt một **Pages URL** nếu bạn dùng tên miền tùy chỉnh (ví dụ `https://yoursite.com/presentations`). Nếu để trống, nó mặc định thành `https://<owner>.github.io/<repo>`.
-5. Nhấp **Save Settings**.
+1. Tạo một [Fine-grained Personal Access Token](https://github.com/settings/personal-access-tokens/new) trên GitHub với **Repository access** chọn kho đích và **Permissions → Contents: Read and write**.
+2. Mở bài trình chiếu trong trình soạn thảo và chọn **File → Publish → Save to GitHub**.
+3. Chỉ cần nhập 3 trường: **Repository Owner** (tên người dùng hoặc tổ chức), **Repository Name** và **Personal Access Token**, rồi nhấn **Save Settings**.
 
-Cấu hình này được lưu một lần và tái sử dụng trên tất cả bài trình chiếu của bạn.
+Cấu hình này được lưu một lần trong `server/data/` và tái sử dụng cho các lần đẩy sau.
 
 ### Đẩy một bài trình chiếu
 
-1. Nhấp nút **GitHub**, nhập một thông điệp commit tùy chọn, và nhấp **Push to GitHub**.
-2. NavSlides Editor xuất một tệp `presentation.html` tự chứa và tệp `presentation.json` thô vào một thư mục được đặt tên theo tiêu đề bài trình chiếu của bạn.
-3. Tất cả hình ảnh và tài nguyên được tham chiếu trong bài trình chiếu được tải lên cùng với HTML vào một thư mục con `assets/`.
-4. Một tệp `README.md` ở gốc kho được tự động tạo với các liên kết đến tất cả bài trình chiếu bạn đã đẩy.
+1. Mở **File → Publish → Save to GitHub**, nhập một thông điệp commit tùy chọn và nhấn **Push to GitHub**.
+2. NavSlides Editor ghi `presentation.html` và `presentation.json` vào thư mục `<ten_bai_trinh_chieu>/` trong kho lưu trữ, đồng thời tự động tạo hoặc cập nhật tệp `README.md` ở gốc kho.
+3. Trong `README.md`, mỗi bài trình chiếu được gắn liên kết mở trực tiếp qua `https://htmlpreview.github.io/?...` để xem trong trình duyệt mà không cần cài đặt thêm (bạn cũng có thể bật GitHub Pages trên kho nếu muốn tự lưu trữ tĩnh).
 
-Mỗi lần đẩy tạo một commit mới, nên bạn có đầy đủ lịch sử phiên bản của mọi bài trình chiếu trong kho.
+Mỗi lần đẩy tạo một commit mới trong kho GitHub của bạn.
 
-### Lưu trữ trên GitHub Pages
+## Lịch sử phiên bản cục bộ
 
-Sau khi đẩy, bạn có thể phục vụ các bài trình chiếu dưới dạng một trang web trực tiếp bằng GitHub Pages:
+NavSlides Editor quản lý lịch sử phiên bản cục bộ cho mỗi bài trình chiếu (`server/data/history/<id>/`, tối đa 50 snapshot mỗi bài) thông qua **snapshot đặt tên thủ công**:
 
-1. Truy cập kho lưu trữ của bạn trên GitHub → **Settings → Pages**.
-2. Trong mục **Source**, chọn nhánh (thường là `main`) và thư mục (`/ (root)`).
-3. Nhấp **Save**. GitHub sẽ xuất bản trang của bạn trong vòng một hai phút.
-4. Các bài trình chiếu của bạn giờ đã trực tuyến tại `https://<owner>.github.io/<repo>/<folder>/presentation.html`.
-
-Tệp `README.md` được tạo tự động chứa các liên kết trực tiếp đến mọi bài trình chiếu. Bạn có thể chia sẻ các liên kết này với bất kỳ ai — chúng nạp tức thì trong bất kỳ trình duyệt nào mà không cần đăng nhập hay phần mềm.
-
-::: tip
-Nếu bạn có nhiều bài trình chiếu trong một kho, mỗi bài có thư mục riêng. Hãy đẩy bao nhiêu tùy thích — chỉ mục README tự cập nhật sau mỗi lần đẩy.
-:::
-
-### Lịch sử phiên bản từ GitHub
-
-NavSlides Editor cũng có thể kéo lịch sử commit từ GitHub để duyệt và khôi phục các phiên bản trước của một bài trình chiếu:
-
-- Nhấp nút **History** (biểu tượng đồng hồ) trên thanh công cụ của trình soạn thảo.
-- Duyệt các commit trước với dấu thời gian và thông điệp.
-- Nhấp vào bất kỳ phiên bản nào để xem trước, và khôi phục nó nếu cần.
-
-Điều này cho bạn kiểm soát phiên bản được hỗ trợ bởi git bên cạnh hệ thống ảnh chụp tích hợp sẵn.
+- Mở **File → History → Version History** (hoặc **File → Version History**).
+- Nhập tên tùy chọn và nhấn **Save** để tạo một snapshot tại thời điểm hiện tại (hệ thống không tự động chụp mỗi lần lưu và không kéo commit từ GitHub).
+- Nhấp **Restore** trên bất kỳ snapshot nào để khôi phục (trạng thái hiện tại sẽ được sao lưu thành một snapshot dự phòng trước khi ghi đè) hoặc nhấn xóa từng snapshot riêng lẻ.

@@ -1,6 +1,6 @@
 # Notice
 
-NavSlides Editor is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0-only)**. See the [LICENSE](https://github.com/xuan2261/NavSlidesEditor/blob/master/LICENSE) file for the full text.
+NavSlides Editor is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0-only)**. See the [LICENSE](https://github.com/xuan2261/NavSlidesEditor/blob/main/LICENSE) file for the full text.
 
 ## Upstream attribution
 

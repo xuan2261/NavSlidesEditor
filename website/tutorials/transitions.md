@@ -1,51 +1,46 @@
 # Transitions
 
-Control how slides change during your presentation.
+Control how slides change during your presentation from the **Transitions** ribbon tab.
 
 ## Built-in transitions
 
-Set the global transition in the editor toolbar under **Transition**:
+Open the **Transitions** ribbon tab and click the **Transition** picker to choose from the **6 supported reveal.js transitions**:
 
-| Transition | Description |
-|-----------|-------------|
-| None | Instant switch |
-| Fade | Cross-fade between slides |
-| Slide | Slides move horizontally |
-| Convex | 3D convex rotation |
-| Concave | 3D concave rotation |
-| Zoom | Zoom in/out |
+| Transition | Description                         |
+| ---------- | ----------------------------------- |
+| `none`     | Instant switch                      |
+| `fade`     | Cross-fade between slides           |
+| `slide`    | Slides move horizontally/vertically |
+| `convex`   | 3D convex rotation                  |
+| `concave`  | 3D concave rotation                 |
+| `zoom`     | Zoom in/out                         |
 
-You can also set a **per-slide transition** in the right panel under **Slide transition**, overriding the global default.
+When a slide is selected, picking a transition sets a **per-slide transition** override. Click the **Use presentation default** reset button next to the picker to fall back to the deck default.
 
-## Differential Rotation
+## Per-slide direction & duration
 
-A custom physics-inspired transition where horizontal bands sweep across at different speeds — fast at the center (equator), slow at the edges (poles) — mimicking how stars rotate.
+In the **Slide** section of the **Transitions** ribbon tab, you can fine-tune the active slide:
 
-1. Set the transition to **Differential Rotation** (globally or per-slide).
-2. In present mode, advancing to the next slide triggers the shear animation.
-
-### How it works
-
-16 horizontal bands cover the screen, each sliding off at a constant velocity proportional to cos²(latitude). Thin separator lines in Bauhaus primary colors (red, blue, yellow) mark the band boundaries. The animation runs ~1.4 seconds for the slowest band.
-
-### Example output
-
-<div style="border: 1px solid #333; border-radius: 8px; overflow: hidden; margin: 16px 0;">
-  <iframe src="/NavSlidesEditor/demos/dr-transition.html" style="width:100%;height:240px;border:none"></iframe>
-</div>
+- **Direction** — `default`, `left`, `right`, `up`, or `down`
+- **Duration** — custom transition duration in milliseconds (`0–10000` ms)
 
 ## Transition speed
 
-For any transition, set the speed in the right panel:
+In the **Speed** section of the **Transitions** ribbon tab, set the presentation pacing:
 
-- **Fast** — quick transitions for rapid pacing
 - **Default** — standard timing
+- **Fast** — quick transitions for rapid pacing
 - **Slow** — deliberate, dramatic transitions
 
-## Auto-animate
+## Auto-Advance & Preview
 
-For morphing transitions between slides:
+- **Auto-Advance:** Toggle **Auto-Advance** **On** / **Off** in the **Transitions** ribbon tab and set the slide interval (`1–120` sec). You can also configure **Auto-slide (s)** and **Enable loop** in the right **Properties Panel** (when no element is selected) or in **Design → Navigation**.
+- **Preview:** Click **Preview** in the **Transitions** ribbon tab to open the **Transition Preview** dialog and inspect the transition before presenting.
 
-1. In the right panel, enable **Auto-Animate** on the slide.
-2. Duplicate the slide and rearrange elements.
-3. Elements with the same `data-id` (auto-assigned) smoothly morph between positions, sizes, and styles.
+## Auto-Animate
+
+For smooth morphing transitions between consecutive slides:
+
+1. Right-click a slide thumbnail in the left **Slide Panel** and choose **Enable Auto-Animate** (click **Disable Auto-Animate** later to turn it off).
+2. Right-click → **Duplicate** the slide and reposition, resize, or restyle elements on the duplicate slide.
+3. Matching elements smoothly morph between positions, sizes, and styles in present mode.

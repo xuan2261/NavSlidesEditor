@@ -10,13 +10,14 @@ const mdFiles = (dir) =>
     .filter((f) => f.endsWith('.md'))
     .map((f) => r('website', dir, f))
 
-// Pins the most error-prone v1.15.0 facts against doc drift. Cheap + bounded
+// Pins the most error-prone v1.18.0 facts against doc drift. Cheap + bounded
 // (YAGNI — not a full doc-vs-code generator). Source of truth: README.md +
 // client/src/data/element-defaults.js (19 types) + shared/src/theme-presets.js
-// (39 presets / 7 categories) + game constants (10 subtypes). Charts per README:
+// (39 presets / 7 categories / 12 reveal themes) +
+// shared/src/education/game-registry.js (20 game subtypes). Charts per README:
 // bar/line/pie/doughnut/radar/polar area (NO scatter). Present shortcut is F5,
 // not bare F.
-describe('website content accuracy (v1.15.0)', () => {
+describe('website content accuracy (v1.18.0)', () => {
   it('features/overview.md lists current chart types, not scatter', () => {
     const body = read('website', 'features', 'overview.md')
     // "scattergories" (a game type) is allowed; a bare "scatter" chart claim is not.
@@ -50,7 +51,7 @@ describe('website content accuracy (v1.15.0)', () => {
       expect(body, `${path.join('/')} missing F5 present shortcut`).toMatch(/`F5`/)
       expect(
         /`F`\s*(or|hoặc)\s*`?Enter`?/i.test(body),
-        `${path.join('/')} still claims bare F/Enter starts a presentation`,
+        `${path.join('/')} still claims bare F/Enter starts a presentation`
       ).toBe(false)
     }
   })
@@ -60,15 +61,15 @@ describe('website content accuracy (v1.15.0)', () => {
     expect(body).toMatch(/19\s+(canonical\s+)?element types/i)
   })
 
-  it('features/overview.md reflects v1.15.0 surface (FX, vertical slides, layouts, game)', () => {
+  it('features/overview.md reflects v1.18.0 surface (FX, vertical slides, layouts, 20 game subtypes)', () => {
     const body = read('website', 'features', 'overview.md')
     expect(body).toMatch(/8 animated/i)
     expect(body).toMatch(/vertical/i)
     expect(body).toMatch(/35 layouts/i)
-    expect(body).toMatch(/10 interactive game/i)
+    expect(body).toMatch(/20 interactive game/i)
   })
 
-  it('English and Vietnamese feature pages document 10 game subtypes', () => {
+  it('English and Vietnamese feature pages document 20 game subtypes', () => {
     for (const path of [
       ['website', 'features', 'overview.md'],
       ['website', 'vi', 'features', 'overview.md'],
@@ -76,10 +77,13 @@ describe('website content accuracy (v1.15.0)', () => {
       ['website', 'vi', 'features', 'game-mode.md'],
     ]) {
       const body = read(...path)
-      expect(body, `${path.join('/')} missing 10-game claim`).toMatch(
-        /10\s+(interactive game|loại phần tử game tương tác)/i
+      expect(body, `${path.join('/')} missing 20-game claim`).toMatch(
+        /20\s+(interactive game|loại phần tử game tương tác)/i
       )
       expect(body, `${path.join('/')} still claims 7 games`).not.toMatch(/7\s+interactive game/i)
+      expect(body, `${path.join('/')} still claims 10 games`).not.toMatch(
+        /10\s+(interactive game|loại phần tử game tương tác)/i
+      )
     }
   })
 })

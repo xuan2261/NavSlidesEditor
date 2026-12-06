@@ -18,29 +18,29 @@ Một ngăn xếp hoàn tác/làm lại theo dõi mọi thay đổi (`Ctrl+Z` / 
 
 ## Các loại phần tử
 
-NavSlides Editor có **19 loại phần tử chuẩn**. Dải lệnh Insert hiển thị hơn 30 hành động vì hình khối (rectangle, circle, triangle, arrow, star), gói biểu tượng kỹ thuật và game (10 biến thể) bộc lộ các biến thể con từ các loại phần tử hiện có.
+NavSlides Editor có **19 loại phần tử chuẩn**. Dải lệnh Insert hiển thị hơn 30 hành động vì hình khối (15 hình khối vector thuộc 4 nhóm), gói biểu tượng kỹ thuật và game (20 biến thể) bộc lộ các biến thể con từ các loại phần tử hiện có.
 
-| Phần tử | Mô tả |
-|---|---|
-| Text | Văn bản phong phú với TipTap — tiêu đề, bold/italic/underline, cỡ chữ & màu, danh sách, bảng, math nội dòng |
-| Image | Tải lên hoặc dán hình ảnh; cắt, bộ lọc, bo góc; thay đổi kích thước và di chuyển tự do |
-| Shape | Hình chữ nhật, hình tròn, tam giác, mũi tên, ngôi sao — tô màu hoặc viền, bất kỳ màu nào |
-| Code | Mã được tô màu cú pháp; 10 giao diện, hơn 25 ngôn ngữ |
-| LaTeX / TikZ | Display math và sơ đồ TikZ (KaTeX + TikZJax) với xem trước chia đôi khung trực tiếp |
-| HTML | Nhúng HTML cô lập trong iframe cho nội dung web tương tác |
-| Markdown | Khối Markdown được kết xuất ra HTML |
-| Chart | Biểu đồ Chart.js — bar, line, pie, doughnut, radar, polar area |
-| Video | Video cục bộ hoặc theo URL với cắt đầu/cuối và tốc độ phát |
-| Audio | Đoạn âm thanh với điều khiển phát |
-| Table | Kéo thay đổi kích thước cột/hàng, chỉnh sửa nội dòng, tạo kiểu theo từng ô, ô gộp |
-| QR code | Tạo mã QR từ bất kỳ URL hoặc văn bản nào |
-| Icon | Hơn 60 biểu tượng Lucide, có thể đổi màu |
-| Callout | Dấu chú thích đánh số để ghi chú |
-| Drawing | Nét vẽ tay tự do trên canvas |
-| Line | Đường nối thẳng hoặc cong với đầu mũi tên |
-| SVG | SVG nội dòng với ghi đè fill/stroke |
-| Timeline | Dòng thời gian theo ngày với các sự kiện |
-| Game | 10 loại game tương tác (bốc thăm tên, khoai tây nóng (hot potato), Jeopardy, bốn góc, tiếp sức, đố vui, Scattergories, live poll, word cloud, matching) |
+| Phần tử      | Mô tả                                                                                                                                                                                                                                                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Text         | Văn bản phong phú với TipTap — tiêu đề, bold/italic/underline, cỡ chữ & màu, danh sách, bảng, math nội dòng                                                                                                                                                                                                                                 |
+| Image        | Tải lên hoặc dán hình ảnh; cắt, bộ lọc, bo góc; thay đổi kích thước và di chuyển tự do                                                                                                                                                                                                                                                      |
+| Shape        | 15 hình khối vector trong 4 nhóm (Hình học, Điều hướng, Tự nhiên, 3D) — tô màu hoặc viền, bất kỳ màu nào                                                                                                                                                                                                                                    |
+| Code         | Mã được tô màu cú pháp; 10 giao diện, 24 ngôn ngữ                                                                                                                                                                                                                                                                                           |
+| LaTeX / TikZ | Display math và sơ đồ TikZ (KaTeX + TikZJax) với hộp thoại xem trước chia đôi khung trực tiếp                                                                                                                                                                                                                                               |
+| HTML         | Nhúng HTML cô lập trong iframe cho nội dung web tương tác                                                                                                                                                                                                                                                                                   |
+| Markdown     | Khối Markdown được kết xuất ra HTML                                                                                                                                                                                                                                                                                                         |
+| Chart        | Biểu đồ Chart.js — bar, line, pie, doughnut, radar, polar area                                                                                                                                                                                                                                                                              |
+| Video        | Video cục bộ hoặc theo URL với cắt đầu/cuối và tốc độ phát                                                                                                                                                                                                                                                                                  |
+| Audio        | Đoạn âm thanh với điều khiển phát                                                                                                                                                                                                                                                                                                           |
+| Table        | Kéo thay đổi kích thước cột/hàng, chỉnh sửa nội dòng, tạo kiểu theo từng ô, ô gộp                                                                                                                                                                                                                                                           |
+| QR code      | Tạo mã QR từ bất kỳ URL hoặc văn bản nào                                                                                                                                                                                                                                                                                                    |
+| Icon         | 3,448 biểu tượng SVG tìm kiếm được, có thể đổi màu                                                                                                                                                                                                                                                                                          |
+| Callout      | Dấu chú thích đánh số để ghi chú                                                                                                                                                                                                                                                                                                            |
+| Drawing      | Bản vẽ vector SVG cấu hình qua dữ liệu đường dẫn trong Properties                                                                                                                                                                                                                                                                           |
+| Line         | Đường nối thẳng hoặc Smart Connector gắn vào phần tử cùng slide với đầu mũi tên tùy chọn                                                                                                                                                                                                                                                    |
+| SVG          | SVG nội dòng với ghi đè fill/stroke                                                                                                                                                                                                                                                                                                         |
+| Timeline     | Dòng thời gian theo ngày với các sự kiện                                                                                                                                                                                                                                                                                                    |
+| Game         | 20 loại game tương tác — 11 hỗ trợ trực tiếp (`name-picker`, `hot-potato`, `jeopardy`, `four-corners`, `relay-race`, `trivia-champ`, `scattergories`, `poll`, `word-cloud`, `matching`, `quiz`) và 9 chỉ chạy cục bộ (`lucky-wheel`, `countdown`, `scoreboard`, `memory`, `flashcards`, `sorting`, `crossword`, `word-search`, `duel-quiz`) |
 
 Danh sách chuẩn nằm tại `client/src/data/element-defaults.js`.
 
@@ -53,7 +53,7 @@ Danh sách chuẩn nằm tại `client/src/data/element-defaults.js`.
 - **Thêm, nhân bản, xóa** slide từ bảng bên trái
 - **Sắp xếp lại** bằng kéo-thả trong bảng
 - **Slide dọc (slide con) hạng nhất** — tạo, chọn, chỉnh sửa và xuất các slide lồng nhau trực tiếp từ bảng slide cho điều hướng dọc kiểu reveal.js
-- **35 bố cục** thuộc 6 nhóm (basic, content, layout, data, structure, ending), cùng hơn 20 mẫu trọn bộ bao gồm mô phỏng tương tác và bộ slide trắc nghiệm
+- **35 bố cục** thuộc 6 nhóm (basic, content, layout, data, structure, ending), cùng **89 mẫu dựng sẵn** (gồm mô phỏng tương tác, bài giảng và Duel Quiz)
 - **Nền theo từng slide** — màu đặc, gradient, hình ảnh, hoặc **nền hiệu ứng động (FX)**
 - **Ghi chú người trình bày** — mỗi slide có một ô ghi chú tùy chọn hiển thị ở chế độ người trình bày
 - **Hoạt ảnh fragment** với trình chỉnh sửa dòng thời gian trực quan và hộp thoại xem trước
@@ -66,7 +66,7 @@ Danh sách chuẩn nằm tại `client/src/data/element-defaults.js`.
 
 ## Chế độ Game
 
-Chạy **10 loại phần tử game tương tác** — bốc thăm tên, khoai tây nóng (hot potato), Jeopardy, bốn góc, tiếp sức, đố vui, Scattergories, live poll, word cloud và matching — với trang tham gia dành riêng cho người chơi, bảng xếp hạng, tính điểm và phím tắt cho người trình bày. Xem [Chế độ Game](/vi/features/game-mode).
+Chạy **20 loại phần tử game tương tác** — gồm 11 trò chơi hỗ trợ trực tiếp (`name-picker`, `hot-potato`, `jeopardy`, `four-corners`, `relay-race`, `trivia-champ`, `scattergories`, `poll`, `word-cloud`, `matching`, `quiz`) và 9 trò chơi chỉ chạy cục bộ (`lucky-wheel`, `countdown`, `scoreboard`, `memory`, `flashcards`, `sorting`, `crossword`, `word-search`, **`duel-quiz`**) — với đường dẫn tham gia dành cho người chơi (`/player/:slideId/:elementId` và `/game/join`), bảng xếp hạng, tính điểm và phím tắt cho người trình bày. Xem [Chế độ Game](/vi/features/game-mode).
 
 ## Hệ thống chân trang
 
@@ -78,7 +78,7 @@ Hệ thống chân trang cho phép bạn định nghĩa một **chuỗi mục (s
 
 ## Giao diện & Mẫu
 
-- **11 giao diện reveal.js tích hợp sẵn**: Black, White, League, Beige, Sky, Night, Serif, Simple, Solarized, Moon, Dracula
+- **12 theme reveal.js tích hợp sẵn**: Black, White, League, Beige, Sky, Night, Serif, Simple, Solarized, Blood, Moon, Dracula
 - **39 mẫu thiết kế (preset) dựa trên token** thuộc 7 nhóm (minimal, editorial, developer, corporate, creative, earthy, bold), được bộc lộ trong ThemeGallery của dải lệnh Design với chuyển đổi trực tiếp và "Apply to all"
 - **6 hiệu ứng chuyển**: none, fade, slide, convex, concave, zoom
 - **Bảng Design Ideas** — gợi ý bố cục và giao diện theo heuristic (không dùng AI)
@@ -107,12 +107,12 @@ Xem [Xuất & Chia sẻ](/vi/features/export) để biết chi tiết.
 - **Proton Drive** — hỗ trợ hạng nhất với thiết lập có hướng dẫn
 - **Tương thích S3** — AWS S3, Backblaze B2, Cloudflare R2, MinIO
 - **Google Drive, Dropbox** — qua các remote rclone tiêu chuẩn
-- Đồng bộ thủ công hoặc đồng bộ nền tự động theo khoảng thời gian có thể cấu hình
+- **Chỉ đồng bộ thủ công** theo yêu cầu cho từng bài trình chiếu hoặc toàn bộ (không có đồng bộ nền tự động theo lịch)
 
 ## Lịch sử phiên bản
 
-NavSlides Editor duy trì lịch sử phiên bản cục bộ cho mỗi bài trình chiếu:
+NavSlides Editor duy trì lịch sử phiên bản cục bộ cho mỗi bài trình chiếu bằng **snapshot đặt tên thủ công**:
 
-- Tự động chụp ảnh lúc lưu
-- Duyệt và khôi phục bất kỳ phiên bản trước nào
-- Chế độ xem khác biệt (diff) cho thấy slide nào đã thay đổi giữa các phiên bản
+- Tạo snapshot đặt tên bất kỳ lúc nào qua **File → Version History** (không tự động chụp snapshot mỗi lần lưu)
+- Duyệt và khôi phục bất kỳ snapshot trước đó nào (không có chế độ xem diff giữa các phiên bản)
+- Xóa từng snapshot riêng lẻ khi không còn cần thiết

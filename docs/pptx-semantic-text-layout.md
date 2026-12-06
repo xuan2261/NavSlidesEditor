@@ -62,6 +62,7 @@ release readiness follows from this boundary or its browser assertions.
 ## Oracle prerequisite
 
 Independent native PowerPoint qualification requires:
+
 - Physical Microsoft `Aptos` and `Aptos Display` font files (or exact licensed SFNT asset bytes with matching SHA-256 hashes).
 - Independent line box references captured directly from a validated PowerPoint COM/native engine execution on identical source decks, including baseline offsets, glyph advances, line bounds, and paragraph margins.
 - Verification that native line wraps and line counts match without heuristic browser font substitutions.
@@ -70,9 +71,9 @@ In the absence of these native assets and reference captures, the layout engine 
 
 ## Native reference capture (2026-10-27)
 
-The read-only [PowerPoint capture receipt](../.omo/evidence/pptx-semantic/native-text-table-shapes-media-oct27/native-capture.json)
+The read-only PowerPoint capture receipt (archived/external receipt: `.omo/evidence/pptx-semantic/native-text-table-shapes-media-oct27/native-capture.json`)
 binds the unchanged corpus source, native PDF, COM text ranges and capture script
-by SHA-256. The [PDF origin extraction](../.omo/evidence/pptx-semantic/native-text-table-shapes-media-oct27/native-text-origins.json)
+by SHA-256. The PDF origin extraction (archived/external receipt: `.omo/evidence/pptx-semantic/native-text-table-shapes-media-oct27/native-text-origins.json`)
 retains one page, 14 trace spans and 170 character origins. It is a native-rendered
 reference artifact, not canonical source-to-glyph or font qualification.
 

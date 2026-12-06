@@ -93,9 +93,8 @@ qualification gates, unsigned disclosure, and accepted container vulnerability
 risk.
 
 Linux and macOS desktop packages remain local source builds (`not-selected` in
-release automation); Windows packages can also be built locally with Node.js
-
-> =22.22.2, >=24.15.0, or >=26:
+release automation); Windows packages can also be built locally with
+Node.js `>=22.22.2`, `>=24.15.0`, or `>=26`:
 
 ```bash
 git clone https://github.com/xuan2261/NavSlidesEditor.git && cd NavSlidesEditor && npm install
@@ -229,21 +228,21 @@ Automation has the highest leverage in:
 
 ### Element Types
 
-19 element types: text (TipTap rich text), image (upload/URL, crop, filters, round corners), shape (rectangle, circle, triangle, arrow, star), code (10 themes, 25+ languages), LaTeX / TikZ (KaTeX + TikZJax), HTML embeds, Markdown, Chart.js charts (bar, line, pie, doughnut, radar, polar area), video / audio (with start/end trim, playback speed), table (drag-resize, inline editing), QR code, icon (60+ Lucide icons), callout, drawing, line, SVG, timeline, and **game** (10 interactive game types). The Insert ribbon shows 30+ actions because shapes, technical symbol packs, and games (10 variants) expose sub-variants from existing element types. Action/Hotspot is validated base-element metadata; Smart Connector extends `line` with same-slide endpoint attachments, not a new type. The 19 canonical types are listed in `client/src/data/element-defaults.js`.
+19 element types: text (TipTap rich text), image (upload/URL, crop, filters, round corners), shape (15 vector shapes across Geometric, Directional, Organic, and 3D groups), code (10 themes, 24 languages), LaTeX / TikZ (KaTeX + TikZJax), HTML embeds, Markdown, Chart.js charts (bar, line, pie, doughnut, radar, polar area), video / audio (with start/end trim, playback speed), table (drag-resize, inline editing, merge/unmerge), QR code, icon (3,448 searchable icons), callout, drawing, line, SVG, timeline, and **game** (20 canonical game subtypes: 11 live-capable and 9 local-only, including Duel Quiz). The Insert ribbon shows 30+ actions because shapes, technical symbol packs, and games (20 subtypes) expose sub-variants from existing element types. Action/Hotspot is validated base-element metadata; Smart Connector extends `line` with same-slide endpoint attachments, not a new type. The 19 canonical types are listed in `client/src/data/element-defaults.js`.
 Image alternatives (including decorative and long-description metadata) and video/audio captions, transcripts, audio descriptions, and safe media tracks are authorable browser semantics. Blank non-decorative alternatives and malformed media metadata warn rather than changing legacy decks; transcript text is user-authored, not generated.
 Table cells support mixed rich formatting alongside literal plain-text cells; see the [table/text fidelity boundary](docs/pptx-import-fidelity-report.md#table-and-paragraph-repair-boundary-2026-10-12-working-tree).
 
 ### Slides
 
-**35 layouts** across 6 categories (basic, content, layout, data, structure, ending) + 20+ full-deck templates including interactive simulations and quiz decks. Reusable layout masters resolve fixed elements, bound placeholders, and slide-owned content into one effective slide; built-in templates remain materialized insertion presets, not masters. Per-slide backgrounds (solid, gradient, image, **animated FX**), **first-class vertical (child) slides** — create, select, edit, and export nested slides from the slide panel — fragment animations with visual timeline editor and preview modal, per-slide page numbers, hidden slides, footer system (basic / sequence modes), and global presentation settings (auto-slide, loop, navigation modes).
+**35 layouts** across 6 categories (basic, content, layout, data, structure, ending) + **89 built-in templates** including interactive STEM simulations, quizzes, and the logic-gates Duel Quiz deck. Reusable layout masters resolve fixed elements, bound placeholders, and slide-owned content into one effective slide; built-in templates remain materialized insertion presets, not masters. Per-slide backgrounds (solid, gradient, image, **animated FX**), **first-class vertical (child) slides** — create, select, edit, and export nested slides from the slide panel — fragment animations with visual timeline editor and preview modal, per-slide page numbers, hidden slides, footer system (basic / sequence modes), and global presentation settings (auto-slide, loop, navigation modes).
 
 ### Live Presentation
 
-Broadcast to viewers via Socket.IO with server-issued capabilities. Includes a separate **speaker view** (notes, next-slide preview, timer), **remote control** from a phone or second device, **annotation tools** (pen, laser pointer, highlighter, eraser) that sync to viewers in real time and persist per slide on rejoin, **black/white screen overlays** (`B` / `W`), shared **live timer**, and PowerPoint-style navigation (`F5`, `Home`, `End`, arrows`). Viewer links use `/live/:roomCode`; privileged remote/speaker links carry their capability in the URL fragment. Capability-bearing REST calls use an `Authorization: Bearer` header; URL fragments are never sent in HTTP requests. For multi-user or internet-facing deployments, place them behind the external authentication layer described in the security model below.
+Broadcast to viewers via Socket.IO with server-issued capabilities. Includes a separate **speaker view** (notes, next-slide preview, timer), **remote control** from a phone or second device, **annotation tools** (pen, laser pointer, highlighter, eraser) that sync to viewers in real time and persist per slide on rejoin, **black/white screen overlays** (`B` / `W`), shared **live timer**, and PowerPoint-style navigation (`F5`, `Home`, `End`, arrows). Viewer links use `/live/:roomCode`; privileged remote/speaker links carry their capability in the URL fragment. Capability-bearing REST calls use an `Authorization: Bearer` header; URL fragments are never sent in HTTP requests. For multi-user or internet-facing deployments, place them behind the external authentication layer described in the security model below.
 
 ### Game Mode
 
-10 interactive game element types with a dedicated player join page (`/player/:slideId/:elementId`), game-specific socket handler, leaderboard, scoring, and presenter shortcuts (HUD, timer, reveal, leaderboard, pause, team select).
+20 canonical interactive game subtypes (`shared/src/education/game-registry.js`): all 20 run locally in the browser; **11 live-capable subtypes** (`name-picker` local-first with broadcast, `hot-potato`, `jeopardy`, `four-corners`, `relay-race`, `trivia-champ`, `scattergories`, `poll`, `word-cloud`, `matching`, `quiz`) broadcast over the `/games` Socket.IO namespace with dedicated player join routes (`/player/:slideId/:elementId` and `/game/join`), leaderboard, scoring, and presenter shortcuts (HUD, timer, reveal, leaderboard, pause, team select); **9 local-only classroom subtypes** (`lucky-wheel`, `countdown`, `scoreboard`, `memory`, `flashcards`, `sorting`, `crossword`, `word-search`, and **Duel Quiz** [`duel-quiz`] — 2-team HP battle quiz with combo/shield rules, sudden-death reserves, and optional PPTX/PDF appendix).
 The generic `POST /api/games` endpoint is intentionally an unauthenticated local bootstrap boundary; host and player joins or mutations still require server-issued capability and session checks, and multi-user or internet-facing deployments require external authentication.
 
 ### AI Tools
@@ -252,11 +251,11 @@ AI copywriter (rewrite slide text), AI generator (full presentation drafts from 
 
 ### Themes & Templates
 
-11 reveal.js base themes (black, white, league, beige, sky, night, serif, simple, solarized, moon, dracula), 6 transitions (none, fade, slide, convex, concave, zoom), **39 token-based design presets** across 7 categories (minimal, editorial, developer, corporate, creative, earthy, bold) surfaced in the Design ribbon ThemeGallery with live-switch and "Apply to all", **8 animated canvas FX backgrounds** (gradient-blob, starfield, matrix-rain, constellation, particle-burst, knowledge-graph, orbit-ring, sparkle-trail) for `type: 'fx'` slide backgrounds, **Design Ideas panel** (heuristic layout + theme suggestions, no AI), custom user templates, and a dark/light editor theme toggle.
+12 reveal.js base themes (black, white, league, beige, sky, night, serif, simple, solarized, blood, moon, dracula), 6 transitions (none, fade, slide, convex, concave, zoom), **39 token-based design presets** across 7 categories (minimal, editorial, developer, corporate, creative, earthy, bold) surfaced in the Design ribbon ThemeGallery with live-switch and "Apply to all", **8 animated canvas FX backgrounds** (gradient-blob, starfield, matrix-rain, constellation, particle-burst, knowledge-graph, orbit-ring, sparkle-trail) for `type: 'fx'` slide backgrounds, **Design Ideas panel** (heuristic layout + theme suggestions, no AI), custom user templates, and a dark/light editor theme toggle.
 
 ### Export & Sharing
 
-Present mode (Reveal.js 6.0.2, press `S` for speaker notes), export HTML (the canonical manifest-owned `/vendor/reveal.js/dist` runtime), export offline HTML (the same runtime assets inlined), export PDF (one page per slide with expanded fragments), export PPTX (hybrid: editable primitives + Playwright-rasterized fallback for unsupported elements), shareable links with optional password, GitHub push with auto-generated README, Markdown import, project export/import (`.navslides` archive with manifest v1.1). Browser actions remain browser-only and are omitted from PPTX with a warning; connectors export as resolved native lines with an attachment-semantics warning; layout masters flatten to resolved objects without native PowerPoint masters. Image alt text is native where supported, while decorative/long-description/media-track/transcript semantics have explicit PPTX warnings or fallbacks rather than unsupported preservation claims.
+Present mode (Reveal.js 6.0.2, press `S` for speaker notes), export HTML (the canonical manifest-owned `/vendor/reveal.js/dist` runtime), export offline HTML (the same runtime assets inlined), export PDF (one page per slide with expanded fragments), export PPTX (hybrid: editable primitives + Playwright-rasterized fallback for unsupported elements), shareable links with optional password, GitHub push with auto-generated README, Markdown import, project export/import (`.navslides` archive with manifest v2.0; legacy v1.1 supported). Browser actions remain browser-only and are omitted from PPTX with a warning; connectors export as resolved native lines with an attachment-semantics warning; layout masters flatten to resolved objects without native PowerPoint masters. Image alt text is native where supported, while decorative/long-description/media-track/transcript semantics have explicit PPTX warnings or fallbacks rather than unsupported preservation claims.
 
 Dashboard imports wait for a shared import slot separately from the admitted job's bounded wait. ZIP structure, entry count, declared decompressed size, streamed decompressed-byte budget, and per-entry CRC32 are validated before package mapping. If the final outcome cannot be confirmed, the editor asks you to check existing presentations before retrying rather than making destructive recovery. A completed package job can remain pending visibility until it is safe to open. Imported external media is blocked unless a server administrator explicitly allows its origin; EMF/WMF conversion remains off until that administrator configures its guarded policy.
 
@@ -309,7 +308,7 @@ routes behind operator authentication.
 ## Save to GitHub
 
 1. Create a [fine-grained PAT](https://github.com/settings/personal-access-tokens/new) with repository contents read/write.
-2. Click **GitHub** in the editor, enter owner, repo name, and token → **Save Settings**.
+2. Open **File → Publish → Save to GitHub**, enter owner, repo name, and token → **Save Settings**.
 3. Click **Push to GitHub** (optionally with a commit message).
 
 Output structure:
@@ -327,7 +326,7 @@ my-repo/
 
 ## Cloud Sync (rclone)
 
-Sync via in-app Sync button. Configure Proton Drive (or any rclone provider) credentials, then use **Sync This Presentation** or **Sync All**. Docker includes rclone; for the desktop app, install rclone separately.
+Open **File → Publish → Sync to Cloud**, configure Proton Drive (or any rclone provider) credentials, then use **Sync This Presentation** or **Sync All**. Docker includes rclone; for the desktop app, install rclone separately.
 
 Legacy presentations are exported as HTML + JSON and uploaded via rclone. Package-backed presentations additionally include `package/manifest.json` and verified content-addressed PPTX blobs, so the native package can be recovered from the sync output. Each request uses an isolated staging directory and syncs to a serialized destination. The Docker image includes rclone pre-installed. For the desktop app, install rclone separately on your system.
 
@@ -402,9 +401,9 @@ slides.example.com {
 | `B` / `W`                    | Black / white screen overlay            |
 | `Escape`                     | End presentation                        |
 | `S`                          | Open speaker notes view                 |
-| `Ctrl+P`                     | Pen annotation                          |
-| `Ctrl+I`                     | Highlighter                             |
-| `Y`                          | Laser pointer                           |
+| `Ctrl+Shift+O`               | Pen annotation (`Ctrl+P` opens print)   |
+| `Ctrl+I`                     | Laser pointer                           |
+| `Y`                          | Highlighter                             |
 | `E`                          | Eraser                                  |
 
 ### Game Mode (presenter)
@@ -547,7 +546,7 @@ PPTX browser audit artifacts are written under `plans/reports/pptx-import-real-b
 | PowerPoint import    | pptxtojson runtime parser; pptx2json benchmark-sandbox-only                                 |
 | Backend              | Node.js >=22.22.2, >=24.15.0, or >=26 (CI/container: 22.23.3), Express 4                    |
 | Real-time transport  | Socket.IO                                                                                   |
-| Desktop app          | Electron 42                                                                                 |
+| Desktop app          | Electron 44.11.5                                                                            |
 | Cloud sync           | rclone                                                                                      |
 | Validation           | Zod (mutation endpoints)                                                                    |
 | Testing              | Vitest, Playwright, k6                                                                      |
@@ -564,7 +563,7 @@ Contributions are welcome through
 API, persistence, security, or format-compatibility change, open an issue first
 so the contract and migration risk are explicit before implementation.
 
-1. Fork the repository and branch from `master`.
+1. Fork the repository and branch from `main`.
 2. Install dependencies with `npm install`.
 3. Read the relevant [code standards](docs/code-standards.md) and
    [system architecture](docs/system-architecture.md), then change the

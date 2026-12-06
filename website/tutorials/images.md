@@ -1,56 +1,50 @@
 # Images
 
-This tutorial covers inserting images and the interactive features: click-to-expand and popup text.
+This tutorial covers inserting images, cropping, visual filters, accessibility metadata, and citations.
 
 ## Inserting an image
 
-**From a URL:**
-1. Click the **Image** button in the toolbar.
-2. Paste the image URL in the prompt and click OK.
-
 **By uploading:**
-1. Click the small upload arrow next to the Image button.
-2. Select a file from your computer. It's uploaded to the server and inserted on the slide.
 
-## Adjusting an image
+1. Open the **Insert** ribbon tab and click **Picture** (under **Basic**).
+2. Select an image file from your computer. It is uploaded to the server and placed on the slide.
 
-Select an image to see its properties in the right panel:
+**From a URL:**
 
-- **Object Fit** — `contain` (letterbox), `cover` (fill and crop), `fill` (stretch), `none` (native size)
-- **Brightness / Contrast / Grayscale** — filter sliders
-- **Round Corners** — adjustable border radius
-- **Crop** — double-click the image to enter crop mode; drag the handles to crop
+1. Click **Add image from URL** (the link icon next to **Picture**).
+2. Paste an HTTP(S), project-relative (`/uploads/...`), or image data URL and submit.
 
-## Click to expand
+You can also reuse previously uploaded images via **Insert → Media → Open media library** or **Open file browser**.
 
-This feature lets the audience click an image during a presentation to see it at full viewport size.
+## Cropping an image
 
-1. Select the image element.
-2. In the right panel, check **Click to expand in present mode**.
-3. In present mode, hovering the image shows a subtle indigo outline. Clicking it opens a full-screen lightbox.
-4. Click outside the image or press `Escape` to close.
+1. Right-click the image on the slide canvas and choose **Crop**.
+2. Drag the crop handles to frame the visible region.
+3. Click **Apply ↵** (or double-click inside the crop overlay) to commit, or right-click → **Reset crop** to restore the original bounds.
 
-### Example output
+## Adjusting appearance
 
-<div style="border: 1px solid #333; border-radius: 8px; overflow: hidden; margin: 16px 0;">
-  <iframe src="/NavSlidesEditor/demos/expand-image.html" style="width:100%;height:260px;border:none"></iframe>
-</div>
+Select an image to edit its properties in the right **Properties Panel** (or use quick **Fit** and **Alt Text** controls in the contextual **Picture Format** ribbon tab):
 
-## Popup text
+- **Image source URL** — view or replace the image source URL
+- **Flip** — toggle **Horizontal flip** or **Vertical flip**
+- **Object Fit** — `contain`, `cover`, `fill`, or `none`
+- **Filters** — sliders for **Brightness** (`0–200%`), **Contrast** (`0–200%`), **Grayscale** (`0–100%`), **Saturation** (`0–200%`), **Sepia** (`0–100%`), and **Blur** (`0–20px`)
+- **Round Corners** — corner radius slider (`0–100px`)
+- **Border Width** & **Border Color** — add a border (`0–20` px) in any color
 
-Show a text tooltip when an image is clicked during presentation.
+## Accessibility
 
-1. Select the image element.
-2. In the right panel, find **Pop-up text (present mode)** and enter your caption.
-3. Choose the **Position** (Below, Centered, or Side) and **Font size**.
-4. In present mode, clicking the image shows the text box. Click away or press `Escape` to dismiss.
+Under **Accessibility** in the right Properties Panel:
 
-::: tip
-You can enable **both** click-to-expand and popup text on the same image. When clicked, the image expands to full viewport and the popup text appears beside the expanded image.
-:::
+- **Decorative image** — marks the image purely decorative (clears and disables alt text and long description for screen readers)
+- **Alternative text** — concise description announced by assistive technology (also editable on the **Picture Format** ribbon tab)
+- **Long description** — optional detailed description for complex figures or diagrams
 
-### Example output
+## Citations
 
-<div style="border: 1px solid #333; border-radius: 8px; overflow: hidden; margin: 16px 0;">
-  <iframe src="/NavSlidesEditor/demos/popup-image.html" style="width:100%;height:260px;border:none"></iframe>
-</div>
+Under **Citation** in the right Properties Panel, you can attach an attribution caption directly beneath the image:
+
+- **Citation Text** — credit or source label
+- **Citation Link** — optional URL to the original source
+- **Citation Color** & **Alignment** (`left`, `center`, `right`)

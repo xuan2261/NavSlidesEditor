@@ -5,9 +5,9 @@
 **NavSlides Editor** is a self-hostable, WYSIWYG presentation editor powered by
 reveal.js. Users build, edit, and present slides entirely in the browser - no
 account, no cloud, no tracking. Available as a web app (Docker / Node.js) and a
-standalone desktop app via Electron. The current published release is
-**v1.16.2**, with immutable **v1.16.0** and **v1.16.1** history retained. The
-next release candidate is the untagged **v1.17.0** product version.
+standalone desktop app via Electron. Current published release is **v1.18.0**
+(tag `v1.18.0` on `main` commit `acab1f24efcbd607c106a3944d4fc7730d1a762d`), with
+**v1.16.0**–**v1.17.0** retained as immutable published history.
 
 ## Problem Statement
 
@@ -66,7 +66,7 @@ Existing tools (Google Slides, PowerPoint) require cloud accounts or lack develo
 | audio    | URL or upload with playback controls                   |
 | table    | Drag/resize table with inline cell editing             |
 | qrcode   | QR Code generator for URLs or text                     |
-| drawing  | Freehand pen/drawing tool                              |
+| drawing  | SVG-path vector drawing element                        |
 | line     | Straight line with adjustable stroke and arrow heads   |
 | svg      | Inline SVG markup                                      |
 | timeline | Timeline element with events                           |
@@ -83,7 +83,7 @@ Existing tools (Google Slides, PowerPoint) require cloud accounts or lack develo
 
 ### Themes & Transitions
 
-- 11 reveal.js base themes (black, white, league, beige, sky, night, serif, simple, solarized, moon, dracula)
+- 12 reveal.js base themes (black, white, league, beige, sky, night, serif, simple, solarized, blood, moon, dracula)
 - 6 transitions: none, fade, slide, convex, concave, zoom
 - **39 token-based design presets** across 7 categories (minimal×5, editorial×5, developer×7, corporate×6, creative×8, earthy×4, bold×4) — surfaced in the Design ribbon ThemeGallery with live-switch and "Apply to all" as one undoable step
 - **8 animated canvas FX backgrounds** (gradient-blob, starfield, matrix-rain, constellation, particle-burst, knowledge-graph, orbit-ring, sparkle-trail) for `type: 'fx'` slide backgrounds; honors `prefers-reduced-motion`
@@ -96,15 +96,15 @@ Existing tools (Google Slides, PowerPoint) require cloud accounts or lack develo
 
 ### Export & Sharing
 
-| Format              | Notes                                            |
-| ------------------- | ------------------------------------------------ |
-| Present mode        | Full-screen reveal.js with speaker notes (S key) |
-| Export HTML         | Self-contained HTML file (CDN dependent)         |
-| Export offline HTML | Inlines CDN resources for true offline support   |
-| Export PDF          | Print layout, one page per slide                 |
-| Export PPTX         | Hybrid export via pptxgenjs + raster fallback    |
-| Shareable link      | UUID token, view-only public URL                 |
-| GitHub push         | Git Data API, auto-generated README              |
+| Format              | Notes                                                                                                                |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Present mode        | Full-screen reveal.js with speaker notes (S key)                                                                     |
+| Export HTML         | Reveal.js HTML referencing local `/vendor/...` runtime assets (only user-authored HTML embeds may use external CDNs) |
+| Export offline HTML | Inlines local `/vendor/...` assets (and mapped known embed CDNs) for true offline support                            |
+| Export PDF          | Print layout, one page per slide                                                                                     |
+| Export PPTX         | Hybrid export via pptxgenjs + raster fallback                                                                        |
+| Shareable link      | UUID token, view-only public URL                                                                                     |
+| GitHub push         | Git Data API, auto-generated README                                                                                  |
 
 ### Cloud Sync
 
@@ -147,23 +147,23 @@ Existing tools (Google Slides, PowerPoint) require cloud accounts or lack develo
 
 ## Known Limitations (Post-Refactor)
 
-- `SlideCanvas.jsx` was reduced from ~2659 LOC to ~841 LOC via Phase C decomposition — canvas interaction is now split across 10+ focused hooks and components
+- `SlideCanvas.jsx` was reduced from ~2659 LOC to ~805 LOC via Phase C decomposition — canvas interaction is now split across 10+ focused hooks and components
 - JSDoc types only (no full TypeScript migration)
 - PPTX export uses a hybrid strategy: text/image/shape/line/callout/table/code/native charts stay as editable PPT objects; markdown/html/latex/icon/qrcode/drawing/svg/unsupported charts and gradient backgrounds fall back to Playwright-rasterized PNG assets
 - No auth — not suitable for multi-tenant hosting
-- CDN dependency at runtime for standard HTML export and present mode
+- Standard HTML export references local `/vendor/...` runtime assets served by the app rather than inlining them (use Export offline HTML for standalone files; only user-authored HTML embeds may reference external CDNs)
 - Live room state, annotations, and timers are in memory; restart clears them
 
 ## Completed Refactoring (v1.5.x – v1.14.0)
 
-- ✅ EditorPage reduced from 3400 → ~1356 LOC (modal flags in ui-store, modal JSX lifted to EditorModals.jsx + editor-modals-secondary.jsx)
+- ✅ EditorPage reduced from 3400 → ~1101 LOC (modal flags in ui-store, modal JSX lifted to EditorModals.jsx + editor-modals-secondary.jsx)
 - ✅ Zustand state management (3 stores: editor, presentation, UI)
 - ✅ 16+ editor hooks in `client/src/hooks` (including use-element-creation, use-export-actions, use-ai-actions)
 - ✅ PropertiesPanel decomposed into 8 sub-editors
 - ✅ Zod request validation on all mutation endpoints
 - ✅ CSS split from monolithic 57KB into modular files
 - ✅ JSDoc type definitions for all data models
-- ✅ Electron safeStorage for credential encryption
+- ✅ Electron shell runs a sandboxed renderer (`nodeIntegration: false`, `contextIsolation: true`) with no preload/IPC bridge (`safeStorage` is not used)
 - ✅ ErrorBoundary for crash recovery
 - ✅ DOMPurify + MIME validation + rate limiting
 - ✅ Design-token system (`shared/src/design-tokens.js`): `'auto'` sentinel → `var(--ns-*)`, shared by both render paths

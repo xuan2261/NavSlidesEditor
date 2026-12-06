@@ -6,12 +6,12 @@ Hướng dẫn này đi sâu vào việc viết ký hiệu toán học và sơ �
 
 Một **khối LaTeX** là một phần tử slide chuyên dụng cho toán hiển thị và sơ đồ.
 
-1. Nhấn chuột phải vào bất kỳ đâu trên vùng canvas của slide.
-2. Chọn **Insert → LaTeX** từ menu ngữ cảnh.
-3. Một phần tử LaTeX được đặt lên slide và **bảng trình soạn LaTeX** mở ra ở phía bên phải.
-4. Bảng có hai ngăn: ngăn bên trái là trình soạn, ngăn bên phải là bản xem trước trực tiếp.
+1. Mở tab **Insert** trên dải lệnh (ribbon) và chọn **Insert → Add LaTeX / TikZ** (`Σ` trong nhóm **Content**).
+2. Một phần tử LaTeX được đặt lên slide và **hộp thoại modal chia đôi màn hình** (**LaTeX / TikZ**) mở ra.
+3. Phía **bên trái** của modal gồm bảng ký hiệu và mẫu gợi ý (**Symbols** / **Templates**) cùng khung nhập mã nguồn LaTeX (kèm thanh báo trạng thái cú pháp ở phía dưới); phía **bên phải** là bản xem trước trực tiếp.
+4. Nhấn **Apply** để lưu lên slide (hoặc **Cancel** để hủy).
 
-Bạn có thể di chuyển và đổi kích thước khối LaTeX như bất kỳ phần tử nào khác sau khi đóng bảng.
+Sau khi nhấn **Apply**, bạn có thể di chuyển và đổi kích thước khối LaTeX như bất kỳ phần tử nào khác, chỉnh cỡ chữ/màu chữ trong **Properties Panel**, hoặc nhấn đúp vào phần tử để mở lại modal chỉnh sửa.
 
 ## 2. Viết toán hiển thị
 
@@ -107,25 +107,23 @@ TikZJax chạy trong trình duyệt bằng WebAssembly. Dùng môi trường `ti
 
 ## 4. Toán nội dòng trong các phần tử văn bản
 
-Bên trong bất kỳ **hộp văn bản** nào, bao quanh các biểu thức bằng `$...$`:
+Hộp văn bản hỗ trợ các nút toán nội dòng KaTeX (`MathNode` trong TipTap, lưu dưới dạng `<span data-math-latex="...">`):
 
-- `The variance is $\sigma^2 = \frac{1}{N}\sum_i (x_i - \mu)^2$.`
-- `Set $\alpha = 0.05$ for a 95% confidence interval.`
-
-Toán nội dòng được hiển thị qua KaTeX khi bạn thoát khỏi trình soạn văn bản (nhấn `Escape`).
+- Nhấp vào một nút toán đã hiển thị bên trong hộp văn bản để chỉnh sửa biểu thức LaTeX ngay tại chỗ (`Enter` để áp dụng, `Escape` để hủy).
+- Việc gõ dấu `$...$` thông thường không tự chuyển văn bản thành nút toán; để tạo phương trình hoặc khối TikZ mới trên slide, hãy dùng **Insert → Content → Add LaTeX / TikZ** (`Σ`) (hoặc dùng trình chỉnh sửa cấu trúc công thức ở Properties Panel cho công thức PowerPoint đã nhập).
 
 ## 5. Các gói và lệnh KaTeX phổ biến
 
 KaTeX đi kèm với hỗ trợ tích hợp sẵn cho các gói LaTeX phổ biến nhất. Một số lựa chọn:
 
-| Gói / tính năng | Ví dụ |
-|---|---|
-| `amsmath` | `\begin{align}`, `\begin{cases}`, `\text{}` |
-| `amssymb` | `\mathbb{R}`, `\mathcal{L}`, `\varnothing` |
-| `boldsymbol` | `\boldsymbol{\theta}`, `\boldsymbol{\mu}` |
-| `physics` (một phần) | `\bra{}`, `\ket{}`, `\braket{}` |
-| `cancel` | `\cancel{x}`, `\bcancel{x}` |
-| `color` | `\color{red}{x}` |
+| Gói / tính năng      | Ví dụ                                       |
+| -------------------- | ------------------------------------------- |
+| `amsmath`            | `\begin{align}`, `\begin{cases}`, `\text{}` |
+| `amssymb`            | `\mathbb{R}`, `\mathcal{L}`, `\varnothing`  |
+| `boldsymbol`         | `\boldsymbol{\theta}`, `\boldsymbol{\mu}`   |
+| `physics` (một phần) | `\bra{}`, `\ket{}`, `\braket{}`             |
+| `cancel`             | `\cancel{x}`, `\bcancel{x}`                 |
+| `color`              | `\color{red}{x}`                            |
 
 Xem [bảng hỗ trợ KaTeX](https://katex.org/docs/support_table.html) để có danh sách đầy đủ các hàm được hỗ trợ.
 
@@ -138,8 +136,9 @@ Lệnh đó không được KaTeX hỗ trợ. Kiểm tra bảng hỗ trợ KaTeX
 Phần tử khối LaTeX quá nhỏ. Đổi kích thước nó bằng cách kéo các tay nắm ở góc.
 
 **Sơ đồ TikZ bị trống (không có kết quả, không có lỗi)**
+
 - Đảm bảo bạn có `\begin{tikzpicture}` và `\end{tikzpicture}`.
 - Một số thư viện TikZ (`tikz-cd`, `pgfplots`) có thể không khả dụng trong TikZJax. Thử xóa các lệnh gọi `\usetikzlibrary{...}` nếu bạn đã thêm bất kỳ lệnh nào — TikZ cơ bản hoạt động mà không cần chúng.
 
-**Toán nội dòng không hiển thị sau khi gõ**
-Nhấn `Escape` để thoát khỏi trình soạn văn bản trước. Toán nội dòng chỉ hiển thị ở chế độ xem.
+**Chỉnh sửa toán nội dòng chưa áp dụng**
+Nhấn `Enter` sau khi sửa biểu thức trong nút toán nội dòng (nhấn `Escape` sẽ hủy thay đổi). Để thêm phương trình mới trên slide, dùng **Insert → Content → Add LaTeX / TikZ** (`Σ`).
