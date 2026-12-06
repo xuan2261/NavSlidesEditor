@@ -73,7 +73,7 @@ NavSlidesEditor/
 │       └── extensions/      # TipTap: FontSize, FontFamily, MathExtension, etc.
 ├── server/           # Express REST API + WebSocket (Socket.IO)
 │   ├── index.js            # Main server — imports modular routes
-│   ├── routes/             # presentations, templates, share, upload, github, sync, 
+│   ├── routes/             # presentations, templates, share, upload, github, sync,
 │   │                       # history, settings, media, live, pptx-import, games, ai, etc.
 │   ├── services/           # storage, socket-handler, live-rooms, pptx-exporter, etc.
 │   └── middleware/         # error-handler, etc.
@@ -93,7 +93,7 @@ NavSlidesEditor/
 
 ### Client Architecture (React)
 
-- **Routing** (`App.jsx`): `react-router-dom` v7. Routes: `/` (Home), `/editor/:id`, `/template/:id`, `/settings`, `/explore`, `/live/:roomCode`, `/remote/:roomCode`, `/speaker/:roomCode`, `/game/join`.
+- **Routing** (`App.jsx`): `react-router-dom` v7. Routes: `/` (Home), `/editor/:id`, `/template/:id`, `/settings`, `/explore`, `/live/:roomCode`, `/remote/:roomCode`, `/speaker/:roomCode`, `/player/:slideId/:elementId`, `/game/join`, `*` (`NotFoundPage`).
 - **State**: Zustand stores in `client/src/stores/`:
   - `editor-store.js` — selection, clipboard, grid/guides, timeline, find-replace
   - `presentation-store.js` — presentation data (loaded/saved via REST)
@@ -102,35 +102,37 @@ NavSlidesEditor/
   - `EditorPage.jsx` — main editor
   - `HomePage.jsx` — dashboard, CRUD, templates
   - `LiveViewPage.jsx`, `RemoteControlPage.jsx`, `SpeakerViewPage.jsx` — live presentation
-  - `SettingsPage.jsx`, `ExplorePage.jsx`, `game-player-join-page.jsx`
+  - `SettingsPage.jsx`, `ExplorePage.jsx`, `game-player-join-page.jsx`, `NotFoundPage.jsx`
 - **Components** (`client/src/components/`): SlideCanvas, PropertiesPanel, SlidePanel, QuickAccessToolbar, AnimationTimeline, FindReplaceBar, ShareModal, ribbon/ (new UI), various modals (AI, media, templates, etc.).
 - **Hooks** (`client/src/hooks/`): use-keyboard, use-clipboard, use-slide-operations, use-live-presentation, use-game-socket, use-annotation-sync, etc.
-- **Extensions** (`client/src/extensions/`): TipTap extensions — FontSize, FontFamily, MathExtension (KaTeX), font-weight, line-height.
-- **Vite proxy**: `/api`, `/uploads`, `/vendor`, `/ws` → `localhost:3002` in dev.
+- **Extensions** (`client/src/extensions/`): TipTap extensions — FontSize, FontFamily, MathExtension (KaTeX), font-weight, line-height, `tiptap-native-paragraph-layout.js`, `tiptap-semantic-equation.jsx`.
+- **Vite proxy**: `/api`, `/share`, `/uploads`, `/vendor`, `/ws` → `localhost:3002` in dev and preview.
 
 ### Server Architecture (Express)
 
 Main `server/index.js` imports modular routes from `server/routes/`:
 
 - **Routes** (`server/routes/`):
-  - `presentations.js` — GET/POST/PUT/DELETE /api/presentations
-  - `templates.js` — GET/POST/DELETE /api/templates
-  - `share.js` — GET/POST/DELETE /api/presentations/:id/share(s) (generate/revoke share tokens)
-  - `upload.js` — POST /api/upload (file upload via multer, SHA256 deduplication)
-  - `github.js` — GET/POST /api/github/config, POST /api/github/push/:presId
-  - `sync.js` — mounted at /api/rclone: POST /sync, POST /sync-single, GET /status (rclone cloud sync)
-  - `history.js` — /api/presentations/:id/snapshot(s), POST /api/presentations/:id/restore/:snapshotId
+  - `presentations.js` (and `presentations-crud.js`, `presentations-extras.js`, `presentations-pptx.js`, `presentations-helpers.js`) — GET/POST/PUT/DELETE `/api/presentations`, PPTX export/original/fidelity routes
+  - `templates.js` — GET/POST/DELETE `/api/templates`
+  - `share.js` — GET/POST/DELETE `/api/presentations/:id/share(s)` (generate/revoke share tokens)
+  - `upload.js` — POST `/api/upload` (file upload via multer, SHA256 deduplication)
+  - `github.js` — GET/POST `/api/github/config`, POST `/api/github/push/:presId`
+  - `sync.js` — mounted at `/api/rclone`: POST `/sync`, POST `/sync-single`, GET `/status` (rclone cloud sync)
+  - `history.js` — `/api/presentations/:id/snapshot(s)`, POST `/api/presentations/:id/restore/:snapshotId`
   - `media.js` — media library endpoints
   - `live.js` — live presentation REST endpoints
-  - `pptx-import.js` — PPTX import
-  - `project-import.js` — /api/project-imports: atomic `.navslides`/JSON project import (preflight → media → publish, DELETE rolls back)
+  - `pptx-import.js`, `pptx-semantic-fonts.js`, `pptx-edited-export.js` — PPTX import and package revision export
+  - `project-import.js` — `/api/project-imports`: atomic `.navslides`/JSON project import (preflight → media → publish, DELETE rolls back)
+  - `project-export.js` — `/:id/project-archive` portable `.navslides` export
   - `games-rest-api-handler.js` — game mode REST API
+  - `plugins.js` — `/api/plugins` bundled local plugin discovery
   - `ai.js` — AI generation endpoints
   - `analytics.js`, `settings.js`, `explore.js`, `marketplace.js`
 - **Services** (`server/services/`):
   - `storage.js` — file-based JSON storage
   - `socket-handler.js` — Socket.IO live presentation logic
-  - `game-socket-handler.js` — game mode Socket.IO
+  - `game-socket-handler.js` — game mode Socket.IO (`/games` namespace)
   - `live-rooms.js` — room state management
   - `pptx-exporter.js` — PPTX export
   - `pptx-import/` — PPTX import pipeline
@@ -143,8 +145,10 @@ File storage: `server/data/*.json` (presentations, templates, share tokens, gith
 
 Core export pipeline: `presentation JSON → reveal.js HTML string`. Uses `element-renderers.js` for element-specific rendering. Used by:
 
-1. Client: offline export, PPTX export (reads HTML)
-2. Server: shareable link serving, GitHub push
+1. Client: offline HTML export
+2. Server: standard HTML export, shareable link serving, GitHub push
+
+_(PPTX export reads the presentation JSON model via `client/src/utils/exportPptx.js` + `server/services/pptx-exporter.js`, with Playwright rasterization fallback via `server-raster.js`.)_
 
 Related files: `shared/src/element-renderers.js`, `shared/src/presenterTools.js`, `shared/src/content-safety.js`.
 
@@ -177,6 +181,7 @@ Game mode uses separate `game-socket-handler.js` + `game-room-manager-singleton-
 ## Documentation Drift
 
 - Element type count: canonical list = `Object.keys(ELEMENT_DEFAULTS)` in `client/src/data/element-defaults.js`. When adding a new type, update that file first.
-- README "N element types" count must equal `Object.keys(ELEMENT_DEFAULTS).length`. Guarded by `client/src/data/element-defaults.test.js`.
+- README "N element types" count must equal `Object.keys(ELEMENT_DEFAULTS).length`. Guarded by `client/src/data/element-defaults.test.js` and `npm run docs:verify` (`<!-- navslides-facts:start -->` ... `<!-- navslides-facts:end -->` in `README.md` and `README_vi.md`).
 - "divider" is a `line` preset, not a type — do not count it. Same for "inline math" (a TipTap text feature on `text` elements).
 - The element-renderer registry (`client/src/components/canvas/element-renderers/registry.js`) and Insert ribbon panel count differ from the canonical 19 by design and should NOT be used as the type count source.
+- Canonical counts elsewhere: 20 game subtypes live in `shared/src/education/game-registry.js` (`CANONICAL_GAME_TYPES`), 89 built-in templates in `server/data/built-in-templates.json`, and 12 reveal.js base themes + 39 design presets in `shared/src/theme-presets.js`; website prose claims are guarded by `tests/unit/website-content-accuracy-v1-14-guards.test.js` (remember to re-sync `inventoryHash` in `config/vitest/performance-budget.json` when test files change).

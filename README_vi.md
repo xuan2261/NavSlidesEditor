@@ -1,400 +1,337 @@
 # NavSlides Editor
 
-A self-hostable WYSIWYG presentation editor được xây dựng dựa trên [reveal.js](https://revealjs.com/). Build và trình chiếu slide trực tiếp trên trình duyệt — không cần tài khoản, không cần đám mây, không bị theo dõi. Đồng thời cung cấp dưới dạng ứng dụng desktop độc lập thông qua Electron.
+[![CI](https://github.com/xuan2261/NavSlidesEditor/actions/workflows/github-actions-ci-pipeline-lint-unit-coverage-e2e-load-smoke.yml/badge.svg?branch=main)](https://github.com/xuan2261/NavSlidesEditor/actions/workflows/github-actions-ci-pipeline-lint-unit-coverage-e2e-load-smoke.yml)
+[![Latest release](https://img.shields.io/github/v/release/xuan2261/NavSlidesEditor?display_name=tag)](https://github.com/xuan2261/NavSlidesEditor/releases/latest)
+[![License](https://img.shields.io/github/license/xuan2261/NavSlidesEditor)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/xuan2261/NavSlidesEditor?style=flat)](https://github.com/xuan2261/NavSlidesEditor/stargazers)
+[![GitHub forks](https://img.shields.io/github/forks/xuan2261/NavSlidesEditor?style=flat)](https://github.com/xuan2261/NavSlidesEditor/forks)
 
-Phiên bản package trong mã nguồn là **1.18.0**, do [package.json](package.json)
-quản lý. [runtime-versions.json](runtime-versions.json) quản lý riêng các phiên
-bản runtime và toolchain được khóa. Phiên bản package không chứng minh đã đạt
-qualification hoặc đã phát hành; xem artifact đã công bố tại
-[Releases](https://github.com/xuan2261/NavSlidesEditor/releases).
+Trình soạn thảo bài trình chiếu WYSIWYG tự lưu trữ, xây dựng trên nền [reveal.js](https://revealjs.com/). Soạn thảo, trình chiếu và phát trực tiếp slide ngay trên trình duyệt — không tài khoản, không đám mây, không theo dõi. Đồng thời hỗ trợ đóng gói thành ứng dụng desktop độc lập qua Electron.
 
-## Features
+Phiên bản package trong mã nguồn là **1.18.0**, do [package.json](package.json) quản lý. [runtime-versions.json](runtime-versions.json) quản lý riêng các phiên bản runtime và toolchain được khóa. Phiên bản package không tự chứng minh trạng thái qualification hay phát hành; xem artifact công bố tại [Releases](https://github.com/xuan2261/NavSlidesEditor/releases).
 
-### Editing
+<p align="center">
+  <img src="website/public/img/editor-empty.png" alt="Không gian làm việc NavSlides Editor gồm ribbon, danh sách slide, canvas và bảng thuộc tính" width="100%">
+</p>
 
-- **WYSIWYG editing** — click và nhập liệu trực tiếp trên slide với trình soạn thảo văn bản phong phú TipTap
-- **Rich formatting** — tiêu đề, in đậm/in nghiêng/gạch chân/gạch ngang, màu chữ, đánh dấu chữ, phông chữ, cỡ chữ, căn lề, danh sách, bảng, khối mã, liên kết, hình ảnh
-- **Multi-select** — nhấn Shift và click để chọn nhiều thành phần, di chuyển hoặc xóa chúng cùng lúc
-- **Group / ungroup** — nhóm nhiều thành phần để chọn, di chuyển, và thay đổi kích thước như một khối thống nhất
-- **Align & distribute** — căn lề các thành phần được chọn sang trái/giữa/phải/trên/giữa/dưới, hoặc phân bố đều
-- **Element rotation** — xoay bất kỳ thành phần nào bằng cách kéo tay cầm xoay hoặc nhập giá trị độ
-- **Smart guides & snapping** — các đường căn chỉnh xuất hiện khi kéo gần cạnh của các đối tượng khác hoặc trung tâm canvas; bật/tắt bằng biểu tượng nam châm
-- **Rulers & guides** — bật/tắt thước đo pixel ở cạnh trên/trái; kéo từ thước đo xuống canvas để đặt các đường gióng cố định; nhấp đúp vào một đường gióng để xóa nó
-- **Element controls** — thay đổi kích thước, định vị, khóa, thứ tự z (z-order), đổ bóng, khóa tỷ lệ khung hình (giữ Shift khi thay đổi kích thước)
-- **Round corners** — có thể điều chỉnh độ cong của các góc đối với hình ảnh và khối mã
-- **Find & replace** — nhấn Ctrl+F để tìm kiếm văn bản trên tất cả các slide (có phân biệt chữ hoa/chữ thường), điều hướng giữa các kết quả, thay thế một hoặc toàn bộ
-- **Undo / redo** — Ctrl+Z / Ctrl+Y với lịch sử 50 bước
-- **Clipboard** — Ctrl+C/X/V và Ctrl+D để sao chép/cắt/dán/nhân bản đối tượng
-- **Auto-save** — tự động lưu với thời gian trễ 1.5 giây kèm hiển thị mốc thời gian lưu gần nhất
-- **Translucent Presenter UI** — các công cụ trôi nổi và điều hướng slide sẽ mờ đi còn 15% độ rọi khi không thao tác, giúp giảm thiểu sự phân tâm trong lúc trình bày
-- **Interactive Onboarding** — tour hướng dẫn sản phẩm từng bước toàn diện sử dụng React-Joyride để hỗ trợ người dùng mới
+<p align="center">
+  <a href="#vì-sao-chọn-navslides">Vì sao chọn NavSlides</a> ·
+  <a href="#cài-đặt--bắt-đầu-nhanh">Cài đặt nhanh</a> ·
+  <a href="#tham-quan-giao-diện">Tham quan giao diện</a> ·
+  <a href="#tài-liệu">Tài liệu</a> ·
+  <a href="#duy-trì-mã-nguồn-mở">Duy trì</a> ·
+  <a href="#tính-năng">Tính năng</a> ·
+  <a href="#đóng-góp">Đóng góp</a>
+</p>
 
-### Element Types
+## Vì sao chọn NavSlides
 
-NavSlides Editor có **19 loại phần tử chuẩn**. Dải lệnh Insert hiển thị hơn 30 hành động vì hình khối, gói biểu tượng kỹ thuật và game (10 biến thể) là các biến thể con của những loại phần tử hiện có.
+Hầu hết công cụ làm slide đều phải đánh đổi quyền riêng tư, khả năng soạn nội dung kỹ thuật hoặc quyền kiểm soát triển khai. NavSlides mang lại lựa chọn mã nguồn mở chạy trên trình duyệt đáp ứng cả ba:
 
-- **Text boxes** — nội dung HTML phong phú với đầy đủ định dạng TipTap
-- **Images** — tải lên hoặc qua URL, cắt (crop), thu phóng (pan), bộ lọc độ sáng/độ tương phản/ảnh đen trắng, bo góc
-- **Shapes** — hình chữ nhật, hình tròn, hình tam giác, mũi tên, ngôi sao, đường kẻ với các tùy chọn về màu tô/viền/độ mờ/bo góc
-- **Code blocks** — code được làm nổi bật cú pháp với 10 themes và hơn 25 ngôn ngữ, có bo góc
-- **LaTeX / TikZ** — các khối toán học LaTeX đầy đủ và sơ đồ TikZ được render qua KaTeX và TikZJax, kèm theo trình soạn thảo chia đôi màn hình có live preview
-- **Inline math** — hiển thị KaTeX dạng nội tuyến (inline) và khối (display) bên trong văn bản
-- **HTML embeds** — nhúng tùy ý HTML/CSS/JS hoặc trực quan hóa D3 thông qua iframe
-- **Markdown blocks** — viết mã Markdown thô và nó sẽ được render thành nội dung có định dạng
-- **Charts** — biểu đồ cột, đường, tròn, doughnut, radar, và vùng cực qua Chart.js với dữ liệu có thể chỉnh sửa
-- **Video / audio** — nhúng các tệp phương tiện qua URL hoặc tải lên với các phím điều khiển, tùy chọn tự động phát, lặp lại, và tắt tiếng
-- **Tables** — đối tượng bảng có thể kéo/thay đổi kích thước với hàng tiêu đề, khả năng chỉnh sửa trực tiếp trên ô (inline cell editing), và tùy chỉnh phong cách
-  Ô bảng hỗ trợ định dạng rich text hỗn hợp cùng ô văn bản thuần giữ nguyên ký tự; xem [ranh giới fidelity của bảng và đoạn văn](docs/pptx-import-fidelity-report.md#table-and-paragraph-repair-boundary-2026-10-12-working-tree).
-- **Icons** — thư viện có thể tìm kiếm với hơn 60 biểu tượng SVG dạng Lucide có thể tùy chỉnh màu sắc và đường viền
-- **Callout bubbles** — các vòng tròn chú thích có đánh số với khả năng tùy chỉnh màu sắc và kích thước
-- **Game** — 10 loại game tương tác: name picker, hot potato, Jeopardy, four corners, relay race, trivia champ, scattergories, live poll, word cloud và matching
+- **Làm chủ dữ liệu cục bộ** — bài thuyết trình nằm ngay trên hệ thống tệp của người vận hành; mặc định không cần tài khoản NavSlides, dịch vụ đám mây hay telemetry.
+- **Soạn thảo kỹ thuật chuyên sâu** — mã nguồn, Markdown, LaTeX/TikZ, biểu đồ, sơ đồ, HTML nhúng, đa phương tiện và phần tử tương tác nằm cùng một slide.
+- **Phân phối linh hoạt** — chạy trực tiếp trên trình duyệt, phát sóng cho người xem theo thời gian thực, hoặc xuất sang HTML, HTML ngoại tuyến, PDF, PPTX và gói dự án `.navslides`.
+- **Nhiều phương thức triển khai** — cùng một mã nguồn chạy qua Docker, Node.js hoặc gói ứng dụng desktop Electron.
 
-Các công cụ dạy học có thể khám phá từ tab **Insert**: Mermaid diagram, STEM simulation, LaTeX / TikZ, technical symbols và Games.
+Đối tượng sử dụng chính gồm giảng viên, nhà nghiên cứu, sinh viên, diễn giả kỹ thuật và người ưu tiên quyền riêng tư. Phạm vi được giữ rõ ràng: NavSlides là trình soạn thảo tự lưu trữ cho **một người dùng** (single-user), không phải SaaS đa người thuê hay dịch vụ cộng tác thời gian thực trên cùng tệp. Hệ thống hỗ trợ đúng một tiến trình máy chủ; không hỗ trợ worker ngang, cluster mode hay phân tách tenant. Triển khai ra Internet bắt buộc phải đặt sau lớp xác thực bên ngoài nêu tại [Mô hình bảo mật](#mô-hình-bảo-mật) và [hướng dẫn triển khai](docs/deployment-guide.md).
 
-### Slides
+## Cài đặt & bắt đầu nhanh
 
-- **Full-Deck Templates** — hơn 20 mẫu trọn bộ, bao gồm mô phỏng tương tác và bộ slide quiz
-- **Slide templates** — trống, tiêu đề, hai cột, ba cột, hình ảnh+văn bản, tiêu đề phần, so sánh, số lớn
-- **Global Settings** — quản lý tập trung các cấu hình Reveal.js (auto-slide, loop, navigation modes)
-- **Slide backgrounds** — màu đơn sắc, dải màu gradient CSS, hoặc hình ảnh cho từng slide thông qua popup trên thanh công cụ
-- **Fragment animations** — hoạt ảnh xuất hiện cho từng đối tượng, có kèm trình chỉnh sửa tiến trình trực quan
-- **Per-slide page numbers** — bật/tắt đánh số trang riêng cho từng slide; các slide bị bỏ qua sẽ không tính vào số trang
-- **Hidden slides** — đánh dấu slide là ẩn để bỏ qua trong quá trình trình chiếu
+### Docker (khuyên dùng cho server)
 
-### Footer System
+Yêu cầu Docker 20.10+ và Docker Compose v2+.
 
-- **Basic mode** — nhãn phần ở bên trái, số trang ở bên phải
-- **Sequence mode** — định nghĩa tiêu đề các phần (ví dụ: Intro / Methods / Results / Discussion) được trải đều ở phía dưới; phần đang hiển thị sẽ in đậm, các phần khác sẽ mờ đi; có thể tùy chỉnh màu sắc
-- **Footer styling** — cấu hình font chữ, kích cỡ, màu đang hoạt động và không hoạt động
-
-### Themes & Templates
-
-- **11 reveal.js themes** — black, white, league, beige, sky, night, serif, simple, solarized, moon, dracula
-- **Transitions** — none, fade, slide, convex, concave, zoom
-- **Preset themes** — 39 preset thiết kế dựa trên token thuộc 7 nhóm, hiển thị trong ThemeGallery của dải lệnh Design
-- **Custom templates** — tạo, chỉnh sửa, và quản lý các mẫu bài thuyết trình có thể tái sử dụng của riêng bạn; bắt đầu các bài thuyết trình mới từ bất kỳ mẫu nào
-- **Dark / light editor theme** — chuyển đổi giao diện trình chỉnh sửa giữa chế độ tối (dark mode) và sáng (light mode)
-
-### Export & Sharing
-
-- **Present mode** — trình chiếu toàn màn hình với reveal.js kèm theo ghi chú diễn giả (nhấn phím `S`)
-- **Advanced Markdown Import** — tạo toàn bộ bài thuyết trình từ Markdown với sự hỗ trợ cho các attributes nâng cao của slide
-- **Export HTML** — tải xuống dưới dạng tệp HTML độc lập
-- **Export offline HTML** — nhúng runtime cục bộ đã được kiểm tra và tài nguyên được hỗ trợ; thiếu tài nguyên bắt buộc sẽ làm export thất bại. Nội dung nhúng hoặc dịch vụ bên ngoài không mặc nhiên hoạt động offline. Xem [giới hạn export](docs/export-fidelity-and-limits.md#revealjs-runtime-contract).
-- **Export PDF** — bố cục in sẵn sàng với một trang trên mỗi slide, các trạng thái fragment được mở rộng, kèm tính năng khởi tạo iframe cải tiến cho nội dung nhúng
-- **Export PPTX** — tạo tệp PowerPoint để chia sẻ với người dùng không chuyên kỹ thuật
-- **Shareable links** — tạo các URL công khai để xem bản trình bày mà không cần vào trình chỉnh sửa; bật/tắt tính năng này tùy từng file
-- **GitHub integration** — push các bài thuyết trình trực tiếp lên kho lưu trữ GitHub cùng với tệp README được tạo tự động
-
-### Cloud Sync
-
-- **Proton Drive sync** — đồng bộ slide của bạn lên Proton Drive qua rclone; định cấu hình credentials trong ứng dụng, có thể đồng bộ các bài thuyết trình riêng lẻ hoặc tất cả cùng lúc
-- **Configurable remote** — hoạt động với bất kỳ nhà cung cấp đám mây nào được rclone hỗ trợ (Proton Drive, Google Drive, S3, v.v.)
-
-### Version History
-
-- **Named snapshots** — lưu các phiên bản được đặt tên của bài thuyết trình tại bất kỳ thời điểm nào
-- **Restore** — khôi phục mọi snapshot trước đó, ghi đè lên trạng thái hiện tại
-- **Delete** — xóa các snapshot riêng lẻ
-
----
-
-## Installation
-
-### Option A — Desktop App (Electron)
-
-Theo chính sách phát hành `release-target-policy-v5` ([`config/release-target-policy.json`](config/release-target-policy.json)), sản phẩm công khai cho `v1.18.0` bao gồm **image Docker build sẵn** (kèm khuyến cáo bảo mật container ở chế độ `user-risk-accepted`) và **gói cài đặt Windows NSIS + bản portable `.exe`** build trên GitHub Actions (được kiểm chứng runtime closure và GitHub Actions SLSA provenance qua `gh attestation verify`) tại [Releases](https://github.com/xuan2261/NavSlidesEditor/releases). Ký số Authenticode trên Windows là **tùy chọn**: khi biến `WINDOWS_SIGNING_*` không được cấu hình, bản build chưa ký được phát hành ở chế độ `authenticode-unsigned` kèm thông báo công khai, kiểm tra SHA-256 và chứng thực SLSA provenance.
-
-Các cổng kiểm chứng vật lý Windows OfficeCLI (`officecli-physical`) và Microsoft PowerPoint visual-oracle G5 (`fidelity-powerpoint`) **không được chọn** (`not-selected`) cho `v1.18.0`: nhập/xuất PPTX trong phiên bản này chỉ được kiểm chứng bởi bộ corpus importer tự động trên Linux và bộ kiểm thử trình duyệt, không tuyên bố tương thích pixel-perfect với PowerPoint. Xem chi tiết tại [hướng dẫn phát hành](docs/deployment-guide.md#release).
-
-#### Gói Linux / macOS và build tại máy
-
-Gói desktop cho Linux và macOS vẫn là bản build từ mã nguồn tại máy (`not-selected` trong luồng phát hành tự động); bản Windows cũng có thể build cục bộ bằng các lệnh bên dưới. Trang [Releases](https://github.com/xuan2261/NavSlidesEditor/releases) đồng thời lưu lịch sử các phiên bản trước như v1.17.0.
-
-**Cài đặt `.deb` trên Linux:**
+**Khuyến cáo rủi ro bảo mật container cho v1.18.0:** người vận hành đã chấp nhận các phát hiện Trivy mức HIGH/CRITICAL ở chế độ _khuyến cáo_ (`user-risk-accepted`) cho triển khai riêng, một người dùng. Đây không phải chứng nhận vượt qua quét bảo mật container. Trước khi triển khai, kiểm tra `container-trivy.json`, `container-sbom.spdx.json` và `container-supply-chain-receipt.json` đi kèm image; không công khai dịch vụ trực tiếp ra Internet.
 
 ```bash
-sudo dpkg -i revealjs-editor_1.0.0_amd64.deb
-```
-
-**Bản `.AppImage` trên Linux:**
-
-```bash
-chmod +x Slides\ Editor-1.0.0.AppImage
-./Slides\ Editor-1.0.0.AppImage
-```
-
-#### Build from source
-
-Yêu cầu **Node.js >=22.22.2, >=24.15.0 hoặc >=26**; CI/container dùng Node.js 22.23.3.
-
-```bash
-git clone https://github.com/xuan2261/NavSlidesEditor.git
-cd NavSlidesEditor
-npm install
-```
-
-Tiến hành build cho nền tảng của bạn:
-
-```bash
-npm run electron:build:linux   # → .AppImage + .deb
-npm run electron:build:mac     # → .zip (giải nén lấy file .app)
-npm run electron:build:win     # → file installer .exe + bản portable
-```
-
-Đầu ra sẽ nằm trong thư mục `dist-electron/`.
-
-Hoặc chạy ở chế độ dev mà không cần build bộ cài:
-
-```bash
-npm run electron:dev
-```
-
-#### Data location
-
-Ứng dụng desktop lưu trữ dữ liệu tại thư mục dữ liệu hệ điều hành của bạn:
-
-| Platform | Path                                              |
-| -------- | ------------------------------------------------- |
-| Linux    | `~/.config/NavSlides Editor/`                     |
-| macOS    | `~/Library/Application Support/NavSlides Editor/` |
-| Windows  | `%APPDATA%/NavSlides Editor/`                     |
-
----
-
-### Option B — Docker (khuyên dùng cho server)
-
-Yêu cầu [Docker](https://docs.docker.com/get-docker/) và [Docker Compose](https://docs.docker.com/compose/install/).
-
-**Rủi ro bảo mật của ứng viên v1.18.0:** người vận hành đã chấp nhận các phát hiện Trivy mức HIGH/CRITICAL chưa khắc phục ở chế độ _khuyến cáo_ cho triển khai riêng, một người dùng. Đây không phải kết quả kiểm tra bảo mật đạt chuẩn. Trước khi triển khai, xem `container-trivy.json`, `container-sbom.spdx.json` và `container-supply-chain-receipt.json` đi kèm image; không công khai dịch vụ trực tiếp ra Internet.
-
-#### 1. Clone repository
-
-```bash
-git clone https://github.com/xuan2261/NavSlidesEditor.git
-cd NavSlidesEditor
-```
-
-#### 2. Khởi chạy với Docker Compose
-
-```bash
+git clone https://github.com/xuan2261/NavSlidesEditor.git && cd NavSlidesEditor
 docker compose up -d
 ```
 
-Quá trình này sẽ:
+Mở `http://127.0.0.1:3002` theo mặc định. Container lắng nghe trên `0.0.0.0` bên trong nhưng chỉ publish ra loopback của máy chủ trừ khi đặt `NAVSLIDES_PUBLISH_HOST`. Dùng `docker compose logs -f` để xem log, hoặc `docker compose up -d --build` sau khi cập nhật mã nguồn. Image chạy với non-root UID/GID cố định `10001:10001`; Compose chỉ báo healthy sau khi `GET /health/ready` xác nhận lưu trữ, quyền sở hữu gói và phục hồi khởi động.
 
-- Build giao diện React và đóng gói cùng với máy chủ Express
-- Cài đặt rclone để hỗ trợ đồng bộ đám mây
-- Khởi chạy container trên cổng **3002**
-- Tạo 2 named volumes để giữ lại dữ liệu khi bạn restart:
-  - `revealjs-data` — dữ liệu slide, templates, share tokens, version history
-  - `revealjs-uploads` — hình ảnh, video và audio được upload
-
-Mở `http://localhost:3002` trong trình duyệt của bạn.
-
-#### Các lệnh hữu ích
-
-```bash
-# Xem logs
-docker compose logs -f
-
-# Dừng container
-docker compose down
-
-# Rebuild sau khi pull các thay đổi mã nguồn mới
-docker compose up -d --build
-
-# Xóa toàn bộ container VÀ volumes (điều này sẽ xóa tất cả dữ liệu thuyết trình và các nội dung đã tải lên)
-docker compose down -v
-```
-
-#### Chạy trên một cổng tùy chỉnh
-
-Sửa tệp `docker-compose.yml` và thay đổi host port (phía bên trái của port mapping):
+Đổi cổng bằng cách chỉnh `docker-compose.yml` và giữ biến loopback:
 
 ```yaml
 ports:
-  - '8080:3002' # ứng dụng lúc này truy cập tại http://localhost:8080
+  - '${NAVSLIDES_PUBLISH_HOST:-127.0.0.1}:8080:3002'
 ```
 
----
+### Ứng dụng Desktop (Electron)
 
-### Option C — Node.js / npm from source
+Theo chính sách phát hành `release-target-policy-v5` ([`config/release-target-policy.json`](config/release-target-policy.json)), sản phẩm công khai cho **`v1.18.0`** gồm image Docker build sẵn (kèm khuyến cáo bảo mật container ở chế độ `user-risk-accepted`) và bộ cài Windows NSIS cùng bản portable (`NavSlides Editor Setup 1.18.0.exe` và `NavSlides Editor 1.18.0.exe`) phát hành trên [Releases](https://github.com/xuan2261/NavSlidesEditor/releases). Ký số Authenticode trên Windows là **tùy chọn**: khi biến `WINDOWS_SIGNING_*` không được cấu hình, bản build phát hành ở chế độ `authenticode-unsigned` kèm thông báo công khai, đối chiếu SHA-256 và chứng thực SLSA provenance (`gh attestation verify`).
 
-Yêu cầu **Node.js >=22.22.2, >=24.15.0 hoặc >=26** và npm. CI và image container Debian Trixie Slim khóa Node.js 22.23.3.
+Các cổng kiểm chứng vật lý Windows OfficeCLI (`officecli-physical`) và Microsoft PowerPoint visual-oracle G5 (`fidelity-powerpoint`) **không được chọn** (`not-selected`) cho `v1.18.0`: nhập/xuất PPTX chỉ được kiểm chứng bởi bộ corpus importer tự động trên Linux và bộ kiểm thử trình duyệt, không tuyên bố tương thích pixel-perfect với PowerPoint. Xem chi tiết tại [hướng dẫn phát hành](docs/deployment-guide.md#release).
 
-#### 1. Clone repository
+Gói desktop Linux và macOS vẫn là bản build từ mã nguồn tại máy (`not-selected` trong luồng phát hành tự động); bản Windows cũng có thể build cục bộ bằng Node.js `>=22.22.2`, `>=24.15.0` hoặc `>=26`:
 
 ```bash
-git clone https://github.com/xuan2261/NavSlidesEditor.git
-cd NavSlidesEditor
+git clone https://github.com/xuan2261/NavSlidesEditor.git && cd NavSlidesEditor && npm install
+npm run electron:build:linux   # → dist-electron/ (.AppImage + .deb)
+npm run electron:build:mac     # → dist-electron/ (.zip)
+npm run electron:build:win     # → dist-electron/ (.exe installer + bản portable)
+npm run electron:dev           # chạy chế độ phát triển
 ```
 
-#### 2. Cài đặt các dependencies
+Cài đặt bản build cục bộ trên Linux (sau khi chạy `npm run electron:build:linux`):
 
 ```bash
-npm install
+sudo dpkg -i dist-electron/navslides-editor_1.18.0_amd64.deb
+chmod +x dist-electron/NavSlides\ Editor-1.18.0.AppImage && ./dist-electron/NavSlides\ Editor-1.18.0.AppImage
 ```
 
-#### 3a. Development mode
+Dữ liệu desktop lưu tại `~/.config/NavSlides Editor/` trên Linux, `~/Library/Application Support/NavSlides Editor/` trên macOS và `%APPDATA%/NavSlides Editor/` trên Windows.
 
-Khởi chạy đồng thời cả máy chủ Vite dev và Express API server (tính năng hot-reload sẽ được bật):
+### Chạy bằng Node.js từ mã nguồn
+
+Yêu cầu Node.js `>=22.22.2`, `>=24.15.0` hoặc `>=26` và npm. CI/container dùng Node.js 22.23.3 trên Debian Trixie Slim (image production bỏ npm khỏi runtime cuối).
 
 ```bash
+git clone https://github.com/xuan2261/NavSlidesEditor.git && cd NavSlidesEditor && npm install
 npm run dev
 ```
 
-| Dịch vụ               | URL                   |
-| --------------------- | --------------------- |
-| Frontend (Vite)       | http://localhost:5173 |
-| Backend (Express API) | http://localhost:3002 |
-
-Mở `http://localhost:5173`. Máy chủ dev của Vite sẽ tự động proxy tới `/api` và `/uploads` sang Express server.
-
-#### 3b. Production mode
-
-Build ứng dụng frontend, sau đó serve toàn bộ từ Express server trên cùng một cổng:
+Chế độ dev chạy Vite tại `http://localhost:5173` (proxy `/api`, `/share`, `/uploads`, `/vendor`, `/ws` sang Express cổng `3002`). Cho môi trường production cục bộ:
 
 ```bash
-npm run build   # biên dịch mã React → client/dist/
-npm start       # serve thư mục client/dist/ + API tại cổng 3002
+npm run build   # biên dịch React → client/dist/
+npm start       # phục vụ client/dist/ + API tại cổng 3002 (hoặc PORT=8080 npm start)
 ```
 
-Mở `http://localhost:3002`.
+### Tạo bài thuyết trình đầu tiên
 
-#### Chạy trên một cổng tùy chỉnh
+1. Mở trang chủ (dashboard) và chọn **New Presentation**.
+2. Bắt đầu từ slide trống hoặc chọn một trong **89 mẫu dựng sẵn** (templates).
+3. Nhấp vào hộp văn bản để chỉnh trực tiếp; dùng tab **Home** và tab ngữ cảnh **Format** để định dạng.
+4. Thêm slide hoặc phần tử từ tab **Insert**. Thay đổi được tự động lưu sau độ trễ ngắn.
+5. Chọn **Present**, **Share** hoặc **File → Export** khi sẵn sàng.
 
-```bash
-PORT=8080 npm start
-```
+## Tham quan giao diện
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="website/public/img/home-dashboard.png" alt="Trang chủ NavSlides Editor với danh sách bài thuyết trình, mẫu và nút nhập tệp">
+      <br><sub><strong>Trang chủ:</strong> tạo mới, nhập PPTX/PDF/Markdown/.navslides, quản lý và mở lại bài thuyết trình.</sub>
+    </td>
+    <td width="50%">
+      <img src="website/public/img/editor-chart-element.png" alt="Chỉnh sửa biểu đồ cột trong NavSlides Editor">
+      <br><sub><strong>Soạn thảo trực quan:</strong> làm việc với biểu đồ, theme, thiết lập slide và ghi chú diễn giả trên cùng màn hình.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2">
+      <img src="website/public/img/editor-code-element.png" alt="Khối mã JavaScript có tô sáng cú pháp trong NavSlides Editor">
+      <br><sub><strong>Nội dung kỹ thuật:</strong> kết hợp mã nguồn có highlight, LaTeX, TikZ, bảng, đa phương tiện và sơ đồ với nội dung slide thông thường.</sub>
+    </td>
+  </tr>
+</table>
+
+## Tài liệu
+
+| Tài liệu     | English                                                                                                | Tiếng Việt                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Bắt đầu      | [Getting Started](https://xuan2261.github.io/NavSlidesEditor/guide/getting-started)                    | [Bắt đầu](https://xuan2261.github.io/NavSlidesEditor/vi/guide/getting-started)                         |
+| Cài đặt      | [Installation Guide](https://xuan2261.github.io/NavSlidesEditor/guide/installation)                    | [Hướng dẫn cài đặt](https://xuan2261.github.io/NavSlidesEditor/vi/guide/installation)                  |
+| Bài đầu tiên | [First Presentation Tutorial](https://xuan2261.github.io/NavSlidesEditor/tutorials/first-presentation) | [Bài trình chiếu đầu tiên](https://xuan2261.github.io/NavSlidesEditor/vi/tutorials/first-presentation) |
+| Phím tắt     | [Keyboard Shortcuts](https://xuan2261.github.io/NavSlidesEditor/guide/keyboard-shortcuts)              | [Phím tắt](https://xuan2261.github.io/NavSlidesEditor/vi/guide/keyboard-shortcuts)                     |
+
+Điều hướng dành cho người bảo trì & AI: [mục tiêu dự án](docs/project-overview-pdr.md), [kiến trúc hệ thống](docs/system-architecture.md), [chuẩn mã nguồn](docs/code-standards.md), [triển khai & phát hành](docs/deployment-guide.md), [giới hạn xuất/nhập](docs/export-fidelity-and-limits.md), cùng [lộ trình](docs/project-roadmap.md) và [changelog](docs/project-changelog.md).
+
+## Duy trì mã nguồn mở
+
+NavSlides là dự án công khai theo giấy phép [AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.en.html), được bảo trì bởi [@xuan2261](https://github.com/xuan2261). Mọi bản phát hành, quy trình kiểm chứng, quyết định kiến trúc và giới hạn đã biết đều được lưu công khai ngay trong kho mã.
+
+| Hạng mục duy trì                       | Nguồn đối chiếu                                                                                                                                                                   |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mã nguồn & giấy phép copyleft          | [Repository](https://github.com/xuan2261/NavSlidesEditor) · [LICENSE](LICENSE)                                                                                                    |
+| Lịch sử phát hành & chính sách release | [GitHub Releases](https://github.com/xuan2261/NavSlidesEditor/releases) · [release policy](config/release-target-policy.json) · [release guide](docs/deployment-guide.md#release) |
+| Kiểm thử liên tục (CI)                 | [CI workflow](.github/workflows/github-actions-ci-pipeline-lint-unit-coverage-e2e-load-smoke.yml) · [hướng dẫn kiểm thử](#kiểm-thử--hiệu-năng)                                    |
+| Kiến trúc & ranh giới tin cậy          | [System architecture](docs/system-architecture.md) · [Mô hình bảo mật](#mô-hình-bảo-mật) · [hướng dẫn triển khai](docs/deployment-guide.md)                                       |
+| Lộ trình & thay đổi                    | [Roadmap](docs/project-roadmap.md) · [changelog](docs/project-changelog.md)                                                                                                       |
+
+## Tính năng
+
+### Chỉnh sửa (Editing)
+
+- **Soạn thảo WYSIWYG** — nhấp và gõ trực tiếp trên slide với TipTap rich text
+- **Giao diện dải lệnh (Ribbon UI)** — các tab `Home / Insert / Design / Transitions / Animations / View` thay thế thanh công cụ cũ; ghi nhớ tab đang mở (`Ctrl+Alt+R` để ẩn/hiện). Độ rộng hẹp gom nhóm phụ vào menu **More**
+- **Tab ngữ cảnh `Format`** — tự hiện khi chọn phần tử và đổi tên theo loại đối tượng (`Shape Format / Picture Format / Table Design / Chart Design / Code / Media`), tự ẩn khi bỏ chọn
+- **Thanh trạng thái kiểu PowerPoint** — thanh trượt zoom kèm `− / + / Fit`, vị trí slide (`Slide X / Y`), nút chuyển chế độ `Normal / Slide Sorter / Present` đồng bộ một trạng thái zoom duy nhất
+- **Bố cục thích ứng & Slide Navigator chuẩn truy cập** — giữ canvas làm trung tâm trên mọi kích thước; thanh slide neo từ 1024 px, bảng `Properties / Design Ideas` neo trên màn hình rộng hoặc mở dạng overlay ở màn hình nhỏ
+- **Định dạng phong phú** — tiêu đề, đậm/nghiêng/gạch chân/gạch ngang, màu chữ, highlight, họ chữ, cỡ chữ, độ đậm (`font weight`), giãn dòng (`line height`), căn lề, danh sách, bảng, khối mã, liên kết, ảnh, công thức toán nội tuyến (`inline math`)
+- **Chọn nhiều & Nhóm** — giữ `Shift` để chọn nhiều phần tử; nhóm/bỏ nhóm (`Ctrl+G` / `Ctrl+Shift+G`), căn lề/phân bố đều, xoay góc tự do hoặc bám mốc 15° (`Shift`)
+- **Đường gióng thông minh & thước đo** — căn chỉnh 6 px theo mép phần tử hoặc tâm canvas; kéo đường gióng cố định từ thước pixel (nhấp đúp đường gióng để xóa)
+- **Kiểm soát đối tượng & bo góc** — khóa vị trí, đổi thứ tự z-order, đổ bóng, giữ tỷ lệ khung hình (`Shift`), bo góc ảnh & khối mã
+- **Tìm & thay thế (`Ctrl+F`)** — tìm trên mọi slide có phân biệt hoa/thường, điều hướng kết quả, thay thế một hoặc tất cả
+- **Hoàn tác / làm lại (`Ctrl+Z` / `Ctrl+Y`)** — lịch sử tối đa 50 bước; **Clipboard** (`Ctrl+C/X/V`, `Ctrl+D`)
+- **Tự động lưu & Bảng lệnh** — auto-save mỗi 1.5 giây kèm `Ctrl+S` lưu ngay và nút `Retry` khi lỗi mạng; **Command Palette (`Ctrl+K`)** tra cứu nhanh lệnh
+- **Hỗ trợ bút & cảm ứng** — chuột, bút và cảm ứng dùng chung Pointer Events; hỗ trợ chụm 2 ngón phóng to/thu nhỏ trên tablet và trackpad
+- **Tiện ích bổ sung** — giao diện trình chiếu mờ còn 15% khi rảnh, tour hướng dẫn onboarding (React-Joyride), nhấp chuột phải ảnh/video để **Copy URL**
+
+### Loại phần tử (19 Element Types)
+
+NavSlides Editor có đúng **19 loại phần tử chuẩn** trong [`ELEMENT_DEFAULTS`](client/src/data/element-defaults.js) (dải lệnh Insert hiển thị hơn 30 nút vì hình khối, gói ký hiệu kỹ thuật và 20 biến thể game mở các biến thể con của phần tử gốc):
+
+1. `text` — văn bản phong phú TipTap (kèm công thức toán nội tuyến `inline math`)
+2. `image` — tải lên hoặc URL, crop, pan, bộ lọc, bo góc, lật ảnh và siêu dữ liệu trợ năng (alt text, ảnh trang trí, mô tả dài)
+3. `shape` — 15 hình khối vector thuộc 4 nhóm (Hình học, Điều hướng, Tự nhiên, 3D) tùy chỉnh tô/viền/độ mờ/bo góc
+4. `code` — tô sáng cú pháp với 10 theme và 24 ngôn ngữ, hỗ trợ bo góc và chế độ Walkthrough
+5. `latex` — khối toán LaTeX và sơ đồ TikZ qua KaTeX + TikZJax kèm modal chia đôi xem trước trực tiếp
+6. `html` — nhúng HTML/CSS/JS hoặc D3 cô lập trong iframe sandbox
+7. `markdown` — soạn Markdown và render thành HTML định dạng sẵn
+8. `chart` — 6 loại biểu đồ Chart.js (`bar`, `line`, `pie`, `doughnut`, `radar`, `polar area`) chỉnh sửa ngay trong Properties
+9. `video` — phát qua URL hoặc tải lên với cắt đầu/cuối, tốc độ phát, phụ đề/track trợ năng
+10. `audio` — âm thanh qua URL hoặc tải lên kèm cắt đoạn, tốc độ phát, bản ghi lời (transcript)
+11. `table` — bảng kéo đổi kích thước, sửa trực tiếp trên ô, hỗ trợ rich text hỗn hợp và gộp/tách ô (`mergedCells`)
+12. `qrcode` — tạo mã QR từ URL hoặc văn bản bất kỳ
+13. `icon` — 3,448 biểu tượng vector tìm kiếm được, đổi màu tô/nét tự do
+14. `callout` — vòng tròn đánh số chú thích tùy chỉnh màu và kích thước
+15. `drawing` — bản vẽ vector theo dữ liệu đường dẫn SVG (chỉnh sửa mảng path trong Properties Panel)
+16. `line` — đường nối thẳng/cong kèm mũi tên và cơ chế Smart Connector gắn vào phần tử cùng slide
+17. `svg` — mã SVG nội tuyến có lọc an toàn và ghi đè màu tô/viền
+18. `timeline` — phần tử dòng thời gian hiển thị sự kiện theo mốc
+19. `game` — **20 biến thể game tương tác chuẩn** ([`game-registry.js`](shared/src/education/game-registry.js)): **11 trò chơi hỗ trợ trực tiếp** (`name-picker`, `hot-potato`, `jeopardy`, `four-corners`, `relay-race`, `trivia-champ`, `scattergories`, `poll`, `word-cloud`, `matching`, `quiz`) và **9 trò chơi chỉ chạy cục bộ** (`lucky-wheel`, `countdown`, `scoreboard`, `memory`, `flashcards`, `sorting`, `crossword`, `word-search` và **`duel-quiz`** — đấu trắc nghiệm 2 đội HP/combo/hồi kết đột tử trong v1.18.0)
+
+_Action/Hotspot là siêu dữ liệu gắn trên phần tử gốc và Smart Connector mở rộng `line`, không tính là loại phần tử riêng._
+
+### Slide & Bố cục
+
+- **35 bố cục (layouts)** thuộc 6 nhóm (`basic`, `content`, `layout`, `data`, `structure`, `ending`) kèm layout masters tái sử dụng
+- **89 mẫu dựng sẵn (built-in templates)** trọn bộ trong [built-in-templates.json](server/data/built-in-templates.json), gồm mô phỏng STEM tương tác, bài giảng học thuật và bộ `digi-logic-gates-duel-quiz`
+- **Slide dọc (vertical / child slides)** hạng nhất — tạo, chọn, sửa và xuất trực tiếp từ Slide Panel
+- **Nền từng slide** — màu đơn sắc, gradient CSS, ảnh hoặc **8 nền FX động** (`type: 'fx'`)
+- **Hoạt ảnh Fragment** — 13 hiệu ứng reveal.js với trình chỉnh sửa tiến trình (Animation Timeline) và modal xem trước
+- **Khác** — bật/tắt số trang theo slide, slide ẩn, hệ thống footer (`Basic` / `Sequence`), và cài đặt trình chiếu toàn cục (`Auto-slide`, `Loop`, chế độ điều hướng)
+
+### Trình chiếu trực tiếp (Live Presentation)
+
+Phát sóng theo thời gian thực qua Socket.IO (path `/ws`, namespace mặc định `/`) kèm token năng lực cấp từ máy chủ: chế độ **diễn giả** (`/speaker/:roomCode` với ghi chú, slide kế tiếp, đồng hồ), **điều khiển từ xa** (`/remote/:roomCode`), **người xem** (`/live/:roomCode`), công cụ chú thích đồng bộ trực tiếp và lưu lại khi vào lại (bút vẽ, con trỏ laser, bút tô sáng, xóa), màn đen/trắng (`B` / `W`), hẹn giờ chung và điều hướng kiểu PowerPoint. Token đặc quyền truyền qua URL fragment (không gửi lên HTTP request) hoặc header `Authorization: Bearer`.
+
+### Chế độ trò chơi (Game Mode)
+
+Toàn bộ **20 biến thể game chuẩn** đều chơi được cục bộ ngay khi thuyết trình; **11 biến thể** hỗ trợ phòng chơi trực tiếp qua namespace `/games` với trang tham gia cho người chơi (`/player/:slideId/:elementId` hoặc `/game/join`), bảng xếp hạng, tính điểm và phím tắt điều khiển (`G`, `Space`, `Enter`, `R`, `L`, `P`, `+`/`-`). **`Duel Quiz`** (`duel-quiz`) hỗ trợ đấu 2 đội cục bộ (HP, sát thương cơ bản, combo _Double Strike_, câu hỏi khó, câu dự phòng hồi kết đột tử và xuất phụ lục PPTX/PDF kèm ghi chú diễn giả). Endpoint `POST /api/games` là ranh giới khởi tạo cục bộ; thao tác tham gia/điều khiển phòng vẫn kiểm tra token năng lực và phiên từ server.
+
+### Công cụ AI
+
+AI copywriter (viết lại nội dung slide), AI outline generator (tạo dàn ý bài thuyết trình từ prompt), AI translate (dịch nội dung slide) và thư viện ảnh/GIF tích hợp Unsplash và Giphy. Kiểm tra kết nối và cấu hình nhà cung cấp (`openai`, `gemini`, `custom`) ngay trong **Settings → AI Configuration** (bị bảo vệ chống SSRF/DNS rebinding bởi `ai-endpoint-guard.js`).
+
+### Giao diện (Themes & Templates)
+
+- **12 theme nền reveal.js** (`black`, `white`, `league`, `beige`, `sky`, `night`, `serif`, `simple`, `solarized`, `blood`, `moon`, `dracula`) và **6 chuyển cảnh** (`none`, `fade`, `slide`, `convex`, `concave`, `zoom`)
+- **39 preset thiết kế dựa trên token** thuộc 7 nhóm (`minimal`, `editorial`, `developer`, `corporate`, `creative`, `earthy`, `bold`) trong ThemeGallery hỗ trợ xem live và áp dụng toàn bộ chỉ một bước undo
+- **8 nền canvas FX động** (`gradient-blob`, `starfield`, `matrix-rain`, `constellation`, `particle-burst`, `knowledge-graph`, `orbit-ring`, `sparkle-trail`)
+- **Design Ideas panel** (gợi ý bố cục + theme bằng heuristic, không dùng AI), mẫu người dùng tự lưu và giao diện Editor Sáng/Tối
+
+### Xuất bản, Nhập tệp & Chia sẻ
+
+- **Trình chiếu (`F5` / `Shift+F5`)**: Reveal.js 6.0.2 toàn màn hình, nhấn `S` mở ghi chú diễn giả
+- **Export HTML & Offline HTML**: bản HTML chuẩn dùng runtime `/vendor/reveal.js/dist` cục bộ do manifest quản lý; nút **Export HTML** trên trình soạn thảo xuất gói offline HTML nhúng đủ tài nguyên đã xác minh (báo lỗi nếu thiếu asset bắt buộc; nội dung nhúng ngoài không mặc nhiên hoạt động offline — xem [giới hạn xuất bản](docs/export-fidelity-and-limits.md#revealjs-runtime-contract))
+- **Export PDF**: bố cục in một slide mỗi trang, bung toàn bộ fragment
+- **Export PPTX**: kết hợp đối tượng PowerPoint chỉnh sửa được + Playwright raster fallback cho thành phần phức tạp; hỗ trợ giữ bản gốc/chỉnh sửa hợp lệ đối với gói đã nhập; cảnh báo rõ cho action trình duyệt, Smart Connector, layout master, alt text và phụ đề media
+- **Chia sẻ & Đẩy GitHub & Lưu trữ dự án**: liên kết `/share/:token` có tùy chọn mật khẩu; đẩy lên GitHub kèm `README.md` tự sinh; nhập Markdown; xuất/nhập gói `.navslides` (manifest `v2.0` / tương thích ngược `v1.1`)
+- **Nhập PPTX (`pptxtojson`)**: xếp hàng có giới hạn, kiểm tra cấu trúc ZIP, số entry, dung lượng giải nén và CRC32 fail-closed; mặc định chặn URL media ngoài và tắt chuyển đổi EMF/WMF trừ khi quản trị viên cấu hình chính sách tin cậy. Xem [luồng nhập PPTX](docs/pptx-import-fidelity-report.md#current-import-lifecycle-and-evidence) và [chính sách triển khai](docs/deployment-guide.md#pptx-import-policy)
+
+### Đồng bộ đám mây (rclone) & Lịch sử phiên bản
+
+Đồng bộ một bài hoặc toàn bộ lên Proton Drive hay bất kỳ remote rclone nào (Google Drive, S3, v.v.). Bài thông thường tải lên HTML + JSON; bài gốc gói PPTX đính kèm thêm `package/manifest.json` và blob đã kiểm băm để khôi phục nguyên bản. Image Docker tích hợp sẵn rclone `1.75.1`; bản Desktop yêu cầu cài `rclone` riêng trên máy. Hỗ trợ lưu các snapshot đặt tên theo bài thuyết trình để khôi phục hoặc xóa từng bản.
+
+## Dữ liệu & Lưu trữ
+
+Toàn bộ dữ liệu nằm trong `server/data/` (bài thuyết trình, mẫu, token chia sẻ, cấu hình GitHub, cài đặt, thống kê, siêu dữ liệu media, lịch sử snapshot, cấu hình rclone) và `server/uploads/` (tệp đa phương tiện). Docker sử dụng hai named volume `revealjs-data` và `revealjs-uploads`.
+
+Sao lưu đồng thời cả hai volume khi dịch vụ đã dừng bằng `npm run backup:docker`; chỉ khôi phục vào các volume rỗng bằng `npm run restore:docker -- -BackupDirectory <path>`. Xem [hướng dẫn sao lưu/khôi phục Docker](docs/deployment-guide.md#backup-and-restore-docker).
 
 ---
 
-## Data & Persistence
+## Mô hình bảo mật
 
-Dữ liệu và package authority nằm trong `server/data/`; tài nguyên đã tải lên nằm trong `server/uploads/`. Docker lưu hai thư mục trong các named volumes được khai báo ở `docker-compose.yml`.
+NavSlides Editor thiết kế cho một người dùng tự lưu trữ, nơi nội dung lập trình được là tính năng cốt lõi. HTML nhúng, CSS tùy chỉnh, SVG nội tuyến, HTML từ Markdown và HTML reveal.js xuất ra được coi là **nội dung đáng tin cậy của tác giả**.
 
-Sao lưu cả hai volume tại cùng một điểm nhất quán khi dịch vụ đã dừng bằng `npm run backup:docker`. Chỉ khôi phục vào các volume rỗng bằng `npm run restore:docker -- -BackupDirectory <path>`; manifest kiểm tra cả hai archive trước khi giải nén. Sao chép riêng `presentations.json` không giữ đủ package, media và lịch sử. Xem [hướng dẫn backup/restore](docs/deployment-guide.md#backup-and-restore-docker).
+Tuy nhiên mọi ranh giới tin cậy vẫn phải bảo vệ chặt chẽ:
+
+- Tệp tải lên hoặc gói nhập không tin cậy: SVG tải lên được làm sạch khi upload lẫn khi phục vụ (kể cả tệp cũ) với header sandbox CSP, `nosniff` và same-origin resource policy
+- Liên kết chia sẻ công khai không được làm lộ quyền admin/editor
+- Phòng ngừa rò rỉ bí mật, path traversal, SSRF, command injection và mất dữ liệu
+- `/api/analytics/:id` là route dành riêng cho chủ sở hữu/người soạn thảo: token chia sẻ không ủy quyền truy cập route này và phản hồi che token gốc; khi công khai `/share/:token` qua proxy, luôn giữ `/api/analytics`, các API bài thuyết trình và giao diện soạn thảo sau lớp xác thực bên ngoài
 
 ---
 
-## Save to GitHub
+## Đẩy lên GitHub
 
-Bạn có thể push các bài slide lên repository trên GitHub trực tiếp từ trong editor.
-
-### 1. Tạo GitHub Personal Access Token
-
-Truy cập **GitHub → Settings → Developer settings → [Fine-grained personal access tokens](https://github.com/settings/personal-access-tokens/new)** và tạo một token với:
-
-| Setting                    | Value                                              |
-| -------------------------- | -------------------------------------------------- |
-| **Repository access**      | **Only select repositories** → Chọn repo mong muốn |
-| **Permissions → Contents** | **Read and write**                                 |
-
-### 2. Tạo một target repository
-
-Hãy tạo một kho repo rỗng trên GitHub (ví dụ: `presentations`).
-
-### 3. Cấu hình trong editor
-
-1. Mở bất kỳ bài thuyết trình nào và nhấp vào nút **GitHub**.
-2. Nhập tên GitHub của bạn dưới dạng **Repository Owner**.
-3. Điền vào tên repository.
-4. Paste token ở phía trên và bấm **Save Settings**.
-
-### 4. Push một bài presentation
-
-Bấm nút **GitHub** → có thể nhập commit message nếu muốn → **Push to GitHub**.
+1. Tạo [Fine-grained Personal Access Token](https://github.com/settings/personal-access-tokens/new) với quyền **Contents: Read and write** cho repo đích.
+2. Trong editor chọn **File → Publish → Save to GitHub**, nhập `owner`, tên `repo` và `token` → **Save Settings**.
+3. Chọn **Push to GitHub** (tùy chọn commit message) để tạo cấu trúc:
 
 ```
 my-repo/
-├── README.md                          ← tự động tạo nội dung có link
+├── README.md                          ← tự động tạo mục lục liên kết
 ├── my_first_talk/
-│   ├── presentation.html              ← xem trực tiếp tại browser
-│   └── presentation.json              ← file dữ liệu dự án gốc
+│   ├── presentation.html              ← xem được qua preview trình duyệt
+│   └── presentation.json              ← dữ liệu gốc
 └── another_presentation/
-    ├── presentation.html
-    └── presentation.json
 ```
 
 ---
 
-## Cloud Sync (Proton Drive)
+## Phím tắt
 
-Đồng bộ mọi bản thuyết trình lên Proton Drive hoặc bất cứ nhà cung cấp đám mây nào khác hỗ trợ rclone.
+### Trình soạn thảo (Editor)
 
-1. Bấm nút **Sync** phía trên cùng ứng dụng.
-2. Nhập thông tin đăng nhập của Proton Drive.
-3. Chọn **Connect** để thử kết nối.
-4. Chọn **Sync This Presentation** hoặc **Sync All** để bắt đầu upload lên đám mây.
+| Phím tắt                       | Tác dụng                                  |
+| ------------------------------ | ----------------------------------------- |
+| `Ctrl+Z`                       | Hoàn tác (Undo)                           |
+| `Ctrl+Y` / `Ctrl+Shift+Z`      | Làm lại (Redo; `Ctrl+Shift+Z` trong text) |
+| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Sao chép / cắt / dán phần tử              |
+| `Ctrl+D`                       | Nhân bản phần tử                          |
+| `Ctrl+A`                       | Chọn tất cả phần tử                       |
+| `Ctrl+F`                       | Tìm kiếm & thay thế                       |
+| `Ctrl+K`                       | Mở bảng lệnh (Command Palette)            |
+| `Ctrl+S`                       | Lưu ngay                                  |
+| `Ctrl+M`                       | Chèn slide mới                            |
+| `Ctrl+G` / `Ctrl+Shift+G`      | Nhóm / bỏ nhóm phần tử                    |
+| `Ctrl+]` / `Ctrl+[`            | Đưa lên trước / đưa ra sau                |
+| `Ctrl+0` / `Ctrl++` / `Ctrl+-` | Vừa khung / phóng to / thu nhỏ            |
+| `Tab` / `Shift+Tab`            | Chuyển qua lại giữa các phần tử           |
+| `Delete` / `Backspace`         | Xóa phần tử đang chọn                     |
+| `Escape`                       | Bỏ chọn / thoát sửa / đóng bảng           |
+| `Shift+kéo` / `Shift+xoay`     | Giữ tỷ lệ khi resize / bám góc 15°        |
+| `Ctrl+Alt+R`                   | Ẩn/hiện dải lệnh Ribbon                   |
 
-Các slide sẽ được export theo cấu trúc HTML + JSON và được tự động upload via rclone. Bản cài đặt Docker đã bao gồm sẵn rclone. Đối với ứng dụng Desktop, bạn cần cài đặt rclone riêng trên hệ điều hành của mình.
+### Chế độ trình chiếu (Presentation Mode)
 
----
+| Phím tắt                     | Tác dụng                               |
+| ---------------------------- | -------------------------------------- |
+| `F5` / `Shift+F5`            | Trình chiếu từ đầu / từ slide hiện tại |
+| `Arrow Left` / `Arrow Right` | Slide trước / slide tiếp theo          |
+| `Home` / `End`               | Slide đầu / slide cuối                 |
+| `B` / `W`                    | Màn hình đen / màn hình trắng          |
+| `Escape`                     | Kết thúc trình chiếu                   |
+| `S`                          | Mở chế độ ghi chú diễn giả             |
+| `Ctrl+Shift+O`               | Bút vẽ (`Ctrl+P` dành cho in)          |
+| `Ctrl+I`                     | Con trỏ laser                          |
+| `Y`                          | Bút tô sáng (Highlighter)              |
+| `E`                          | Xóa chú thích (Eraser)                 |
 
-## Reverse Proxy (optional)
+### Chế độ trò chơi (Người trình bày)
 
-**Nginx:**
+Chỉ bật các phím được biến thể game đang chạy hỗ trợ.
 
-```nginx
-server {
-    listen 443 ssl;
-    server_name slides.example.com;
-
-    ssl_certificate     /etc/letsencrypt/live/slides.example.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/slides.example.com/privkey.pem;
-
-    client_max_body_size 100M;
-
-    location / {
-        proxy_pass         http://localhost:3002;
-        proxy_http_version 1.1;
-        proxy_set_header   Host $host;
-        proxy_set_header   X-Real-IP $remote_addr;
-        proxy_set_header   X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header   X-Forwarded-Proto $scheme;
-    }
-}
-```
-
-**Caddy:**
-
-```
-slides.example.com {
-    reverse_proxy localhost:3002
-}
-```
-
----
-
-## Keyboard Shortcuts
-
-| Shortcut                  | Action                                |
-| ------------------------- | ------------------------------------- |
-| `Ctrl+Z`                  | Undo (Hoàn tác)                       |
-| `Ctrl+Y` / `Ctrl+Shift+Z` | Redo (Làm lại)                        |
-| `Ctrl+C`                  | Copy phần tử                          |
-| `Ctrl+X`                  | Cut phần tử                           |
-| `Ctrl+V`                  | Paste phần tử                         |
-| `Ctrl+D`                  | Duplicate (Nhân bản) phần tử          |
-| `Ctrl+F`                  | Find & replace (Tìm kiếm & thay thế)  |
-| `Delete` / `Backspace`    | Xóa đối tượng được chọn               |
-| `Escape`                  | Bỏ chọn / dừng chỉnh sửa / đóng panel |
-| `Shift+drag`              | Giữ tỷ lệ (aspect ratio) khi resize   |
-| `Shift+rotate`            | Bám góc 15 độ khi rotate              |
-| `S` (lúc trình chiếu)     | Mở speaker notes view                 |
+| Phím tắt  | Tác dụng                       |
+| --------- | ------------------------------ |
+| `G`       | Bật/tắt thanh HUD              |
+| `Space`   | Bắt đầu / dừng bộ đếm          |
+| `Enter`   | Câu hỏi hoặc giai đoạn kế tiếp |
+| `R`       | Hiện kết quả / đáp án          |
+| `L`       | Mở bảng xếp hạng               |
+| `P`       | Tạm dừng / tiếp tục đồng hồ    |
+| `+` / `-` | Tăng / giảm 10 giây            |
 
 ---
 
 ## Requirements
 
-Các giá trị trong mã nguồn bên dưới theo [package.json](package.json),
-[runtime-versions.json](runtime-versions.json), manifest của
-[server](server/package.json) và [client](client/package.json), cùng
-[`ELEMENT_DEFAULTS`](client/src/data/element-defaults.js). Đây là phiên bản và
-số lượng được khai báo, không phải bằng chứng cài đặt, qualification runtime
-hay phát hành. Package desktop Electron được đóng gói riêng, không thuộc npm
-workspaces; `website` là workspace thứ tư.
+Các giá trị trong mã nguồn bên dưới theo [package.json](package.json), [runtime-versions.json](runtime-versions.json), manifest của [server](server/package.json) và [client](client/package.json), cùng [`ELEMENT_DEFAULTS`](client/src/data/element-defaults.js). Đây là phiên bản và số lượng được khai báo, không phải bằng chứng cài đặt, qualification runtime hay phát hành. Package desktop Electron được đóng gói riêng, không thuộc npm workspaces; `website` là workspace thứ tư.
 
 <!-- navslides-facts:start -->
 
@@ -409,66 +346,97 @@ workspaces; `website` là workspace thứ tư.
 
 <!-- navslides-facts:end -->
 
-| Method       | Requirement                                                 |
+| Phương thức  | Yêu cầu                                                     |
 | ------------ | ----------------------------------------------------------- |
-| Desktop app  | Node.js >=22.22.2, >=24.15.0 hoặc >=26 (chỉ dành cho build) |
+| Desktop app  | Node.js `>=22.22.2`, `>=24.15.0` hoặc `>=26` (chỉ để build) |
 | Docker       | Docker 20.10+ và Docker Compose v2+                         |
-| Node.js      | Node.js >=22.22.2, >=24.15.0 hoặc >=26 và npm               |
+| Node.js      | Node.js `>=22.22.2`, `>=24.15.0` hoặc `>=26` và npm         |
 | Load Testing | [k6](https://k6.io/docs/get-started/installation/)          |
 
 ---
 
-## Testing & Performance
+## Kiểm thử & Hiệu năng
 
-Quy trình kiểm tra thường chạy theo thứ tự:
+Quy trình kiểm tra tiêu chuẩn:
 
-1. Lint và build:
+1. Lint, kiểm chứng tài liệu và build:
    ```bash
    npm run lint
+   npm run docs:verify
    npm run build
    ```
-2. Unit tests:
+2. Unit tests (Vitest):
    ```bash
    npm run test
    ```
-3. Browser tests:
+3. Kiểm thử trình duyệt (Playwright):
    ```bash
    npm run test:e2e
    ```
-4. PPTX corpus check:
+4. Chỉ số corpus PPTX theo parser:
    ```bash
-   npm run test:corpus
+   npm run test:pptx:corpus-metrics  # `npm run test:corpus` là bí danh tương thích
+   npm run test:pptx:best-effort     # kèm smoke kiểm thử trình duyệt
    ```
-5. Load tests với `k6`:
+5. Kiểm chứng importer PPTX gắn manifest (fail-closed trên 11 bộ mẫu chuẩn):
    ```bash
+   npm run test:pptx:importer-qualification
+   npm run test:pptx:strict          # bí danh cũ
+   ```
+6. Audit bố cục trên trình duyệt thực & Load tests (`k6`):
+   ```bash
+   npm run test:pptx:browser-audit
    npm run test:load:api
    npm run test:load:ws
    ```
 
-Cài `k6` theo hướng dẫn chính thức nếu muốn chạy load suite local.
+(Cổng visual oracle với Microsoft PowerPoint `npm run test:pptx:oracle:*` ở trạng thái **không chọn** cho `v1.18.0` theo `release-target-policy-v5`.)
+
+### Quy ước E2E
+
+- Dùng `testPresentation` từ `tests/e2e/fixtures/test-fixtures.js` để tạo/dọn bài thuyết trình tự động.
+- Ưu tiên selector `data-testid`; đặt page objects trong `tests/e2e/pages/` với tên kebab-case.
+- Chờ theo trạng thái (`expect.poll`, locator assertion, `waitForResponse`), không dùng `waitForTimeout`.
 
 ---
 
 ## Tech Stack
 
-| Layer                | Technology                                                 |
-| -------------------- | ---------------------------------------------------------- |
-| Frontend             | React 18, Vite 8                                           |
-| Rich text editor     | TipTap (phiên bản khóa ở [Requirements](#requirements))    |
-| Presentation engine  | reveal.js (phiên bản khóa ở [Requirements](#requirements)) |
-| Math rendering       | KaTeX                                                      |
-| Diagrams             | TikZJax                                                    |
-| Charts               | Chart.js 4                                                 |
-| Syntax highlighting  | highlight.js                                               |
-| Markdown             | Built-in converter + marked.js (export)                    |
-| Icons                | Lucide (bộ ui trình chỉnh sửa) + inline SVG (slide icons)  |
-| PowerPoint export    | pptxgenjs                                                  |
-| Backend              | Node.js, Express 4                                         |
-| Desktop app          | Electron                                                   |
-| Cloud sync           | rclone                                                     |
-| Testing              | Vitest, Playwright, k6                                     |
-| Linting & Formatting | ESLint, Prettier                                           |
-| Storage              | JSON files + local filesystem                              |
+| Lớp                    | Công nghệ                                                                                       |
+| ---------------------- | ----------------------------------------------------------------------------------------------- |
+| Frontend               | React 18, Vite 8, React Router 7                                                                |
+| Quản lý trạng thái     | Zustand (3 stores: editor, presentation, UI)                                                    |
+| Rich text editor       | TipTap (phiên bản khóa ở [Requirements](#requirements))                                         |
+| Engine trình chiếu     | reveal.js (phiên bản khóa ở [Requirements](#requirements); tài nguyên `/vendor/reveal.js/dist`) |
+| Công thức & Sơ đồ      | KaTeX, TikZJax                                                                                  |
+| Biểu đồ                | Chart.js 4                                                                                      |
+| Tô sáng cú pháp        | highlight.js                                                                                    |
+| Markdown               | Bộ chuyển đổi tích hợp + marked.js (export)                                                     |
+| Biểu tượng             | Lucide (giao diện editor) + inline SVG (biểu tượng slide)                                       |
+| Xuất PowerPoint        | pptxgenjs + Playwright raster fallback                                                          |
+| Nhập PowerPoint        | pptxtojson (runtime); pptx2json (chỉ dùng cho benchmark sandbox)                                |
+| Backend                | Node.js `>=22.22.2`, `>=24.15.0` hoặc `>=26` (CI/container: 22.23.3), Express 4                 |
+| Kết nối thời gian thực | Socket.IO                                                                                       |
+| Ứng dụng Desktop       | Electron 44.11.5                                                                                |
+| Đồng bộ đám mây        | rclone                                                                                          |
+| Kiểm tra dữ liệu       | Zod (endpoint thay đổi dữ liệu)                                                                 |
+| Kiểm thử               | Vitest, Playwright, k6                                                                          |
+| Lint & Format          | ESLint 9 (flat config), Prettier                                                                |
+| Lưu trữ                | Tệp JSON + hệ thống tệp cục bộ                                                                  |
+
+---
+
+## Đóng góp
+
+Hoan nghênh đóng góp qua [Issues](https://github.com/xuan2261/NavSlidesEditor/issues) và [Pull Requests](https://github.com/xuan2261/NavSlidesEditor/pulls). Với các thay đổi lớn về API, lưu trữ, bảo mật hoặc tương thích định dạng, hãy mở issue trao đổi trước khi triển khai.
+
+1. Fork kho mã và tạo nhánh từ **`main`**.
+2. Cài đặt phụ thuộc bằng `npm install`.
+3. Đọc [chuẩn mã nguồn](docs/code-standards.md) và [kiến trúc hệ thống](docs/system-architecture.md).
+4. Chạy các kiểm thử liên quan từ mục [Kiểm thử & Hiệu năng](#kiểm-thử--hiệu-năng).
+5. Mở PR mô tả rõ vấn đề, quyết định, tác động bảo mật và bằng chứng kiểm chứng (kèm ảnh trước/sau nếu thay đổi giao diện).
+
+Quyền điều phối và phát hành hiện thuộc [@xuan2261](https://github.com/xuan2261).
 
 ---
 
