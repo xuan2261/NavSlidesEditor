@@ -3,6 +3,13 @@ import request from 'supertest'
 import express from 'express'
 
 import marketplaceRouter from './marketplace.js'
+import {
+  collectGameMediaReferences,
+  generatePrintHTML,
+  generateRevealHTML,
+  normalizePresentationGames,
+  validateGameConfig,
+} from 'revealjs-shared'
 
 describe('Marketplace API', () => {
   const app = express()
@@ -74,5 +81,33 @@ describe('Marketplace API', () => {
         ).toBe('number')
       }
     }
+  })
+
+  it('serves valid Batch D dogfood deck digi-logic-gates-duel-quiz with offline simulator and 10+2 Duel Quiz', async () => {
+    const res = await request(app).get('/api/marketplace/templates/digi-logic-gates-duel-quiz')
+    expect(res.status).toBe(200)
+    expect(res.body.slides).toHaveLength(4)
+
+    const normalized = normalizePresentationGames(res.body)
+    const simEl = normalized.slides[1].elements.find((el) => el.type === 'html')
+    expect(simEl.sourceMetadata).toMatchObject({ presetId: 'sim-logic-gates' })
+    expect(simEl.htmlDependencies).toMatchObject({ network: false, offlineCapable: true })
+
+    const duelEl = normalized.slides[2].elements.find(
+      (el) => el.type === 'game' && el.gameType === 'duel-quiz'
+    )
+    expect(duelEl).toBeTruthy()
+    const cfg = duelEl['duel-quiz']
+    expect(validateGameConfig('duel-quiz', cfg).isValid).toBe(true)
+    expect(cfg.questions).toHaveLength(10)
+    expect(cfg.hardQuestionIds).toHaveLength(3)
+    expect(cfg.reserveQuestions).toHaveLength(2)
+    for (const q of [...cfg.questions, ...cfg.reserveQuestions]) {
+      expect(q.feedback.explanation.trim().length).toBeGreaterThan(0)
+    }
+
+    expect(collectGameMediaReferences(normalized)).toEqual([])
+    expect(generateRevealHTML(normalized)).toContain('navslides-education/runtime.js')
+    expect(generatePrintHTML(normalized, { autoPrint: false })).toContain('Duel Setup')
   })
 })

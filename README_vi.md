@@ -2,7 +2,7 @@
 
 A self-hostable WYSIWYG presentation editor được xây dựng dựa trên [reveal.js](https://revealjs.com/). Build và trình chiếu slide trực tiếp trên trình duyệt — không cần tài khoản, không cần đám mây, không bị theo dõi. Đồng thời cung cấp dưới dạng ứng dụng desktop độc lập thông qua Electron.
 
-Phiên bản package trong mã nguồn là **1.17.0**, do [package.json](package.json)
+Phiên bản package trong mã nguồn là **1.18.0**, do [package.json](package.json)
 quản lý. [runtime-versions.json](runtime-versions.json) quản lý riêng các phiên
 bản runtime và toolchain được khóa. Phiên bản package không chứng minh đã đạt
 qualification hoặc đã phát hành; xem artifact đã công bố tại
@@ -103,13 +103,13 @@ Các công cụ dạy học có thể khám phá từ tab **Insert**: Mermaid di
 
 ### Option A — Desktop App (Electron)
 
-Theo chính sách phát hành `release-target-policy-v5` ([`config/release-target-policy.json`](config/release-target-policy.json)), sản phẩm công khai cho `v1.17.0` bao gồm **image Docker build sẵn** (kèm khuyến cáo bảo mật container ở chế độ `user-risk-accepted`) và **gói cài đặt Windows NSIS + bản portable `.exe`** build trên GitHub Actions (được kiểm chứng runtime closure và GitHub Actions SLSA provenance qua `gh attestation verify`) tại [Releases](https://github.com/xuan2261/NavSlidesEditor/releases). Ký số Authenticode trên Windows là **tùy chọn**: khi biến `WINDOWS_SIGNING_*` không được cấu hình, bản build chưa ký được phát hành ở chế độ `authenticode-unsigned` kèm thông báo công khai, kiểm tra SHA-256 và chứng thực SLSA provenance.
+Theo chính sách phát hành `release-target-policy-v5` ([`config/release-target-policy.json`](config/release-target-policy.json)), sản phẩm công khai cho `v1.18.0` bao gồm **image Docker build sẵn** (kèm khuyến cáo bảo mật container ở chế độ `user-risk-accepted`) và **gói cài đặt Windows NSIS + bản portable `.exe`** build trên GitHub Actions (được kiểm chứng runtime closure và GitHub Actions SLSA provenance qua `gh attestation verify`) tại [Releases](https://github.com/xuan2261/NavSlidesEditor/releases). Ký số Authenticode trên Windows là **tùy chọn**: khi biến `WINDOWS_SIGNING_*` không được cấu hình, bản build chưa ký được phát hành ở chế độ `authenticode-unsigned` kèm thông báo công khai, kiểm tra SHA-256 và chứng thực SLSA provenance.
 
-Các cổng kiểm chứng vật lý Windows OfficeCLI (`officecli-physical`) và Microsoft PowerPoint visual-oracle G5 (`fidelity-powerpoint`) **không được chọn** (`not-selected`) cho `v1.17.0`: nhập/xuất PPTX trong phiên bản này chỉ được kiểm chứng bởi bộ corpus importer tự động trên Linux và bộ kiểm thử trình duyệt, không tuyên bố tương thích pixel-perfect với PowerPoint. Xem chi tiết tại [hướng dẫn phát hành](docs/deployment-guide.md#release).
+Các cổng kiểm chứng vật lý Windows OfficeCLI (`officecli-physical`) và Microsoft PowerPoint visual-oracle G5 (`fidelity-powerpoint`) **không được chọn** (`not-selected`) cho `v1.18.0`: nhập/xuất PPTX trong phiên bản này chỉ được kiểm chứng bởi bộ corpus importer tự động trên Linux và bộ kiểm thử trình duyệt, không tuyên bố tương thích pixel-perfect với PowerPoint. Xem chi tiết tại [hướng dẫn phát hành](docs/deployment-guide.md#release).
 
 #### Gói Linux / macOS và build tại máy
 
-Gói desktop cho Linux và macOS vẫn là bản build từ mã nguồn tại máy (`not-selected` trong luồng phát hành tự động); bản Windows cũng có thể build cục bộ bằng các lệnh bên dưới. Trang [Releases](https://github.com/xuan2261/NavSlidesEditor/releases) đồng thời lưu lịch sử các phiên bản trước như v1.16.2.
+Gói desktop cho Linux và macOS vẫn là bản build từ mã nguồn tại máy (`not-selected` trong luồng phát hành tự động); bản Windows cũng có thể build cục bộ bằng các lệnh bên dưới. Trang [Releases](https://github.com/xuan2261/NavSlidesEditor/releases) đồng thời lưu lịch sử các phiên bản trước như v1.17.0.
 
 **Cài đặt `.deb` trên Linux:**
 
@@ -166,7 +166,7 @@ npm run electron:dev
 
 Yêu cầu [Docker](https://docs.docker.com/get-docker/) và [Docker Compose](https://docs.docker.com/compose/install/).
 
-**Rủi ro bảo mật của ứng viên v1.17.0:** người vận hành đã chấp nhận các phát hiện Trivy mức HIGH/CRITICAL chưa khắc phục ở chế độ _khuyến cáo_ cho triển khai riêng, một người dùng. Đây không phải kết quả kiểm tra bảo mật đạt chuẩn. Trước khi triển khai, xem `container-trivy.json`, `container-sbom.spdx.json` và `container-supply-chain-receipt.json` đi kèm image; không công khai dịch vụ trực tiếp ra Internet.
+**Rủi ro bảo mật của ứng viên v1.18.0:** người vận hành đã chấp nhận các phát hiện Trivy mức HIGH/CRITICAL chưa khắc phục ở chế độ _khuyến cáo_ cho triển khai riêng, một người dùng. Đây không phải kết quả kiểm tra bảo mật đạt chuẩn. Trước khi triển khai, xem `container-trivy.json`, `container-sbom.spdx.json` và `container-supply-chain-receipt.json` đi kèm image; không công khai dịch vụ trực tiếp ra Internet.
 
 #### 1. Clone repository
 
@@ -400,7 +400,7 @@ workspaces; `website` là workspace thứ tư.
 
 | Fact         | Value                        |
 | ------------ | ---------------------------- |
-| version      | 1.17.0                       |
+| version      | 1.18.0                       |
 | workspaces   | server,client,shared,website |
 | node.minimum | 22.22.2                      |
 | reveal       | 6.0.2                        |

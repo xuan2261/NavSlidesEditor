@@ -22276,8 +22276,16 @@
           },
           {
             "type": "html",
-            "sourceMetadata": {"presetId":"sim-rlc-response","sourceId":"sim-rlc-response/1"},
-            "htmlDependencies": {"network":false,"offlineCapable":true,"resources":[],"dynamicResources":[]},
+            "sourceMetadata": {
+              "presetId": "sim-rlc-response",
+              "sourceId": "sim-rlc-response/1"
+            },
+            "htmlDependencies": {
+              "network": false,
+              "offlineCapable": true,
+              "resources": [],
+              "dynamicResources": []
+            },
             "x": 10,
             "y": 10,
             "width": 940,
@@ -22309,8 +22317,16 @@
           },
           {
             "type": "html",
-            "sourceMetadata": {"presetId":"sim-rlc-response","sourceId":"sim-rlc-response/2"},
-            "htmlDependencies": {"network":false,"offlineCapable":true,"resources":[],"dynamicResources":[]},
+            "sourceMetadata": {
+              "presetId": "sim-rlc-response",
+              "sourceId": "sim-rlc-response/2"
+            },
+            "htmlDependencies": {
+              "network": false,
+              "offlineCapable": true,
+              "resources": [],
+              "dynamicResources": []
+            },
             "x": 10,
             "y": 15,
             "width": 940,
@@ -22889,8 +22905,16 @@
           },
           {
             "type": "html",
-            "sourceMetadata": {"presetId":"sim-pid-tuning","sourceId":"sim-pid-tuning/1"},
-            "htmlDependencies": {"network":false,"offlineCapable":true,"resources":[],"dynamicResources":[]},
+            "sourceMetadata": {
+              "presetId": "sim-pid-tuning",
+              "sourceId": "sim-pid-tuning/1"
+            },
+            "htmlDependencies": {
+              "network": false,
+              "offlineCapable": true,
+              "resources": [],
+              "dynamicResources": []
+            },
             "x": 10,
             "y": 10,
             "width": 940,
@@ -22922,8 +22946,16 @@
           },
           {
             "type": "html",
-            "sourceMetadata": {"presetId":"sim-pid-tuning","sourceId":"sim-pid-tuning/2"},
-            "htmlDependencies": {"network":false,"offlineCapable":true,"resources":[],"dynamicResources":[]},
+            "sourceMetadata": {
+              "presetId": "sim-pid-tuning",
+              "sourceId": "sim-pid-tuning/2"
+            },
+            "htmlDependencies": {
+              "network": false,
+              "offlineCapable": true,
+              "resources": [],
+              "dynamicResources": []
+            },
             "x": 10,
             "y": 15,
             "width": 940,
@@ -23456,8 +23488,16 @@
           },
           {
             "type": "html",
-            "sourceMetadata": {"presetId":"sim-bode-plot","sourceId":"sim-bode-plot/1"},
-            "htmlDependencies": {"network":false,"offlineCapable":true,"resources":[],"dynamicResources":[]},
+            "sourceMetadata": {
+              "presetId": "sim-bode-plot",
+              "sourceId": "sim-bode-plot/1"
+            },
+            "htmlDependencies": {
+              "network": false,
+              "offlineCapable": true,
+              "resources": [],
+              "dynamicResources": []
+            },
             "x": 10,
             "y": 10,
             "width": 940,
@@ -23489,8 +23529,16 @@
           },
           {
             "type": "html",
-            "sourceMetadata": {"presetId":"sim-bode-plot","sourceId":"sim-bode-plot/2"},
-            "htmlDependencies": {"network":false,"offlineCapable":true,"resources":[],"dynamicResources":[]},
+            "sourceMetadata": {
+              "presetId": "sim-bode-plot",
+              "sourceId": "sim-bode-plot/2"
+            },
+            "htmlDependencies": {
+              "network": false,
+              "offlineCapable": true,
+              "resources": [],
+              "dynamicResources": []
+            },
             "x": 10,
             "y": 15,
             "width": 940,
@@ -24041,8 +24089,16 @@
           },
           {
             "type": "html",
-            "sourceMetadata": {"presetId":"sim-3phase","sourceId":"sim-3phase/1"},
-            "htmlDependencies": {"network":false,"offlineCapable":true,"resources":[],"dynamicResources":[]},
+            "sourceMetadata": {
+              "presetId": "sim-3phase",
+              "sourceId": "sim-3phase/1"
+            },
+            "htmlDependencies": {
+              "network": false,
+              "offlineCapable": true,
+              "resources": [],
+              "dynamicResources": []
+            },
             "x": 10,
             "y": 10,
             "width": 940,
@@ -24074,8 +24130,16 @@
           },
           {
             "type": "html",
-            "sourceMetadata": {"presetId":"sim-3phase","sourceId":"sim-3phase/2"},
-            "htmlDependencies": {"network":false,"offlineCapable":true,"resources":[],"dynamicResources":[]},
+            "sourceMetadata": {
+              "presetId": "sim-3phase",
+              "sourceId": "sim-3phase/2"
+            },
+            "htmlDependencies": {
+              "network": false,
+              "offlineCapable": true,
+              "resources": [],
+              "dynamicResources": []
+            },
             "x": 10,
             "y": 15,
             "width": 940,
@@ -24631,8 +24695,16 @@
           },
           {
             "type": "html",
-            "sourceMetadata": {"presetId":"sim-gear-train","sourceId":"sim-gear-train/1"},
-            "htmlDependencies": {"network":false,"offlineCapable":true,"resources":[],"dynamicResources":[]},
+            "sourceMetadata": {
+              "presetId": "sim-gear-train",
+              "sourceId": "sim-gear-train/1"
+            },
+            "htmlDependencies": {
+              "network": false,
+              "offlineCapable": true,
+              "resources": [],
+              "dynamicResources": []
+            },
             "x": 10,
             "y": 10,
             "width": 940,
@@ -24664,8 +24736,16 @@
           },
           {
             "type": "html",
-            "sourceMetadata": {"presetId":"sim-gear-train","sourceId":"sim-gear-train/2"},
-            "htmlDependencies": {"network":false,"offlineCapable":true,"resources":[],"dynamicResources":[]},
+            "sourceMetadata": {
+              "presetId": "sim-gear-train",
+              "sourceId": "sim-gear-train/2"
+            },
+            "htmlDependencies": {
+              "network": false,
+              "offlineCapable": true,
+              "resources": [],
+              "dynamicResources": []
+            },
             "x": 10,
             "y": 15,
             "width": 940,
@@ -26198,8 +26278,16 @@
           {
             "id": "el-sim-logic",
             "type": "html",
-            "sourceMetadata": {"presetId":"sim-logic-gates","sourceId":"sim-logic-gates/1"},
-            "htmlDependencies": {"network":false,"offlineCapable":true,"resources":[],"dynamicResources":[]},
+            "sourceMetadata": {
+              "presetId": "sim-logic-gates",
+              "sourceId": "sim-logic-gates/1"
+            },
+            "htmlDependencies": {
+              "network": false,
+              "offlineCapable": true,
+              "resources": [],
+              "dynamicResources": []
+            },
             "x": 40,
             "y": 40,
             "width": 880,
@@ -26334,7 +26422,48 @@
             "accentColor": "#6366f1",
             "fontFamily": "sans-serif",
             "showSoundEffects": true,
-            "gameConfig": { "title": "Trắc nghiệm nhiều lựa chọn", "attemptLimit": 1, "shuffleQuestions": false, "feedbackMode": "immediate", "showScore": true, "questions": [{ "id": "quiz-multiple-choice/ohm", "kind": "single-choice", "prompt": "Câu 1: Định luật Ohm được biểu diễn bằng công thức nào?", "points": 10, "timeLimit": null, "options": [{"id":"ohm-1","text":"A. P = U × I"},{"id":"ohm-2","text":"B. U = I × R"},{"id":"ohm-3","text":"C. F = m × a"},{"id":"ohm-4","text":"D. E = mc²"}], "answerKey": {"optionId":"ohm-2"}, "feedback": {"correct":"✅ Chính xác! U = I × R là công thức của định luật Ohm.","incorrect":"❌ Sai rồi. Đáp án đúng là B.","explanation":"✅ Chính xác! U = I × R là công thức của định luật Ohm."} }] }
+            "gameConfig": {
+              "title": "Trắc nghiệm nhiều lựa chọn",
+              "attemptLimit": 1,
+              "shuffleQuestions": false,
+              "feedbackMode": "immediate",
+              "showScore": true,
+              "questions": [
+                {
+                  "id": "quiz-multiple-choice/ohm",
+                  "kind": "single-choice",
+                  "prompt": "Câu 1: Định luật Ohm được biểu diễn bằng công thức nào?",
+                  "points": 10,
+                  "timeLimit": null,
+                  "options": [
+                    {
+                      "id": "ohm-1",
+                      "text": "A. P = U × I"
+                    },
+                    {
+                      "id": "ohm-2",
+                      "text": "B. U = I × R"
+                    },
+                    {
+                      "id": "ohm-3",
+                      "text": "C. F = m × a"
+                    },
+                    {
+                      "id": "ohm-4",
+                      "text": "D. E = mc²"
+                    }
+                  ],
+                  "answerKey": {
+                    "optionId": "ohm-2"
+                  },
+                  "feedback": {
+                    "correct": "✅ Chính xác! U = I × R là công thức của định luật Ohm.",
+                    "incorrect": "❌ Sai rồi. Đáp án đúng là B.",
+                    "explanation": "✅ Chính xác! U = I × R là công thức của định luật Ohm."
+                  }
+                }
+              ]
+            }
           }
         ]
       },
@@ -26355,7 +26484,48 @@
             "accentColor": "#6366f1",
             "fontFamily": "sans-serif",
             "showSoundEffects": true,
-            "gameConfig": { "title": "Trắc nghiệm nhiều lựa chọn", "attemptLimit": 1, "shuffleQuestions": false, "feedbackMode": "immediate", "showScore": true, "questions": [{ "id": "quiz-multiple-choice/binary", "kind": "single-choice", "prompt": "Câu 2: Số thập phân 10 chuyển sang hệ nhị phân là gì?", "points": 10, "timeLimit": null, "options": [{"id":"binary-1","text":"A. 1010"},{"id":"binary-2","text":"B. 1100"},{"id":"binary-3","text":"C. 1001"},{"id":"binary-4","text":"D. 0101"}], "answerKey": {"optionId":"binary-1"}, "feedback": {"correct":"✅ Chính xác! 10 = 8 + 2 = 1010 (nhị phân).","incorrect":"❌ Sai rồi. Đáp án đúng là A.","explanation":"✅ Chính xác! 10 = 8 + 2 = 1010 (nhị phân)."} }] }
+            "gameConfig": {
+              "title": "Trắc nghiệm nhiều lựa chọn",
+              "attemptLimit": 1,
+              "shuffleQuestions": false,
+              "feedbackMode": "immediate",
+              "showScore": true,
+              "questions": [
+                {
+                  "id": "quiz-multiple-choice/binary",
+                  "kind": "single-choice",
+                  "prompt": "Câu 2: Số thập phân 10 chuyển sang hệ nhị phân là gì?",
+                  "points": 10,
+                  "timeLimit": null,
+                  "options": [
+                    {
+                      "id": "binary-1",
+                      "text": "A. 1010"
+                    },
+                    {
+                      "id": "binary-2",
+                      "text": "B. 1100"
+                    },
+                    {
+                      "id": "binary-3",
+                      "text": "C. 1001"
+                    },
+                    {
+                      "id": "binary-4",
+                      "text": "D. 0101"
+                    }
+                  ],
+                  "answerKey": {
+                    "optionId": "binary-1"
+                  },
+                  "feedback": {
+                    "correct": "✅ Chính xác! 10 = 8 + 2 = 1010 (nhị phân).",
+                    "incorrect": "❌ Sai rồi. Đáp án đúng là A.",
+                    "explanation": "✅ Chính xác! 10 = 8 + 2 = 1010 (nhị phân)."
+                  }
+                }
+              ]
+            }
           }
         ]
       },
@@ -26425,12 +26595,75 @@
             "accentColor": "#6366f1",
             "fontFamily": "sans-serif",
             "showSoundEffects": true,
-            "gameConfig": { "title": "Trắc nghiệm Đúng/Sai", "attemptLimit": 1, "shuffleQuestions": false, "feedbackMode": "immediate", "showScore": true, "questions": [
-              {"id":"quiz-true-false/statement-1","kind":"true-false","prompt":"1. Trái Đất xoay quanh Mặt Trời.","points":10,"timeLimit":null,"answerKey":{"value":true},"feedback":{"correct":"Chính xác!","incorrect":"Sai rồi.","explanation":"Trái Đất xoay quanh Mặt Trời."}},
-              {"id":"quiz-true-false/statement-2","kind":"true-false","prompt":"2. Nước sôi ở 100°C trong mọi điều kiện áp suất.","points":10,"timeLimit":null,"answerKey":{"value":false},"feedback":{"correct":"Chính xác!","incorrect":"Sai rồi.","explanation":"Nước sôi ở 100°C ở áp suất khí quyển chuẩn, nhưng ở vùng núi cao áp suất thấp, nước sôi ở nhiệt độ thấp hơn."}},
-              {"id":"quiz-true-false/statement-3","kind":"true-false","prompt":"3. Ánh sáng di chuyển nhanh hơn âm thanh.","points":10,"timeLimit":null,"answerKey":{"value":true},"feedback":{"correct":"Chính xác!","incorrect":"Sai rồi.","explanation":"Ánh sáng di chuyển nhanh hơn âm thanh."}},
-              {"id":"quiz-true-false/statement-4","kind":"true-false","prompt":"4. CPU là bộ nhớ chính của máy tính.","points":10,"timeLimit":null,"answerKey":{"value":false},"feedback":{"correct":"Chính xác!","incorrect":"Sai rồi.","explanation":"CPU là bộ vi xử lý trung tâm, RAM mới là bộ nhớ chính."}}
-            ] }
+            "gameConfig": {
+              "title": "Trắc nghiệm Đúng/Sai",
+              "attemptLimit": 1,
+              "shuffleQuestions": false,
+              "feedbackMode": "immediate",
+              "showScore": true,
+              "questions": [
+                {
+                  "id": "quiz-true-false/statement-1",
+                  "kind": "true-false",
+                  "prompt": "1. Trái Đất xoay quanh Mặt Trời.",
+                  "points": 10,
+                  "timeLimit": null,
+                  "answerKey": {
+                    "value": true
+                  },
+                  "feedback": {
+                    "correct": "Chính xác!",
+                    "incorrect": "Sai rồi.",
+                    "explanation": "Trái Đất xoay quanh Mặt Trời."
+                  }
+                },
+                {
+                  "id": "quiz-true-false/statement-2",
+                  "kind": "true-false",
+                  "prompt": "2. Nước sôi ở 100°C trong mọi điều kiện áp suất.",
+                  "points": 10,
+                  "timeLimit": null,
+                  "answerKey": {
+                    "value": false
+                  },
+                  "feedback": {
+                    "correct": "Chính xác!",
+                    "incorrect": "Sai rồi.",
+                    "explanation": "Nước sôi ở 100°C ở áp suất khí quyển chuẩn, nhưng ở vùng núi cao áp suất thấp, nước sôi ở nhiệt độ thấp hơn."
+                  }
+                },
+                {
+                  "id": "quiz-true-false/statement-3",
+                  "kind": "true-false",
+                  "prompt": "3. Ánh sáng di chuyển nhanh hơn âm thanh.",
+                  "points": 10,
+                  "timeLimit": null,
+                  "answerKey": {
+                    "value": true
+                  },
+                  "feedback": {
+                    "correct": "Chính xác!",
+                    "incorrect": "Sai rồi.",
+                    "explanation": "Ánh sáng di chuyển nhanh hơn âm thanh."
+                  }
+                },
+                {
+                  "id": "quiz-true-false/statement-4",
+                  "kind": "true-false",
+                  "prompt": "4. CPU là bộ nhớ chính của máy tính.",
+                  "points": 10,
+                  "timeLimit": null,
+                  "answerKey": {
+                    "value": false
+                  },
+                  "feedback": {
+                    "correct": "Chính xác!",
+                    "incorrect": "Sai rồi.",
+                    "explanation": "CPU là bộ vi xử lý trung tâm, RAM mới là bộ nhớ chính."
+                  }
+                }
+              ]
+            }
           }
         ]
       },
@@ -26500,10 +26733,54 @@
             "accentColor": "#6366f1",
             "fontFamily": "sans-serif",
             "showSoundEffects": true,
-            "gameConfig": { "title": "Điền vào chỗ trống", "attemptLimit": 10, "shuffleQuestions": false, "feedbackMode": "immediate", "showScore": true, "questions": [
-              {"id":"quiz-fill-blank/protocol","kind":"fill-blank","prompt":"Internet là một mạng lưới máy tính toàn cầu kết nối với nhau sử dụng bộ giao thức ____.","points":10,"timeLimit":null,"answerKey":{"accepted":["TCP/IP","TCP IP"],"caseSensitive":false},"feedback":{"correct":"Ô 1: TCP/IP","incorrect":"Đáp án đúng: TCP/IP","explanation":"Ô 1: TCP/IP"}},
-              {"id":"quiz-fill-blank/wireless","kind":"fill-blank","prompt":"Hệ thống này bao gồm hàng triệu mạng tư nhân, công cộng, học thuật, doanh nghiệp và chính phủ, được liên kết bởi một mảng rộng lớn các công nghệ mạng điện tử, ____ và quang học.","points":10,"timeLimit":null,"answerKey":{"accepted":["không dây","khong day","wireless"],"caseSensitive":false},"feedback":{"correct":"Ô 2: không dây","incorrect":"Đáp án đúng: không dây","explanation":"Ô 2: không dây"}}
-            ] }
+            "gameConfig": {
+              "title": "Điền vào chỗ trống",
+              "attemptLimit": 10,
+              "shuffleQuestions": false,
+              "feedbackMode": "immediate",
+              "showScore": true,
+              "questions": [
+                {
+                  "id": "quiz-fill-blank/protocol",
+                  "kind": "fill-blank",
+                  "prompt": "Internet là một mạng lưới máy tính toàn cầu kết nối với nhau sử dụng bộ giao thức ____.",
+                  "points": 10,
+                  "timeLimit": null,
+                  "answerKey": {
+                    "accepted": [
+                      "TCP/IP",
+                      "TCP IP"
+                    ],
+                    "caseSensitive": false
+                  },
+                  "feedback": {
+                    "correct": "Ô 1: TCP/IP",
+                    "incorrect": "Đáp án đúng: TCP/IP",
+                    "explanation": "Ô 1: TCP/IP"
+                  }
+                },
+                {
+                  "id": "quiz-fill-blank/wireless",
+                  "kind": "fill-blank",
+                  "prompt": "Hệ thống này bao gồm hàng triệu mạng tư nhân, công cộng, học thuật, doanh nghiệp và chính phủ, được liên kết bởi một mảng rộng lớn các công nghệ mạng điện tử, ____ và quang học.",
+                  "points": 10,
+                  "timeLimit": null,
+                  "answerKey": {
+                    "accepted": [
+                      "không dây",
+                      "khong day",
+                      "wireless"
+                    ],
+                    "caseSensitive": false
+                  },
+                  "feedback": {
+                    "correct": "Ô 2: không dây",
+                    "incorrect": "Đáp án đúng: không dây",
+                    "explanation": "Ô 2: không dây"
+                  }
+                }
+              ]
+            }
           }
         ]
       },
@@ -26573,7 +26850,58 @@
             "accentColor": "#6366f1",
             "fontFamily": "sans-serif",
             "showSoundEffects": true,
-            "gameConfig": { "title": "Sắp xếp thứ tự", "attemptLimit": 10, "shuffleQuestions": false, "feedbackMode": "immediate", "showScore": true, "questions": [{"id":"quiz-ordering/sdlc","kind":"ordering","prompt":"Sắp xếp các bước phát triển phần mềm (SDLC): Click theo thứ tự","points":10,"timeLimit":null,"options":[{"id":"sdlc-design","text":"Thiết kế (Design)"},{"id":"sdlc-maintenance","text":"Bảo trì (Maintenance)"},{"id":"sdlc-requirements","text":"Phân tích yêu cầu (Requirement Analysis)"},{"id":"sdlc-testing","text":"Kiểm thử (Testing)"},{"id":"sdlc-implementation","text":"Lập trình (Implementation)"}],"answerKey":{"itemIds":["sdlc-requirements","sdlc-design","sdlc-implementation","sdlc-testing","sdlc-maintenance"]},"feedback":{"correct":"Đúng thứ tự!","incorrect":"Hãy sắp xếp lại.","explanation":"Phân tích yêu cầu → Thiết kế → Lập trình → Kiểm thử → Bảo trì."}}] }
+            "gameConfig": {
+              "title": "Sắp xếp thứ tự",
+              "attemptLimit": 10,
+              "shuffleQuestions": false,
+              "feedbackMode": "immediate",
+              "showScore": true,
+              "questions": [
+                {
+                  "id": "quiz-ordering/sdlc",
+                  "kind": "ordering",
+                  "prompt": "Sắp xếp các bước phát triển phần mềm (SDLC): Click theo thứ tự",
+                  "points": 10,
+                  "timeLimit": null,
+                  "options": [
+                    {
+                      "id": "sdlc-design",
+                      "text": "Thiết kế (Design)"
+                    },
+                    {
+                      "id": "sdlc-maintenance",
+                      "text": "Bảo trì (Maintenance)"
+                    },
+                    {
+                      "id": "sdlc-requirements",
+                      "text": "Phân tích yêu cầu (Requirement Analysis)"
+                    },
+                    {
+                      "id": "sdlc-testing",
+                      "text": "Kiểm thử (Testing)"
+                    },
+                    {
+                      "id": "sdlc-implementation",
+                      "text": "Lập trình (Implementation)"
+                    }
+                  ],
+                  "answerKey": {
+                    "itemIds": [
+                      "sdlc-requirements",
+                      "sdlc-design",
+                      "sdlc-implementation",
+                      "sdlc-testing",
+                      "sdlc-maintenance"
+                    ]
+                  },
+                  "feedback": {
+                    "correct": "Đúng thứ tự!",
+                    "incorrect": "Hãy sắp xếp lại.",
+                    "explanation": "Phân tích yêu cầu → Thiết kế → Lập trình → Kiểm thử → Bảo trì."
+                  }
+                }
+              ]
+            }
           }
         ]
       },
@@ -26643,7 +26971,85 @@
             "accentColor": "#6366f1",
             "fontFamily": "sans-serif",
             "showSoundEffects": true,
-            "gameConfig": { "title": "Nối cặp tương ứng", "attemptLimit": 10, "shuffleQuestions": false, "feedbackMode": "immediate", "showScore": true, "questions": [{"id":"quiz-matching/languages","kind":"matching","prompt":"Nối ngôn ngữ lập trình với đặc điểm nổi bật","points":10,"timeLimit":null,"options":{"left":[{"id":"language-1","text":"Python"},{"id":"language-2","text":"JavaScript"},{"id":"language-3","text":"C++"},{"id":"language-4","text":"SQL"}],"right":[{"id":"feature-1","text":"Chạy trên trình duyệt web"},{"id":"feature-2","text":"Hiệu năng cao, dùng làm game engine"},{"id":"feature-3","text":"Cú pháp dễ đọc, phổ biến trong AI"},{"id":"feature-4","text":"Truy vấn và thao tác cơ sở dữ liệu"}]},"answerKey":{"pairs":[{"leftId":"language-1","rightId":"feature-3"},{"leftId":"language-2","rightId":"feature-1"},{"leftId":"language-3","rightId":"feature-2"},{"leftId":"language-4","rightId":"feature-4"}]},"feedback":{"correct":"🎉 Chúc mừng bạn đã hoàn thành!","incorrect":"Cặp chưa đúng. Hãy thử lại.","explanation":"Python: AI; JavaScript: trình duyệt; C++: game engine; SQL: cơ sở dữ liệu."}}] }
+            "gameConfig": {
+              "title": "Nối cặp tương ứng",
+              "attemptLimit": 10,
+              "shuffleQuestions": false,
+              "feedbackMode": "immediate",
+              "showScore": true,
+              "questions": [
+                {
+                  "id": "quiz-matching/languages",
+                  "kind": "matching",
+                  "prompt": "Nối ngôn ngữ lập trình với đặc điểm nổi bật",
+                  "points": 10,
+                  "timeLimit": null,
+                  "options": {
+                    "left": [
+                      {
+                        "id": "language-1",
+                        "text": "Python"
+                      },
+                      {
+                        "id": "language-2",
+                        "text": "JavaScript"
+                      },
+                      {
+                        "id": "language-3",
+                        "text": "C++"
+                      },
+                      {
+                        "id": "language-4",
+                        "text": "SQL"
+                      }
+                    ],
+                    "right": [
+                      {
+                        "id": "feature-1",
+                        "text": "Chạy trên trình duyệt web"
+                      },
+                      {
+                        "id": "feature-2",
+                        "text": "Hiệu năng cao, dùng làm game engine"
+                      },
+                      {
+                        "id": "feature-3",
+                        "text": "Cú pháp dễ đọc, phổ biến trong AI"
+                      },
+                      {
+                        "id": "feature-4",
+                        "text": "Truy vấn và thao tác cơ sở dữ liệu"
+                      }
+                    ]
+                  },
+                  "answerKey": {
+                    "pairs": [
+                      {
+                        "leftId": "language-1",
+                        "rightId": "feature-3"
+                      },
+                      {
+                        "leftId": "language-2",
+                        "rightId": "feature-1"
+                      },
+                      {
+                        "leftId": "language-3",
+                        "rightId": "feature-2"
+                      },
+                      {
+                        "leftId": "language-4",
+                        "rightId": "feature-4"
+                      }
+                    ]
+                  },
+                  "feedback": {
+                    "correct": "🎉 Chúc mừng bạn đã hoàn thành!",
+                    "incorrect": "Cặp chưa đúng. Hãy thử lại.",
+                    "explanation": "Python: AI; JavaScript: trình duyệt; C++: game engine; SQL: cơ sở dữ liệu."
+                  }
+                }
+              ]
+            }
           }
         ]
       }
@@ -30197,6 +30603,607 @@
           "type": "gradient",
           "gradient": "radial-gradient(circle, #f6f8fd, #e9eff9)"
         }
+      }
+    ]
+  },
+  {
+    "id": "digi-logic-gates-duel-quiz",
+    "category": "digital-electronics",
+    "title": "Ôn tập Cổng logic cơ bản — Mô phỏng & Duel Quiz",
+    "description": "Deck dogfood thực dạy môn Kỹ thuật số: mô phỏng tương tác Cổng logic (offline) + đấu trường Duel Quiz 2 đội (10 câu + 2 câu đột tử kèm giải thích bắt buộc).",
+    "tags": [
+      "logic-gate",
+      "boolean",
+      "duel-quiz",
+      "interactive",
+      "digital"
+    ],
+    "difficulty": "beginner",
+    "thumbnail": {
+      "type": "gradient",
+      "gradient": "linear-gradient(135deg, #0a2540, #00b4d8)"
+    },
+    "theme": "night",
+    "transition": "slide",
+    "designTokens": {
+      "colors": {
+        "bg": "#0a2540",
+        "surface": "#13385e",
+        "accent": "#00b4d8",
+        "accent2": "#90e0ef",
+        "text": "#e0f4ff",
+        "muted": "#7da3c0"
+      },
+      "fonts": {
+        "heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+        "body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif"
+      },
+      "radius": 4,
+      "spacingScale": 1
+    },
+    "slides": [
+      {
+        "id": "dg-dq-s1",
+        "background": {
+          "type": "color",
+          "color": "#0a2540"
+        },
+        "elements": [
+          {
+            "id": "dg-dq-s1-bar",
+            "type": "shape",
+            "shape": "rect",
+            "x": 0,
+            "y": 0,
+            "width": 960,
+            "height": 8,
+            "fill": "#00b4d8",
+            "stroke": "none",
+            "strokeWidth": 0,
+            "locked": true,
+            "zIndex": 0
+          },
+          {
+            "id": "dg-dq-s1-title",
+            "type": "text",
+            "x": 60,
+            "y": 70,
+            "width": 840,
+            "height": 95,
+            "zIndex": 1,
+            "content": "<h1 style=\"text-align:center;color:#e0f4ff\">Ôn tập Cổng Logic Cơ Bản — Duel Quiz</h1>"
+          },
+          {
+            "id": "dg-dq-s1-rules",
+            "type": "text",
+            "x": 90,
+            "y": 185,
+            "width": 780,
+            "height": 270,
+            "zIndex": 2,
+            "content": "<ul style=\"color:#90e0ef;font-size:20px;line-height:1.6\"><li><strong>2 đội đối kháng:</strong> Đội AND vs Đội XOR — mỗi đội khởi đầu <strong>1000 HP</strong> (30 giây/lượt).</li><li><strong>Tính sát thương:</strong> Đúng câu thường <strong>−100 HP</strong>; câu khó (De Morgan, Half-Adder, Cổng vạn năng) <strong>−150 HP</strong>; đúng từ 2 câu liên tiếp kích hoạt combo <strong>×1.5</strong> (<em>Double Strike</em>).</li><li><strong>Kỷ luật sư phạm:</strong> Phản hồi dừng bắt buộc ở màn hình giải thích (<code>Enter</code>) trước khi tung đòn.</li><li><strong>Phím tắt lớp học:</strong> <code>1–4</code> chọn đáp án · <code>Space</code> tạm dừng đồng hồ · <code>Enter</code> qua bước · <code>Esc</code> thoát.</li></ul>"
+          }
+        ]
+      },
+      {
+        "id": "dg-dq-s2",
+        "background": {
+          "type": "color",
+          "color": "#0a2540"
+        },
+        "elements": [
+          {
+            "id": "dg-dq-s2-title",
+            "type": "text",
+            "x": 40,
+            "y": 18,
+            "width": 880,
+            "height": 48,
+            "zIndex": 1,
+            "content": "<h2 style=\"color:#e0f4ff;margin:0\">Thực hành nhanh: Bảng mô phỏng Cổng logic (Offline)</h2>"
+          },
+          {
+            "id": "dg-dq-sim-1",
+            "type": "html",
+            "x": 40,
+            "y": 75,
+            "width": 880,
+            "height": 445,
+            "zIndex": 2,
+            "content": "<!DOCTYPE html>\n<html>\n<head>\n<style>\n  body { font-family: system-ui; color: white; margin: 0; padding: 20px; background: transparent; overflow: hidden; display: flex; flex-direction: column; align-items: center; }\n  select { padding: 10px; font-size: 18px; margin-bottom: 30px; background: #2d2d4e; color: white; border: 1px solid #6366f1; border-radius: 4px; }\n  .gate-container { display: flex; align-items: center; gap: 40px; }\n  .inputs { display: flex; flex-direction: column; gap: 40px; }\n  .node { width: 50px; height: 50px; border-radius: 50%; border: 3px solid #4b5563; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: bold; cursor: pointer; user-select: none; transition: 0.2s; background: #1e1e2e; }\n  .node.on { background: #10b981; border-color: #059669; box-shadow: 0 0 15px #10b981; }\n  .node.off { background: #ef4444; border-color: #b91c1c; }\n  .gate { width: 120px; height: 100px; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: bold; border: 2px solid white; border-radius: 8px; background: rgba(255,255,255,0.1); position: relative; }\n  .wire-in-1 { position: absolute; left: -40px; top: 25px; width: 40px; height: 2px; background: #888; }\n  .wire-in-2 { position: absolute; left: -40px; top: 75px; width: 40px; height: 2px; background: #888; }\n  .wire-out { position: absolute; right: -40px; top: 50px; width: 40px; height: 2px; background: #888; }\n  .truth-table { margin-top: 40px; border-collapse: collapse; }\n  .truth-table th, .truth-table td { border: 1px solid #4b5563; padding: 8px 16px; text-align: center; }\n  .truth-table th { background: rgba(255,255,255,0.1); }\n</style>\n</head>\n<body>\n  <select id=\"gate-type\">\n    <option value=\"AND\">AND Gate</option>\n    <option value=\"OR\">OR Gate</option>\n    <option value=\"XOR\">XOR Gate</option>\n    <option value=\"NAND\">NAND Gate</option>\n    <option value=\"NOR\">NOR Gate</option>\n  </select>\n\n  <div class=\"gate-container\">\n    <div class=\"inputs\">\n      <div class=\"node off\" id=\"inA\" onclick=\"toggle('inA')\">0</div>\n      <div class=\"node off\" id=\"inB\" onclick=\"toggle('inB')\">0</div>\n    </div>\n    <div class=\"gate\">\n      <div class=\"wire-in-1\"></div>\n      <div class=\"wire-in-2\"></div>\n      <span id=\"gate-label\">AND</span>\n      <div class=\"wire-out\"></div>\n    </div>\n    <div class=\"node off\" id=\"outQ\" style=\"cursor: default\">0</div>\n  </div>\n\n  <table class=\"truth-table\">\n    <thead><tr><th>A</th><th>B</th><th>Q</th></tr></thead>\n    <tbody id=\"tt-body\"></tbody>\n  </table>\n\n<script>\n  let a = 0, b = 0;\n  const inA = document.getElementById('inA');\n  const inB = document.getElementById('inB');\n  const outQ = document.getElementById('outQ');\n  const typeSel = document.getElementById('gate-type');\n  const label = document.getElementById('gate-label');\n  const ttBody = document.getElementById('tt-body');\n\n  function toggle(id) {\n    if (id === 'inA') a = 1 - a;\n    if (id === 'inB') b = 1 - b;\n    update();\n  }\n\n  function calc(a, b, type) {\n    switch(type) {\n      case 'AND': return a & b;\n      case 'OR': return a | b;\n      case 'XOR': return a ^ b;\n      case 'NAND': return 1 - (a & b);\n      case 'NOR': return 1 - (a | b);\n      default: return 0;\n    }\n  }\n\n  function update() {\n    const type = typeSel.value;\n    label.textContent = type;\n    const q = calc(a, b, type);\n    \n    inA.className = 'node ' + (a ? 'on' : 'off');\n    inA.textContent = a;\n    inB.className = 'node ' + (b ? 'on' : 'off');\n    inB.textContent = b;\n    outQ.className = 'node ' + (q ? 'on' : 'off');\n    outQ.textContent = q;\n\n    ttBody.innerHTML = '';\n    for(let i=0; i<=1; i++) {\n      for(let j=0; j<=1; j++) {\n        const res = calc(i, j, type);\n        const tr = document.createElement('tr');\n        if (i===a && j===b) tr.style.background = 'rgba(99,102,241,0.3)';\n        tr.innerHTML = `<td>${i}</td><td>${j}</td><td>${res}</td>`;\n        ttBody.appendChild(tr);\n      }\n    }\n  }\n\n  typeSel.addEventListener('change', update);\n  update();\n</script>\n</body>\n</html>",
+            "sourceMetadata": {
+              "presetId": "sim-logic-gates",
+              "sourceId": "sim-logic-gates/1"
+            },
+            "htmlDependencies": {
+              "network": false,
+              "offlineCapable": true,
+              "resources": [],
+              "dynamicResources": []
+            }
+          }
+        ]
+      },
+      {
+        "id": "dg-dq-s3",
+        "background": {
+          "type": "color",
+          "color": "#0a2540"
+        },
+        "elements": [
+          {
+            "id": "dg-dq-game-1",
+            "type": "game",
+            "gameType": "duel-quiz",
+            "x": 40,
+            "y": 20,
+            "width": 880,
+            "height": 500,
+            "zIndex": 5,
+            "backgroundColor": "#0a2540",
+            "accentColor": "#00b4d8",
+            "fontFamily": "sans-serif",
+            "showSoundEffects": true,
+            "duel-quiz": {
+              "title": "Đấu trường Cổng logic cơ bản",
+              "theme": "blueprint",
+              "hp": 1000,
+              "baseDamage": 100,
+              "secondsPerTurn": 30,
+              "shuffleQuestions": true,
+              "shuffleChoices": true,
+              "includeAppendix": false,
+              "teams": [
+                {
+                  "id": "team-and",
+                  "name": "Đội AND",
+                  "color": "#00b4d8",
+                  "avatar": "svg:knight-a"
+                },
+                {
+                  "id": "team-xor",
+                  "name": "Đội XOR",
+                  "color": "#f97316",
+                  "avatar": "svg:knight-b"
+                }
+              ],
+              "questions": [
+                {
+                  "id": "dg-q1",
+                  "kind": "single-choice",
+                  "prompt": "Cổng logic nào cho ra mức 1 CHỈ KHI cả hai đầu vào A và B đều bằng 1?",
+                  "points": 100,
+                  "timeLimit": 30,
+                  "options": [
+                    {
+                      "id": "dg-q1-o1",
+                      "text": "OR"
+                    },
+                    {
+                      "id": "dg-q1-o2",
+                      "text": "AND"
+                    },
+                    {
+                      "id": "dg-q1-o3",
+                      "text": "XOR"
+                    },
+                    {
+                      "id": "dg-q1-o4",
+                      "text": "NAND"
+                    }
+                  ],
+                  "answerKey": {
+                    "optionId": "dg-q1-o2"
+                  },
+                  "feedback": {
+                    "correct": "Chính xác! Tung đòn tấn công.",
+                    "incorrect": "Chưa đúng! Xem lại bảng chân lý nhé.",
+                    "explanation": "Cổng AND (Y = A · B) chỉ cho ra 1 khi A = 1 và B = 1; mọi tổ hợp còn lại cho ra 0."
+                  }
+                },
+                {
+                  "id": "dg-q2",
+                  "kind": "single-choice",
+                  "prompt": "Cổng OR có đầu vào A = 1, B = 0 thì đầu ra Y bằng bao nhiêu?",
+                  "points": 100,
+                  "timeLimit": 30,
+                  "options": [
+                    {
+                      "id": "dg-q2-o1",
+                      "text": "0"
+                    },
+                    {
+                      "id": "dg-q2-o2",
+                      "text": "1"
+                    },
+                    {
+                      "id": "dg-q2-o3",
+                      "text": "Không xác định"
+                    },
+                    {
+                      "id": "dg-q2-o4",
+                      "text": "Đảo của B"
+                    }
+                  ],
+                  "answerKey": {
+                    "optionId": "dg-q2-o2"
+                  },
+                  "feedback": {
+                    "correct": "Chính xác! Tung đòn tấn công.",
+                    "incorrect": "Chưa đúng! Xem lại bảng chân lý nhé.",
+                    "explanation": "Cổng OR (Y = A + B) cho ra 1 khi ít nhất một đầu vào bằng 1; do A = 1 nên Y = 1."
+                  }
+                },
+                {
+                  "id": "dg-q3",
+                  "kind": "single-choice",
+                  "prompt": "Phép toán logic Y = Ā tương ứng với cổng logic cơ bản nào?",
+                  "points": 100,
+                  "timeLimit": 30,
+                  "options": [
+                    {
+                      "id": "dg-q3-o1",
+                      "text": "Buffer"
+                    },
+                    {
+                      "id": "dg-q3-o2",
+                      "text": "OR"
+                    },
+                    {
+                      "id": "dg-q3-o3",
+                      "text": "NOT"
+                    },
+                    {
+                      "id": "dg-q3-o4",
+                      "text": "AND"
+                    }
+                  ],
+                  "answerKey": {
+                    "optionId": "dg-q3-o3"
+                  },
+                  "feedback": {
+                    "correct": "Chính xác! Tung đòn tấn công.",
+                    "incorrect": "Chưa đúng! Xem lại bảng chân lý nhé.",
+                    "explanation": "Cổng NOT (bộ đảo / inverter) cho ra giá trị nghịch đảo với đầu vào: vào 0 ra 1, vào 1 ra 0."
+                  }
+                },
+                {
+                  "id": "dg-q4",
+                  "kind": "single-choice",
+                  "prompt": "Với A = 1 và B = 1, đầu ra của cổng NAND hai đầu vào là gì?",
+                  "points": 100,
+                  "timeLimit": 30,
+                  "options": [
+                    {
+                      "id": "dg-q4-o1",
+                      "text": "0"
+                    },
+                    {
+                      "id": "dg-q4-o2",
+                      "text": "1"
+                    },
+                    {
+                      "id": "dg-q4-o3",
+                      "text": "A + B"
+                    },
+                    {
+                      "id": "dg-q4-o4",
+                      "text": "A ⊕ B"
+                    }
+                  ],
+                  "answerKey": {
+                    "optionId": "dg-q4-o1"
+                  },
+                  "feedback": {
+                    "correct": "Chính xác! Tung đòn tấn công.",
+                    "incorrect": "Chưa đúng! Xem lại bảng chân lý nhé.",
+                    "explanation": "NAND = NOT(AND). Vì AND(1, 1) = 1 nên NAND(1, 1) = 0; NAND chỉ cho ra 0 khi tất cả đầu vào bằng 1."
+                  }
+                },
+                {
+                  "id": "dg-q5",
+                  "kind": "single-choice",
+                  "prompt": "Cổng NOR hai đầu vào cho ra mức 1 khi nào?",
+                  "points": 100,
+                  "timeLimit": 30,
+                  "options": [
+                    {
+                      "id": "dg-q5-o1",
+                      "text": "Khi cả A và B đều bằng 1"
+                    },
+                    {
+                      "id": "dg-q5-o2",
+                      "text": "Khi A ≠ B"
+                    },
+                    {
+                      "id": "dg-q5-o3",
+                      "text": "Khi cả A và B đều bằng 0"
+                    },
+                    {
+                      "id": "dg-q5-o4",
+                      "text": "Khi ít nhất một đầu vào bằng 1"
+                    }
+                  ],
+                  "answerKey": {
+                    "optionId": "dg-q5-o3"
+                  },
+                  "feedback": {
+                    "correct": "Chính xác! Tung đòn tấn công.",
+                    "incorrect": "Chưa đúng! Xem lại bảng chân lý nhé.",
+                    "explanation": "NOR = NOT(OR). OR(0, 0) = 0 nên NOR(0, 0) = 1; chỉ cần một đầu vào bằng 1 thì NOR ra 0."
+                  }
+                },
+                {
+                  "id": "dg-q6",
+                  "kind": "single-choice",
+                  "prompt": "Cổng XOR (Exclusive OR) hai đầu vào cho ra mức 1 khi nào?",
+                  "points": 100,
+                  "timeLimit": 30,
+                  "options": [
+                    {
+                      "id": "dg-q6-o1",
+                      "text": "Hai đầu vào khác nhau (A ≠ B)"
+                    },
+                    {
+                      "id": "dg-q6-o2",
+                      "text": "Hai đầu vào giống nhau (A = B)"
+                    },
+                    {
+                      "id": "dg-q6-o3",
+                      "text": "Cả hai đầu vào đều bằng 1"
+                    },
+                    {
+                      "id": "dg-q6-o4",
+                      "text": "Cả hai đầu vào đều bằng 0"
+                    }
+                  ],
+                  "answerKey": {
+                    "optionId": "dg-q6-o1"
+                  },
+                  "feedback": {
+                    "correct": "Chính xác! Tung đòn tấn công.",
+                    "incorrect": "Chưa đúng! Xem lại bảng chân lý nhé.",
+                    "explanation": "Cổng XOR (Y = A ⊕ B) cho ra 1 khi hai đầu vào khác trạng thái (0-1 hoặc 1-0) và ra 0 khi giống nhau."
+                  }
+                },
+                {
+                  "id": "dg-q7",
+                  "kind": "single-choice",
+                  "prompt": "Đầu vào A = 0, B = 0 đưa vào cổng XNOR (Equivalence). Đầu ra Y bằng mấy?",
+                  "points": 100,
+                  "timeLimit": 30,
+                  "options": [
+                    {
+                      "id": "dg-q7-o1",
+                      "text": "0"
+                    },
+                    {
+                      "id": "dg-q7-o2",
+                      "text": "1"
+                    },
+                    {
+                      "id": "dg-q7-o3",
+                      "text": "A · B"
+                    },
+                    {
+                      "id": "dg-q7-o4",
+                      "text": "Không hợp lệ"
+                    }
+                  ],
+                  "answerKey": {
+                    "optionId": "dg-q7-o2"
+                  },
+                  "feedback": {
+                    "correct": "Chính xác! Tung đòn tấn công.",
+                    "incorrect": "Chưa đúng! Xem lại bảng chân lý nhé.",
+                    "explanation": "XNOR là cổng tương đương (Y = NOT(A ⊕ B)), cho ra 1 khi hai đầu vào bằng nhau (0-0 hoặc 1-1)."
+                  }
+                },
+                {
+                  "id": "dg-q8",
+                  "kind": "single-choice",
+                  "prompt": "Theo định luật De Morgan, biểu thức phủ định của tích (A · B)̄ bằng biểu thức nào?",
+                  "points": 100,
+                  "timeLimit": 30,
+                  "options": [
+                    {
+                      "id": "dg-q8-o1",
+                      "text": "Ā · B̄"
+                    },
+                    {
+                      "id": "dg-q8-o2",
+                      "text": "Ā + B̄"
+                    },
+                    {
+                      "id": "dg-q8-o3",
+                      "text": "A ⊕ B"
+                    },
+                    {
+                      "id": "dg-q8-o4",
+                      "text": "A + B"
+                    }
+                  ],
+                  "answerKey": {
+                    "optionId": "dg-q8-o2"
+                  },
+                  "feedback": {
+                    "correct": "Chính xác! Tung đòn tấn công.",
+                    "incorrect": "Chưa đúng! Xem lại bảng chân lý nhé.",
+                    "explanation": "Định luật De Morgan thứ nhất: phủ định của AND bằng OR các phần bù, tức (A · B)̄ = Ā + B̄."
+                  }
+                },
+                {
+                  "id": "dg-q9",
+                  "kind": "single-choice",
+                  "prompt": "Trong mạch cộng bán phần (Half-Adder) cộng 2 bit A và B, cổng nào tạo bit Tổng (Sum) và bit Nhớ (Carry)?",
+                  "points": 100,
+                  "timeLimit": 30,
+                  "options": [
+                    {
+                      "id": "dg-q9-o1",
+                      "text": "Sum = OR, Carry = NAND"
+                    },
+                    {
+                      "id": "dg-q9-o2",
+                      "text": "Sum = AND, Carry = XOR"
+                    },
+                    {
+                      "id": "dg-q9-o3",
+                      "text": "Sum = XOR, Carry = AND"
+                    },
+                    {
+                      "id": "dg-q9-o4",
+                      "text": "Sum = XNOR, Carry = OR"
+                    }
+                  ],
+                  "answerKey": {
+                    "optionId": "dg-q9-o3"
+                  },
+                  "feedback": {
+                    "correct": "Chính xác! Tung đòn tấn công.",
+                    "incorrect": "Chưa đúng! Xem lại bảng chân lý nhé.",
+                    "explanation": "Với 2 bit A, B: Sum = A ⊕ B (XOR) và Carry = A · B (AND), vì 1 + 1 = 10₂ cho Sum = 0, Carry = 1."
+                  }
+                },
+                {
+                  "id": "dg-q10",
+                  "kind": "single-choice",
+                  "prompt": "Cặp cổng logic nào được gọi là \"cổng vạn năng\" (universal gates) vì mỗi loại một mình có thể dựng mọi cổng khác?",
+                  "points": 100,
+                  "timeLimit": 30,
+                  "options": [
+                    {
+                      "id": "dg-q10-o1",
+                      "text": "AND và OR"
+                    },
+                    {
+                      "id": "dg-q10-o2",
+                      "text": "XOR và XNOR"
+                    },
+                    {
+                      "id": "dg-q10-o3",
+                      "text": "NOT và Buffer"
+                    },
+                    {
+                      "id": "dg-q10-o4",
+                      "text": "NAND và NOR"
+                    }
+                  ],
+                  "answerKey": {
+                    "optionId": "dg-q10-o4"
+                  },
+                  "feedback": {
+                    "correct": "Chính xác! Tung đòn tấn công.",
+                    "incorrect": "Chưa đúng! Xem lại bảng chân lý nhé.",
+                    "explanation": "NAND và NOR là hai cổng vạn năng: chỉ dùng riêng NAND hoặc riêng NOR đều có thể tổng hợp thành NOT, AND, OR và mọi hàm logic."
+                  }
+                }
+              ],
+              "hardQuestionIds": [
+                "dg-q8",
+                "dg-q9",
+                "dg-q10"
+              ],
+              "reserveQuestions": [
+                {
+                  "id": "dg-r1",
+                  "kind": "single-choice",
+                  "prompt": "Đột tử 1: Theo định luật De Morgan thứ hai, (A + B)̄ tương đương với biểu thức nào?",
+                  "points": 100,
+                  "timeLimit": 30,
+                  "options": [
+                    {
+                      "id": "dg-r1-o1",
+                      "text": "Ā + B̄"
+                    },
+                    {
+                      "id": "dg-r1-o2",
+                      "text": "Ā · B̄"
+                    },
+                    {
+                      "id": "dg-r1-o3",
+                      "text": "A ⊕ B"
+                    },
+                    {
+                      "id": "dg-r1-o4",
+                      "text": "A · B"
+                    }
+                  ],
+                  "answerKey": {
+                    "optionId": "dg-r1-o2"
+                  },
+                  "feedback": {
+                    "correct": "Chính xác! Tung đòn tấn công.",
+                    "incorrect": "Chưa đúng! Xem lại bảng chân lý nhé.",
+                    "explanation": "Định luật De Morgan thứ hai: (A + B)̄ = Ā · B̄ (cổng NOR tương đương cổng AND có hai đầu vào đảo)."
+                  }
+                },
+                {
+                  "id": "dg-r2",
+                  "kind": "single-choice",
+                  "prompt": "Đột tử 2: Giá trị của biểu thức Boolean A + Ā · B bằng bao nhiêu sau khi rút gọn?",
+                  "points": 100,
+                  "timeLimit": 30,
+                  "options": [
+                    {
+                      "id": "dg-r2-o1",
+                      "text": "A + B"
+                    },
+                    {
+                      "id": "dg-r2-o2",
+                      "text": "A · B"
+                    },
+                    {
+                      "id": "dg-r2-o3",
+                      "text": "Ā + B"
+                    },
+                    {
+                      "id": "dg-r2-o4",
+                      "text": "1"
+                    }
+                  ],
+                  "answerKey": {
+                    "optionId": "dg-r2-o1"
+                  },
+                  "feedback": {
+                    "correct": "Chính xác! Tung đòn tấn công.",
+                    "incorrect": "Chưa đúng! Xem lại bảng chân lý nhé.",
+                    "explanation": "Luật hấp thụ: A + Ā·B = (A + Ā)·(A + B) = 1·(A + B) = A + B."
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "dg-dq-s4",
+        "background": {
+          "type": "color",
+          "color": "#0a2540"
+        },
+        "elements": [
+          {
+            "id": "dg-dq-s4-title",
+            "type": "text",
+            "x": 60,
+            "y": 65,
+            "width": 840,
+            "height": 75,
+            "zIndex": 1,
+            "content": "<h2 style=\"color:#e0f4ff\">Ghi chú thực dạy & Xuất tài liệu ôn tập</h2>"
+          },
+          {
+            "id": "dg-dq-s4-checklist",
+            "type": "text",
+            "x": 80,
+            "y": 155,
+            "width": 800,
+            "height": 300,
+            "zIndex": 2,
+            "content": "<ul style=\"color:#90e0ef;font-size:20px;line-height:1.6\"><li><strong>Thời lượng mục tiêu:</strong> Ôn mô phỏng 2 phút + đấu trường Duel Quiz 10 câu trong ≤ 10 phút.</li><li><strong>Đột tử khi hòa:</strong> Tự động dùng 2 câu dự phòng (<em>De Morgan 2</em> &amp; <em>Luật hấp thụ</em>) nếu hết 10 câu mà HP bằng nhau.</li><li><strong>Xuất bản in / PPTX phụ lục:</strong> Chọn phần tử Duel Quiz → Properties → bật <em>Xuất phụ lục PPTX/PDF</em> để kèm 10 slide câu hỏi + giải thích trong speaker notes.</li><li><strong>Kiểm tra ngoại tuyến:</strong> Export Offline HTML / <code>.navslides</code> chạy hoàn toàn không cần kết nối mạng.</li></ul>"
+          }
+        ]
       }
     ]
   }
