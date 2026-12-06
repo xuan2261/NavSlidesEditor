@@ -13,7 +13,7 @@
 | Presentation engine    | reveal.js               | 6.0.2 (local vendor)                                  |
 | Math rendering         | KaTeX                   | 0.16.40 (local npm)                                   |
 | Diagrams               | TikZJax                 | @drgrice1/tikzjax (local vendor)                      |
-| Charts                 | Chart.js                | 4.5.1 (local npm)                                     |
+| Charts                 | Chart.js                | ^4.6.2 (local npm)                                    |
 | Syntax highlighting    | highlight.js            | 11.11.1 (local npm)                                   |
 | Markdown               | marked.js               | 18.0.4 (local npm)                                    |
 | PowerPoint export      | pptxgenjs               | 4.0.1 (local npm)                                     |
@@ -98,29 +98,38 @@ element type group gets its own file following the pattern
 
 ```js
 // client/src/constants/game-element-types-constants.js
-export const GAME_TYPES = {
-  'name-picker': 'name-picker',
-  'hot-potato': 'hot-potato',
-  // ...
-}
-GAME_TYPES.all = Object.values(GAME_TYPES)
+import {
+  CANONICAL_GAME_TYPES,
+  GAME_BASE_DEFAULTS,
+  createDefaultGameConfig,
+  isGameSubtype,
+  normalizeGameElement,
+} from 'revealjs-shared'
 
-export const DEFAULT_GAME_COLORS = { ... }
+export function buildGameElementDefaults() {
+  const defaults = structuredClone(GAME_BASE_DEFAULTS)
+  for (const gameType of CANONICAL_GAME_TYPES)
+    defaults[gameType] = createDefaultGameConfig(gameType)
+  return defaults
+}
 
 export function createGameElement(gameType = 'name-picker', overrides = {}) {
-  return { type: 'game', gameType, ...overrides }
+  if (!isGameSubtype(gameType)) throw new Error(`Unsupported game subtype: ${gameType}`)
+  return normalizeGameElement({
+    ...structuredClone(GAME_BASE_DEFAULTS),
+    ...structuredClone(overrides),
+    id: overrides.id || crypto.randomUUID(),
+    type: 'game',
+    gameType,
+  })
 }
-
-export function createQuestion(overrides = {}) { ... }
-export function createTeam(overrides = {}) { ... }
 ```
 
 Factory functions:
 
-- Accept an `overrides` object as the last argument and spread it last so callers
-  can override any field.
-- Generate IDs with `Date.now()` + random suffix; no `crypto.randomUUID()` for
-  user-facing objects.
+- Source shared defaults and canonical subtype registries (`CANONICAL_GAME_TYPES`, 20 subtypes) from `revealjs-shared` (`shared/src/education/game-registry.js`).
+- Accept an `overrides` object as the last argument and apply it before canonical normalization (`normalizeGameElement`).
+- Generate IDs with `overrides.id || crypto.randomUUID()`.
 - Keep deterministic sequences local to the module when needed; prefer explicit
   test setup/teardown over undocumented reset helpers.
 
@@ -129,20 +138,20 @@ Plugin element factories live in `client/src/plugins/plugin-loader.js` because
 `ELEMENT_DEFAULTS`. Plugin elements must persist `pluginId`, `pluginSlug`,
 `pluginData`, and `pluginRuntime`.
 
-| Type              | Convention                  | Example                                    |
-| ----------------- | --------------------------- | ------------------------------------------ |
-| React components  | PascalCase `.jsx`           | `SlideCanvas.jsx`, `PropertiesPanel.jsx`   |
-| Custom hooks      | kebab-case `.js`            | `use-autosave.js`, `use-clipboard.js`      |
-| Zustand stores    | kebab-case `.js`            | `editor-store.js`, `presentation-store.js` |
-| Utility modules   | kebab-case `.js`            | `element-factory.js`, `history-stack.js`   |
-| TipTap extensions | PascalCase `.js`            | `MathExtension.js`, `FontSize.js`          |
-| Server routes     | kebab-case `.js`            | `presentations.js`, `share.js`             |
-| Server services   | kebab-case `.js`            | `socket-handler.js`, `live-rooms.js`       |
-| CSS files         | Single file                 | All CSS lives in `client/src/index.css`    |
-| Type definitions  | kebab-case `.js`            | `presentation.js` (with JSDoc)             |
-| Server entry      | lowercase `.js`             | `server/index.js`                          |
-| Electron entry    | lowercase `.js`             | `electron/main.js`                         |
-| Test files        | `*.test.js` or `*.test.jsx` | `api.test.js`, `pptx-import.test.js`       |
+| Type              | Convention                  | Example                                                                                                    |
+| ----------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| React components  | PascalCase `.jsx`           | `SlideCanvas.jsx`, `PropertiesPanel.jsx`                                                                   |
+| Custom hooks      | kebab-case `.js`            | `use-autosave.js`, `use-clipboard.js`                                                                      |
+| Zustand stores    | kebab-case `.js`            | `editor-store.js`, `presentation-store.js`                                                                 |
+| Utility modules   | kebab-case `.js`            | `element-factory.js`, `history-stack.js`                                                                   |
+| TipTap extensions | PascalCase `.js`            | `MathExtension.js`, `FontSize.js`                                                                          |
+| Server routes     | kebab-case `.js`            | `presentations.js`, `share.js`                                                                             |
+| Server services   | kebab-case `.js`            | `socket-handler.js`, `live-rooms.js`                                                                       |
+| CSS files         | Global + scoped CSS         | `client/src/index.css` (`@theme` + tokens) and `client/src/components/properties/native-family-editor.css` |
+| Type definitions  | kebab-case `.js`            | `presentation.js` (with JSDoc)                                                                             |
+| Server entry      | lowercase `.js`             | `server/index.js`                                                                                          |
+| Electron entry    | lowercase `.js`             | `electron/main.js`                                                                                         |
+| Test files        | `*.test.js` or `*.test.jsx` | `api.test.js`, `pptx-import.test.js`                                                                       |
 
 ## State Management
 
@@ -183,30 +192,30 @@ const selectedElements = useEditorStore((s) => s.selectedElements)
 
 Logic extracted from `EditorPage` lives in `hooks/`.
 
-| Hook                             | File                                                       | Purpose                                                      |
-| -------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------ |
-| `useAutosave`                    | `use-autosave.js`                                          | Debounced auto-save (1500ms)                                 |
-| `useClipboard`                   | `use-clipboard.js`                                         | Copy/cut/paste/duplicate elements                            |
-| `useEditorPersistenceController` | `use-editor-persistence-controller.js`                     | Route-aware autosave, manual save, and conflict actions      |
-| `useEditorRecoveryController`    | `use-editor-recovery-controller.js`                        | Durable browser-draft reconciliation after interrupted saves |
-| `useKeyboard`                    | `use-keyboard.js`                                          | Keyboard shortcut dispatch                                   |
-| `useLivePresentation`            | `use-live-presentation.js`                                 | Socket.IO live mode                                          |
-| `useLiveTimer`                   | `use-live-timer.js`                                        | Presenter timer UI state                                     |
-| `useLiveTimerSync`               | `use-live-timer-sync.js`                                   | Socket timer sync                                            |
-| `useSlideOperations`             | `use-slide-operations.js`                                  | Slide CRUD + element manipulation                            |
-| `useRevealPreviewFrame`          | `use-reveal-preview-frame.js`                              | Reveal iframe management for present mode                    |
-| `useAnnotationSync`              | `use-annotation-sync.js`                                   | Presenter annotation sync                                    |
-| `useGameSocket`                  | `use-game-socket.js`                                       | Game player Socket.IO join/updates                           |
-| `useTouchGestures`               | `use-touch-gestures.js`                                    | Touch gesture normalization                                  |
-| `useSwipeNavigation`             | `use-swipe-navigation.js`                                  | Swipe navigation                                             |
-| `usePinchZoom`                   | `use-pinch-zoom.js`                                        | Pinch zoom                                                   |
-| `useCanvasPointerInteraction`    | `use-canvas-pointer-interaction.js`                        | Canvas drag/resize/rotate routing                            |
-| `useCanvasResizeRotate`          | `use-canvas-resize-rotate.js`                              | Resize math + rotation snap                                  |
-| `useCanvasSnappingHelpers`       | `use-canvas-snapping-helpers-for-grid-and-smart-guides.js` | Snap + smart guide math                                      |
-| `useCanvasRubberBandDrag`        | `use-canvas-rubber-band-drag-selection.js`                 | Rubber-band selection                                        |
-| `useElementCreation`             | `use-element-creation.js`                                  | Element insertion handlers (extracted from EditorPage)       |
-| `useExportActions`               | `use-export-actions.js`                                    | Export handlers (HTML/PDF/PPTX/offline)                      |
-| `useAiActions`                   | `use-ai-actions.js`                                        | AI copywriter/translate/generate handlers                    |
+| Hook                             | File                                                                         | Purpose                                                      |
+| -------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `useAutosave`                    | `use-autosave.js`                                                            | Debounced auto-save (1500ms)                                 |
+| `useClipboard`                   | `use-clipboard.js`                                                           | Copy/cut/paste/duplicate elements                            |
+| `useEditorPersistenceController` | `hooks/editor-controller/use-editor-persistence-controller.js`               | Route-aware autosave, manual save, and conflict actions      |
+| `useEditorRecoveryController`    | `hooks/editor-controller/use-editor-recovery-controller.js`                  | Durable browser-draft reconciliation after interrupted saves |
+| `useKeyboard`                    | `use-keyboard.js`                                                            | Keyboard shortcut dispatch                                   |
+| `useLivePresentation`            | `use-live-presentation.js`                                                   | Socket.IO live mode                                          |
+| `useLiveTimer`                   | `use-live-timer.js`                                                          | Presenter timer UI state                                     |
+| `useLiveTimerSync`               | `use-live-timer-sync.js`                                                     | Socket timer sync                                            |
+| `useSlideOperations`             | `use-slide-operations.js`                                                    | Slide CRUD + element manipulation                            |
+| `useRevealPreviewFrame`          | `use-reveal-preview-frame.js`                                                | Reveal iframe management for present mode                    |
+| `useAnnotationSync`              | `use-annotation-sync.js`                                                     | Presenter annotation sync                                    |
+| `useGameSocket`                  | `use-game-socket.js`                                                         | Game player Socket.IO join/updates                           |
+| `useTouchGestures`               | `use-touch-gestures.js`                                                      | Touch gesture normalization                                  |
+| `useSwipeNavigation`             | `use-swipe-navigation.js`                                                    | Swipe navigation                                             |
+| `usePinchZoom`                   | `use-pinch-zoom.js`                                                          | Pinch zoom                                                   |
+| `useCanvasPointerInteraction`    | `components/canvas/use-canvas-pointer-interaction.js`                        | Canvas drag/resize/rotate routing                            |
+| `useCanvasResizeRotate`          | `components/canvas/use-canvas-resize-rotate.js`                              | Resize math + rotation snap                                  |
+| `useCanvasSnappingHelpers`       | `components/canvas/use-canvas-snapping-helpers-for-grid-and-smart-guides.js` | Snap + smart guide math                                      |
+| `useCanvasRubberBandDrag`        | `components/canvas/use-canvas-rubber-band-drag-selection.js`                 | Rubber-band selection                                        |
+| `useElementCreation`             | `use-element-creation.js`                                                    | Element insertion handlers (extracted from EditorPage)       |
+| `useExportActions`               | `use-export-actions.js`                                                      | Export handlers (HTML/PDF/PPTX/offline)                      |
+| `useAiActions`                   | `use-ai-actions.js`                                                          | AI copywriter/translate/generate handlers                    |
 
 Rule: new editor logic goes into a hook or store. `EditorPage` handles
 composition.
@@ -344,10 +353,10 @@ support.
 
 ## Styling Conventions
 
-- Tailwind utilities are the primary source for app chrome styling.
-- `client/src/index.css` is the single global stylesheet; it contains the Tailwind directives, design tokens, resets, and shared component rules.
+- Tailwind CSS v4 (`@tailwindcss/vite`) utilities are the primary source for app chrome styling.
+- `client/src/index.css` is the global stylesheet; it declares `@layer theme, base, components, utilities;`, imports `tailwindcss/theme.css` and `tailwindcss/utilities.css` (without preflight), binds `@theme inline` and `@theme` declarations directly to CSS custom properties (there is no `client/tailwind.config.js`), and defines resets, design tokens, and shared component rules.
+- `client/src/components/properties/native-family-editor.css` provides scoped styling for native family/equation controls alongside `client/src/index.css` (using `@reference "../../index.css";`).
 - There is no `client/src/styles/` directory in the current codebase.
-- `client/tailwind.config.js` maps colors, radii, and animations to CSS variables.
 - Use CSS custom properties for theme tokens; `data-theme` selects dark (default) or light surfaces.
 - Keep CSS Modules out of the app; split `.css` files and Tailwind utilities are the standard.
 - Use `cn()` from `client/src/lib/utils.js` when class merging is needed.
@@ -356,31 +365,35 @@ support.
 
 CSS files:
 
-All CSS lives in `client/src/index.css`. It contains Tailwind directives,
-design token CSS custom properties, resets, button utilities, and all
-shared component styles. There is no `client/src/styles/` directory.
+Global CSS lives in `client/src/index.css` (Tailwind v4 `@theme` declarations,
+design token CSS custom properties, resets, button utilities, and shared
+component styles), alongside `client/src/components/properties/native-family-editor.css`
+for native family/equation editors. There is no `client/src/styles/` directory or
+`client/tailwind.config.js`.
 
 ## TipTap Extensions
 
 Custom extensions in `client/src/extensions/` follow the TipTap Node/Mark class
 pattern.
 
-| Extension                         | Type | Purpose                                                    |
-| --------------------------------- | ---- | ---------------------------------------------------------- |
-| `MathExtension.js`                | Node | Inline KaTeX rendering within text elements                |
-| `FontSize.js`                     | Mark | Custom `font-size` mark                                    |
-| `FontFamily.js`                   | Mark | Custom `font-family` mark                                  |
-| `tiptap-font-weight-extension.js` | Mark | Custom `font-weight` mark                                  |
-| `tiptap-line-height-extension.js` | Mark | Custom `line-height` mark                                  |
-| `@tiptap/extension-color`         | Mark | Text color                                                 |
-| `@tiptap/extension-highlight`     | Mark | Text highlighting                                          |
-| `@tiptap/extension-image`         | Node | Image elements                                             |
-| `@tiptap/extension-link`          | Mark | Hyperlinks                                                 |
-| `@tiptap/extension-placeholder`   | Node | Editor placeholder text                                    |
-| `@tiptap/extension-table-*`       | Node | Table support (table, table-row, table-cell, table-header) |
-| `@tiptap/extension-text-align`    | Mark | Text alignment                                             |
-| `@tiptap/extension-text-style`    | Mark | Inline text styles                                         |
-| `@tiptap/extension-underline`     | Mark | Underline formatting                                       |
+| Extension                           | Type             | Purpose                                                                |
+| ----------------------------------- | ---------------- | ---------------------------------------------------------------------- |
+| `MathExtension.js`                  | Node             | Inline KaTeX rendering within text elements                            |
+| `FontSize.js`                       | Mark             | Custom `font-size` mark                                                |
+| `FontFamily.js`                     | Mark             | Custom `font-family` mark                                              |
+| `tiptap-font-weight-extension.js`   | Mark             | Custom `font-weight` mark                                              |
+| `tiptap-line-height-extension.js`   | Mark             | Custom `line-height` mark                                              |
+| `tiptap-native-paragraph-layout.js` | Extension / Node | Imported PPTX paragraph layout (`NativeParagraphLayout`) + `NativeTab` |
+| `tiptap-semantic-equation.jsx`      | Node             | Inline native OOXML semantic equation (`SemanticEquation`)             |
+| `@tiptap/extension-color`           | Mark             | Text color                                                             |
+| `@tiptap/extension-highlight`       | Mark             | Text highlighting                                                      |
+| `@tiptap/extension-image`           | Node             | Image elements                                                         |
+| `@tiptap/extension-link`            | Mark             | Hyperlinks                                                             |
+| `@tiptap/extension-placeholder`     | Node             | Editor placeholder text                                                |
+| `@tiptap/extension-table-*`         | Node             | Table support (table, table-row, table-cell, table-header)             |
+| `@tiptap/extension-text-align`      | Mark             | Text alignment                                                         |
+| `@tiptap/extension-text-style`      | Mark             | Inline text styles                                                     |
+| `@tiptap/extension-underline`       | Mark             | Underline formatting                                                   |
 
 One `Editor` instance is created in `EditorPage` and reused. When a text element
 is selected, the editor content is swapped to that element's HTML.
@@ -401,9 +414,10 @@ Design tokens are defined in `shared/src/design-tokens.js` and consumed by both 
 ```
 
 - `DEFAULT_TOKENS` mirrors historical hardcoded hex values — token-free decks render byte-identical.
-- `AUTO_FIELD_MAP` maps element color field names to their token key.
-- `resolveAutoColor(value, tokens)` — call this for any color field; returns `var(--ns-<token>)` when `value === 'auto'`, otherwise returns the value unchanged.
-- `resolveColorField(element, fieldName, tokens)` — convenience wrapper.
+- `AUTO_FIELD_MAP` maps `{ elementType -> { field -> tokenName } }`.
+- `resolveAutoColor(elementType, field)` — returns `var(--ns-<token>)` for a `(elementType, field)` pair (falling back to `var(--ns-text)`).
+- `resolveColorField(value, elementType, field)` — returns `resolveAutoColor(elementType, field)` when `value === 'auto'`, otherwise returns `value` unchanged.
+- `resolveColorForTokens(value, elementType, field, tokens)` — resolves `'auto'` or `var(--ns-<name>)` directly against `mergeTokens(DEFAULT_TOKENS, tokens).colors` for non-CSS consumers.
 - `tokensToCssVars(tokens)` / `tokensToStyleObject(tokens)` — used by `htmlGenerator` and `SlideCanvas` respectively.
 - `mergeTokens(base, override)` — shallow merge; used for per-slide token overrides.
 - `presentationUsesTokens(presentation)` — returns `true` if any deck/slide token is set; `htmlGenerator` only injects `:root{--ns-*}` blocks when this is true (frozen-hex decks are untouched).
@@ -468,13 +482,13 @@ Use `npm run matrix:element-control` to run it directly. `npm run matrix:gate` a
 
 The harness verifies all 19 canonical element types, enforces one row per `element/control/surface`, allows only `works`, `partial`, `broken`, and `export-gap`, and requires evidence, testCoverage, and security fields for content-bearing controls. The generated report lives at `plans/260617-0739-element-control-audit-matrix-tdd/reports/element-control-audit-matrix-current.md`.
 
-| File                               | Function signature                           | Notes                                                                                                     |
-| ---------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `generateHTML.js`                  | `generateRevealHTML(presentation) -> string` | Re-export from shared; `downloadHTML`/`exportPDF`/`presentInWindow` wrap shared calls with error feedback |
-| `export-pptx-*.js` (8 files)       | async, runs in client                        | Hybrid PPTX export: native objects for stable types, Playwright raster for complex DOM elements           |
-| `server/services/pptx-exporter.js` | server-side                                  | Playwright-based element rasterization endpoint                                                           |
-| `server/routes/pptx-import.js`     | `POST /api/pptx/import`                      | Parses `.pptx` via `pptxtojson`, maps to NavSlides elements                                               |
-| `offlineExport.js`                 | `generateOfflineHTML(html, options)`         | Inlines `/vendor` runtime assets; maps known CDN URLs in authored content via `CDN_TO_VENDOR`             |
+| File                                                | Function signature                           | Notes                                                                                                     |
+| --------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `generateHTML.js`                                   | `generateRevealHTML(presentation) -> string` | Re-export from shared; `downloadHTML`/`exportPDF`/`presentInWindow` wrap shared calls with error feedback |
+| `export-pptx-*.js` (13 files, plus `exportPptx.js`) | async, runs in client                        | Hybrid PPTX export: native objects for stable types, Playwright raster for complex DOM elements           |
+| `server/services/pptx-exporter.js`                  | server-side                                  | Playwright-based element rasterization endpoint                                                           |
+| `server/routes/pptx-import.js`                      | `POST /api/pptx/import`                      | Parses `.pptx` via `pptxtojson`, maps to NavSlides elements                                               |
+| `offlineExport.js`                                  | `generateOfflineHTML(html, options)`         | Inlines `/vendor` runtime assets; maps known CDN URLs in authored content via `CDN_TO_VENDOR`             |
 
 Runtime asset policy (local `/vendor`, no Reveal.js CDN) is owned by
 `shared/src/reveal-runtime-assets.js`; see `system-architecture.md` → CDN Dependencies.

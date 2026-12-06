@@ -89,7 +89,7 @@ Open the HTML report at `coverage/index.html` for line-by-line drilldown.
 - Screenshots: `only-on-failure`; videos: `retain-on-failure`
 - `expect.toHaveScreenshot` defaults: `threshold 0.2`, `maxDiffPixels 100`, `animations: 'disabled'`
 - Reporter: `html` + `github` annotations on CI
-- Projects: `chromium` (default); `mobile-chromium` (Pixel 7) gated by `PLAYWRIGHT_MOBILE_CHROMIUM=1` (used by Phase 7)
+- Projects (6): `chromium` (default), `tablet-touch`, `chromium-live` (`workers: 1`), `chromium-pptx-import` (`workers: 1`), `chromium-visual`, and `mobile-chromium` (Pixel 7, env-gated by `PLAYWRIGHT_MOBILE_CHROMIUM=1`)
 
 ### Per-RUN data isolation
 
@@ -150,7 +150,7 @@ The mobile spec uses an explicit `deviceScaleFactor: 2` (Patch-09) instead of re
 
 ### GitHub Actions fallback for baseline regeneration
 
-If local Docker is unavailable, use the manual workflow on `master`:
+If local Docker is unavailable, use the manual workflow on `main`:
 
 ```bash
 gh workflow run manual-update-playwright-visual-baselines.yml --ref <branch>
@@ -209,18 +209,24 @@ Phase 9 wires `grafana/setup-k6-action@v1` into `.github/workflows/github-action
 
 The pipeline lives in `.github/workflows/github-actions-ci-pipeline-lint-unit-coverage-e2e-load-smoke.yml` and runs on PRs + pushes to `master`/`main` (including the 768px ribbon responsive specs inside `e2e-chromium` shards).
 
-| Job                        | Tool                                                       | Wall budget  | Gate?                            |
-| -------------------------- | ---------------------------------------------------------- | ------------ | -------------------------------- |
-| `lint`                     | eslint                                                     | 5 min        | yes                              |
-| `unit-coverage`            | vitest + v8                                                | 15 min       | yes — coverage thresholds        |
-| `build`                    | vite client build                                          | 10 min       | yes                              |
-| `e2e-chromium` (×4 shards) | Playwright in `mcr.microsoft.com/playwright:v1.63.0-jammy` | 25 min/shard | yes — 0 fail                     |
-| `e2e-live`                 | Playwright `chromium-live` (workers:1)                     | 20 min       | yes                              |
-| `e2e-mobile`               | Playwright a11y suite on `mobile-chromium`                 | 15 min       | yes                              |
-| `e2e-visual`               | Playwright visual suite (Linux baseline only)              | 15 min       | yes — snapshot drift             |
-| `pptx-corpus`              | node corpus tester                                         | 10 min       | yes (skipped if `./PPTX` absent) |
-| `load-smoke`               | `grafana/setup-k6-action@v1`                               | 15 min       | yes                              |
-| `required-checks`          | summary                                                    | < 1 min      | yes — fan-in gate                |
+| Job                         | Tool / Command                                                                 | Notes / Scope                                       | Gate?                               |
+| --------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------- | ----------------------------------- |
+| `lint`                      | `eslint` + `npm run docs:verify`                                               | Workspace lint + fact-check                         | yes                                 |
+| `unit-coverage`             | `vitest` + v8 (`npm run test:coverage`)                                        | Coverage thresholds                                 | yes — coverage thresholds           |
+| `vitest-performance-budget` | `npm run test:ci-budget`                                                       | CI budget (`config/vitest/performance-budget.json`) | yes                                 |
+| `build`                     | `npm run build` (Vite client build)                                            | Produces attested `client-dist-v1-<sha>`            | yes                                 |
+| `e2e-chromium` (×4 shards)  | Playwright in `mcr.microsoft.com/playwright:v1.63.0-jammy`                     | `--project=chromium --shard=N/4`                    | yes — 0 fail                        |
+| `e2e-pptx-import`           | Playwright `--project=chromium-pptx-import`                                    | `workers: 1`                                        | yes                                 |
+| `e2e-live`                  | Playwright `--project=chromium-live`                                           | `workers: 1`                                        | yes                                 |
+| `e2e-mobile`                | Playwright `--project=mobile-chromium`                                         | Tablet/mobile touch a11y spec                       | yes                                 |
+| `e2e-visual`                | Playwright `--project=chromium-visual`                                         | Linux baseline only                                 | yes — snapshot drift                |
+| `pptx-corpus-metrics`       | `npm run test:pptx:corpus-metrics`                                             | PPTX semantic + round-trip corpus                   | yes                                 |
+| `load-smoke`                | `grafana/setup-k6-action@v1`                                                   | k6 REST + WebSocket smoke (`127.0.0.1`)             | yes                                 |
+| `docker-artifact`           | Docker `production-prebuilt` + `scripts/ci/qualify-docker-runtime.sh`          | Image runtime qualification + attestation           | yes                                 |
+| `container-supply-chain`    | Syft `1.52.0` + Trivy `0.74.0` + `verify-container-supply-chain.js`            | SBOM + vulnerability receipt                        | yes                                 |
+| `required-checks`           | `scripts/ci/required-checks.mjs`                                               | Fan-in summary across 13 blocking jobs              | yes — fan-in gate                   |
+| `feature-coverage-gate`     | `npm run matrix:gate` + `git diff --exit-code docs/feature-coverage-matrix.md` | Matrix & drift check                                | no — warn-first                     |
+| `linux-ci-receipt`          | `scripts/ci/release-receipt-workflow.mjs`                                      | Push-only qualification receipt upload              | push-only (after `required-checks`) |
 
 The fail-closed fan-in contract belongs to [`scripts/ci/required-checks.mjs`](../scripts/ci/required-checks.mjs). Prefer requiring `Required checks summary` instead of every shard context so branch protection does not drift when shards are renamed.
 
@@ -232,7 +238,7 @@ Current lane ownership is maintained here as evergreen release evidence. Archive
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | PR fast lane        | lint, focused unit/contract checks, matrix gate signal                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Keep practical for PR feedback; new gates start warn-first                                                                                                                   |
 | Merge full lane     | coverage, build, Playwright shards, visual, PPTX corpus, k6 smoke                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Promote after two consecutive green CI runs                                                                                                                                  |
-| Release strict lane | `release-target-policy-v5`: Linux CI receipt (7 gates incl. Docker + supply-chain advisory + attestation), automated Linux PPTX importer corpus & full browser audit, GitHub-hosted Windows NSIS/portable packaging (`electron-runtime-closure`, optional Authenticode or disclosed `authenticode-unsigned` + SHA-256, GitHub Actions SLSA `attestation`), load profile, manual checklist; physical Windows OfficeCLI (`officecli-physical`) and PowerPoint visual-oracle G5 (`fidelity-powerpoint`) are not selected for v1.17.0 | Blocks release signoff, not every PR; PPTX import/export is qualified by the automated Linux corpus and browser suite only (no pixel-perfect PowerPoint compatibility claim) |
+| Release strict lane | `release-target-policy-v5`: Linux CI receipt (7 gates incl. Docker + supply-chain advisory + attestation), automated Linux PPTX importer corpus & full browser audit, GitHub-hosted Windows NSIS/portable packaging (`electron-runtime-closure`, optional Authenticode or disclosed `authenticode-unsigned` + SHA-256, GitHub Actions SLSA `attestation`), load profile, manual checklist; physical Windows OfficeCLI (`officecli-physical`) and PowerPoint visual-oracle G5 (`fidelity-powerpoint`) are not selected for v1.18.0 | Blocks release signoff, not every PR; PPTX import/export is qualified by the automated Linux corpus and browser suite only (no pixel-perfect PowerPoint compatibility claim) |
 
 #### Non-functional gate ownership
 

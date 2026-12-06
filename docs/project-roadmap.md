@@ -1,13 +1,15 @@
 # Project Roadmap - NavSlides Editor
 
-## Current Status: v1.18.0 candidate
+## Current Status: v1.18.0 (Published)
 
-The current published release is **v1.17.0**; **v1.16.0**–**v1.17.0**
-remain immutable published history. The next release candidate is the untagged
-**v1.18.0** product version. Package manifests and checked-in lock metadata own
-the product candidate version; `runtime-versions.json` separately owns runtime
-and toolchain pins. [Unreleased changes](project-changelog.md#v1180)
-remain pending until work lands after `v1.17.0`.
+The current published release is **v1.18.0** (`2026-12-06`, tag `v1.18.0` on
+`main` commit `acab1f24efcbd607c106a3944d4fc7730d1a762d`), with
+**v1.16.0**–**v1.17.0** retained as immutable published history. Package
+manifests and checked-in lock metadata own the product version;
+`runtime-versions.json` separately owns runtime and toolchain pins. Shipped in
+`v1.18.0`: Duel Quiz (`duel-quiz`), Batch D template
+`digi-logic-gates-duel-quiz` (89 built-in templates), and dependency updates
+(see [v1.18.0 release notes](project-changelog.md#v1180-2026-12-06)).
 
 Historical upstream parity material is retained for provenance only and is
 non-blocking; current source, local executable contracts, and named release
@@ -26,14 +28,14 @@ boundaries.
 | Smart guides + snapping                            | Done                                                                                                                                                                                                                                             |
 | Fragment animations + timeline                     | Done                                                                                                                                                                                                                                             |
 | Animation Preview modal                            | Done (accessible dialog, narrow viewport checked)                                                                                                                                                                                                |
-| Slide templates (20+ layouts)                      | Done                                                                                                                                                                                                                                             |
+| Slide layouts (35) & built-in templates (89)       | Done                                                                                                                                                                                                                                             |
 | Interactive and quiz templates                     | Done                                                                                                                                                                                                                                             |
 | Footer system (basic + sequence)                   | Done                                                                                                                                                                                                                                             |
 | Present mode (reveal.js)                           | Done                                                                                                                                                                                                                                             |
-| Export HTML                                        | Done (CDN-backed deck)                                                                                                                                                                                                                           |
+| Export HTML                                        | Done (local `/vendor/...` runtime assets for Reveal.js 6.0.2 and bundled libs; zero CDN URLs in `shared/src/htmlGenerator.js`)                                                                                                                   |
 | Export PDF                                         | Done                                                                                                                                                                                                                                             |
 | Export PPTX                                        | Done (hybrid native + high-res raster fallback, structured export-gap warnings/report)                                                                                                                                                           |
-| Project export/import (.navslides)                 | Done (manifest v1.1, partial media skip warnings)                                                                                                                                                                                                |
+| Project export/import (.navslides)                 | Done (manifest v2.0 (v1.1 legacy), partial media skip warnings)                                                                                                                                                                                  |
 | Import PPTX                                        | Done (editable best-effort projection through the `pptxtojson`-only runtime; the current manifest-bound strict importer qualification passes 11/11 decks, while OfficeCLI/edited-package/PowerPoint claim gates remain separate and fail-closed) |
 | Offline HTML export                                | Done (self-contained)                                                                                                                                                                                                                            |
 | Shareable links (with password option)             | Done                                                                                                                                                                                                                                             |
@@ -53,30 +55,30 @@ boundaries.
 | Local plugin runtime Phase 1                       | Done (bundled plugin discovery, sandbox canvas runtime, Animated Counter sample, export fallback)                                                                                                                                                |
 | Design-token system (themes/FX/Design Ideas)       | Done (39 token presets × 7 categories, 8 FX backgrounds, Design Ideas panel, 35-layout library)                                                                                                                                                  |
 | Ribbon UI polish                                   | Done (contextual Format tab, RibbonBigButton hierarchy, zoom slider, view switcher)                                                                                                                                                              |
-| EditorPage hardening + vertical slides             | Done (~1356 LOC, EditorModals extracted, use-element-creation/use-export-actions/use-ai-actions hooks, vertical slides first-class)                                                                                                              |
-| Feature-coverage traceability matrix               | Done (100 editor-core capabilities, 100 PASS / 0 ALLOWED, extended domain inventory, CI warn-first gate, `[cap:<id>]` annotation convention, warn-first `depth:*` assertion-depth labels)                                                        |
+| EditorPage hardening + vertical slides             | Done (~1101 LOC, EditorModals extracted, use-element-creation/use-export-actions/use-ai-actions hooks, vertical slides first-class)                                                                                                              |
+| Feature-coverage traceability matrix               | Done (129 editor-core capabilities, 129 PASS / 0 ALLOWED, extended domain inventory, CI warn-first gate, `[cap:<id>]` annotation convention, warn-first `depth:*` assertion-depth labels)                                                        |
 | Monorepo review remediation                        | Done (8 TDD phases, 2474 Vitest tests passed, lint/build green, PPTX corpus/browser-audit gates passed for import/export phases)                                                                                                                 |
 
 ### What's New in v1.5.x / v1.6.x (Security & Architecture Refactor)
 
-| Area                                                                      | Status |
-| ------------------------------------------------------------------------- | ------ |
-| Zod request validation on all mutation APIs                               | Done   |
-| CSS modularization (57KB -> split files)                                  | Done   |
-| Zustand state management (3 stores)                                       | Done   |
-| Custom hooks (7 hooks extracted)                                          | Done   |
-| PropertiesPanel decomposition (8 sub-editors)                             | Done   |
-| Element factory (centralized creation)                                    | Done   |
-| ErrorBoundary (crash recovery UI)                                         | Done   |
-| JSDoc type definitions (shared/types)                                     | Done   |
-| Electron safeStorage (credential encryption)                              | Done   |
-| DOMPurify sanitization (XSS prevention)                                   | Done   |
-| MIME-type validation (upload security)                                    | Done   |
-| Rate limiting (sensitive endpoints)                                       | Done   |
-| DRY rendering pipeline (element-renderers.js)                             | Done   |
-| Socket.IO modularization (socket-handler.js)                              | Done   |
-| EditorPage reduction (3400 -> 1475 LOC)                                   | Done   |
-| Tailwind token hardening, route shell, live sync, and persistence locking | Done   |
+| Area                                                                      | Status                                                                                                       |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Zod request validation on all mutation APIs                               | Done                                                                                                         |
+| CSS modularization (57KB -> split files)                                  | Done                                                                                                         |
+| Zustand state management (3 stores)                                       | Done                                                                                                         |
+| Custom hooks (7 hooks extracted)                                          | Done                                                                                                         |
+| PropertiesPanel decomposition (8 sub-editors)                             | Done                                                                                                         |
+| Element factory (centralized creation)                                    | Done                                                                                                         |
+| ErrorBoundary (crash recovery UI)                                         | Done                                                                                                         |
+| JSDoc type definitions (shared/types)                                     | Done                                                                                                         |
+| Electron safeStorage (credential encryption)                              | Historical (current Electron shell runs sandboxed with no preload/IPC bridge and does not use `safeStorage`) |
+| DOMPurify sanitization (XSS prevention)                                   | Done                                                                                                         |
+| MIME-type validation (upload security)                                    | Done                                                                                                         |
+| Rate limiting (sensitive endpoints)                                       | Done                                                                                                         |
+| DRY rendering pipeline (element-renderers.js)                             | Done                                                                                                         |
+| Socket.IO modularization (socket-handler.js)                              | Done                                                                                                         |
+| EditorPage reduction (3400 -> 1475 LOC)                                   | Done                                                                                                         |
+| Tailwind token hardening, route shell, live sync, and persistence locking | Done                                                                                                         |
 
 ## Known Limitations
 
@@ -86,8 +88,10 @@ boundaries.
   variants for fidelity, so those exported objects are not always editable in
   PowerPoint. HTML and LaTeX raster fallbacks use local vendor assets where
   possible to avoid placeholder-only output.
-- Present mode and standard HTML export still depend on CDN resources at
-  runtime.
+- Present mode and standard HTML export load Reveal.js 6.0.2 and bundled runtime
+  libraries from local `/vendor/...` paths (`shared/src/htmlGenerator.js` has
+  zero CDN URLs); only user-authored HTML embeds may use external CDNs unless
+  bundled.
 - `pptxtojson` is the only runtime parser; `pptx2json` remains in the isolated
   parser benchmark sandbox, not as a runtime fallback. `npm run test:pptx:corpus-metrics`
   keeps parser-relative semantic, per-deck, element-class, and production round-trip
@@ -108,8 +112,6 @@ boundaries.
 
 ### Future Backlog
 
-- Timeline as a first-class element: deferred to a separate P2 plan; current
-  timeline slide template and fragment animation timeline remain unchanged.
 - Plugin runtime Phase 1 is shipped for local/self-hosted bundled plugins:
   read-only discovery API, sandboxed canvas rendering, Insert ribbon entry,
   persisted `plugin:*` elements, and static export fallback. Marketplace,
@@ -480,8 +482,8 @@ Break down the remaining large component.
 **Tasks:**
 
 - Add Linux and macOS build targets to GitHub Actions
-- Add test step to CI before build
-- Publish release artifacts to GitHub Releases automatically on tag push
+- **Done:** Add test step to CI before build (implemented via CI lint, unit-coverage, Vitest performance budget, and Playwright E2E gates in `.github/workflows/github-actions-ci-pipeline-lint-unit-coverage-e2e-load-smoke.yml`)
+- **Done:** Publish release artifacts to GitHub Releases automatically on tag push (implemented in `.github/workflows/release.yml` on `v*` tag push)
 - Add Docker image publish to GitHub Container Registry (ghcr.io)
 
 ### Phase E - Advanced PPTX Import Fidelity (High Priority)

@@ -23,21 +23,23 @@ Browser / Electron
 - `MainLayout.jsx` wraps the route tree and renders `StatusBar.jsx`.
 - The root app stores the editor theme in `localStorage` and mirrors it to
   `document.documentElement.dataset.theme`.
-- Live routes (`/live/:roomCode`, `/remote/:roomCode`, `/speaker/:roomCode`) and the game player route (`/player/:slideId/:elementId`) are separate top-level routes, not nested inside the editor shell.
+- Live routes (`/live/:roomCode`, `/remote/:roomCode`, `/speaker/:roomCode`) and the game player routes (`/player/:slideId/:elementId`, `/game/join`) are separate top-level routes, not nested inside the editor shell.
 
 ### Route Map
 
-| Path                          | Page                          |
-| ----------------------------- | ----------------------------- |
-| `/`                           | `HomePage`                    |
-| `/editor/:id`                 | `EditorPage`                  |
-| `/template/:id`               | `EditorPage` in template mode |
-| `/settings`                   | `SettingsPage`                |
-| `/explore`                    | `ExplorePage`                 |
-| `/live/:roomCode`             | `LiveViewPage`                |
-| `/remote/:roomCode`           | `RemoteControlPage`           |
-| `/speaker/:roomCode`          | `SpeakerViewPage`             |
-| `/player/:slideId/:elementId` | `game-player-join-page.jsx`   |
+| Path                          | Page                                           |
+| ----------------------------- | ---------------------------------------------- |
+| `/`                           | `HomePage`                                     |
+| `/editor/:id`                 | `EditorPage`                                   |
+| `/template/:id`               | `EditorPage` in template mode                  |
+| `/settings`                   | `SettingsPage`                                 |
+| `/explore`                    | `ExplorePage`                                  |
+| `/live/:roomCode`             | `LiveViewPage`                                 |
+| `/remote/:roomCode`           | `RemoteControlPage`                            |
+| `/speaker/:roomCode`          | `SpeakerViewPage`                              |
+| `/player/:slideId/:elementId` | `GamePlayerPage` (`game-player-join-page.jsx`) |
+| `/game/join`                  | `GamePlayerPage`                               |
+| `*`                           | `NotFoundPage`                                 |
 
 ### State And Hooks
 
@@ -146,7 +148,7 @@ are not a production contract: packaged resources publish that package under
 
 ### Canvas Decomposition
 
-`SlideCanvas.jsx` was decomposed from ~2759 LOC down to ~841 LOC. All renderers and chrome components live under `client/src/components/canvas/`:
+`SlideCanvas.jsx` was decomposed from ~2759 LOC down to ~805 LOC. All renderers and chrome components live under `client/src/components/canvas/`:
 
 ```
 client/src/components/canvas/
@@ -154,7 +156,6 @@ client/src/components/canvas/
 ├── canvas-crop-overlay-with-handles.jsx   # Image crop overlay + CROP_HANDLES
 ├── canvas-grid-overlay.jsx                # Grid background overlay
 ├── canvas-rulers.jsx                      # Horizontal + vertical rulers
-├── canvas-floating-zoom-in-out-fit-controls.jsx  # Zoom in/out/fit controls
 ├── canvas-footer-overlay-with-section-and-page-number.jsx  # Page number + section
 ├── canvas-right-click-context-menu-for-slide-elements.jsx  # Context menu
 ├── use-canvas-pointer-interaction.js     # Drag/resize/rotate pointer routing
@@ -162,7 +163,7 @@ client/src/components/canvas/
 ├── use-canvas-snapping-helpers-for-grid-and-smart-guides.js  # Snap + smart guide math
 ├── use-canvas-rubber-band-drag-selection.js  # Rubber-band selection
 └── element-renderers/
-    ├── registry.js                        # elementRendererRegistry + getElementRenderer
+    ├── registry.js                        # elementRendererRegistry + getElementRenderer (14 renderers)
     ├── callout-element-renderer.jsx
     ├── icon-element-renderer.jsx
     ├── qrcode-element-renderer.jsx
@@ -171,16 +172,20 @@ client/src/components/canvas/
     ├── markdown-element-renderer.jsx
     ├── chart-element-renderer.jsx
     ├── latex-element-renderer.jsx
+    ├── diagram-element-renderer.jsx
     ├── table-element-renderer.jsx
     ├── shape-element-renderer.jsx
     ├── line-element-renderer.jsx
     ├── game-element-renderer.jsx          # game element (full SVG renderer, active)
+    └── timeline-element-renderer.jsx
 
 Constants:
 - `client/src/constants/` holds typed constants and factory functions. Each
   element group gets its own file (`*-element-*-constants.js`).
-- `game-element-types-constants.js` exports `GAME_TYPES` (20 game types), `DEFAULT_GAME_COLORS`,
-  `createGameElement()`, `createQuestion()`, and `createTeam()`.
+- `game-element-types-constants.js` exports `buildGameElementDefaults()` and
+  `createGameElement()`, sourcing `CANONICAL_GAME_TYPES` (20 subtypes),
+  `GAME_BASE_DEFAULTS`, and helpers from `revealjs-shared`
+  (`shared/src/education/game-registry.js`).
 ```
 
 Text, image, media (video/audio), HTML embed, and code renderers remain inline in `canvas-element-wrapper.jsx` due to TipTap editor coupling. Each extracted renderer stays under ~150 LOC.
@@ -215,12 +220,12 @@ so beginning/current actions do not create separate slideshow implementations.
 
 User-defined keyboard shortcut overrides are stored in `localStorage` and merged with defaults at runtime.
 
-| Module        | File                                                | Purpose                                                                                                        |
-| ------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Definitions   | `default-keyboard-shortcut-definitions-registry.js` | DEFAULT_SHORTCUTS (40+ shortcuts across 6 categories), scope-gated dispatch, getShortcuts(), getShortcutById() |
-| Normalization | `shortcut-normalizer.js`                            | normalizeKey(), isReservedChord(), isModifierKey()                                                             |
-| Persistence   | `shortcut-local-storage-persistence.js`             | loadOverrides(), saveOverride(), resetOverride(), resetAll(), detectConflict()                                 |
-| UI            | `SettingsPage.jsx`                                  | Shortcut manager with record/conflict-warn/reset per shortcut                                                  |
+| Module        | File                                                | Purpose                                                                                                       |
+| ------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Definitions   | `default-keyboard-shortcut-definitions-registry.js` | DEFAULT_SHORTCUTS (41 shortcuts across 7 categories), scope-gated dispatch, getShortcuts(), getShortcutById() |
+| Normalization | `shortcut-normalizer.js`                            | normalizeKey(), isReservedChord(), isModifierKey()                                                            |
+| Persistence   | `shortcut-local-storage-persistence.js`             | loadOverrides(), saveOverride(), resetOverride(), resetAll(), detectConflict()                                |
+| UI            | `SettingsPage.jsx`                                  | Shortcut manager with record/conflict-warn/reset per shortcut                                                 |
 
 Registry schema: `{ id, label, category, defaultKey, scopes, guard? }`. Scopes: `'editor'` (default), `'presentation'` (slideshow controls), `'presentation-game'` (game presenter). Shortcuts are grouped by category (clipboard, navigation, slideshow, game, annotation, editing, view) in the Settings UI.
 
@@ -238,6 +243,10 @@ Registry schema: `{ id, label, category, defaultKey, scopes, guard? }`. Scopes: 
   - `live.js` - live presentation rooms
   - `games-rest-api-handler.js` - game REST endpoints
   - `plugins.js` - local plugin discovery and asset API
+  - `project-import.js` - atomic `.navslides`/JSON project import (`/api/project-imports`)
+  - `project-export.js` - full project archive export (`GET /api/presentations/:id/project-archive`)
+  - `pptx-semantic-fonts.js` - semantic source font profile and asset delivery
+  - `pptx-edited-export.js` - validated edited PPTX export handler
   - `settings.js` - app settings
   - `explore.js` - explore/discover
   - `analytics.js` - share analytics
@@ -250,11 +259,15 @@ Registry schema: `{ id, label, category, defaultKey, scopes, guard? }`. Scopes: 
 
 ### Middleware
 
-| Middleware         | Purpose                                     |
-| ------------------ | ------------------------------------------- |
-| `validate.js`      | Zod schema validation for mutation requests |
-| `schemas.js`       | Shared Zod schema definitions               |
-| `error-handler.js` | Centralized JSON error formatting           |
+| Middleware                  | Purpose                                                                     |
+| --------------------------- | --------------------------------------------------------------------------- |
+| `validate.js`               | Zod schema validation for mutation requests                                 |
+| `schemas.js`                | Shared Zod schema definitions                                               |
+| `error-handler.js`          | Centralized JSON error formatting                                           |
+| `local-mutation-ingress.js` | Loopback/host/origin admission boundary for local browser mutations         |
+| `socket-origin-policy.js`   | Socket.IO origin and loopback allow-request validation                      |
+| `game-element-admission.js` | Zod transform normalizing and admitting `type: 'game'` elements             |
+| `interaction-admission.js`  | Zod transforms for interaction variables, element actions, and game configs |
 
 ### Services
 
@@ -712,4 +725,4 @@ evidence, never qualification of the changed subject.
 
 ### Feature-Coverage Matrix
 
-The feature-coverage traceability matrix is maintained by `scripts/feature-inventory/`. The pipeline scans `[cap:<id>]` annotations in test files, joins them against `feature-manifest.json` (100 editor-core capabilities), and produces `docs/feature-coverage-matrix.md` (auto-generated — do not hand-edit) plus machine JSON at `scripts/feature-inventory/reports/feature-coverage-matrix.json`. Run via `npm run matrix` / `npm run matrix:gate`. CI job `feature-coverage-gate` runs the gate as a non-required warn-first check. Editor-core gaps are currently closed: `coverage-gate-allowlist.json` is empty and the matrix reports 100/100 PASS. Extended export/import/live/share/AI/game/sync/history coverage is reported separately by `npm run matrix:extended-report` with executable, mocked-e2e, and contract-only modes. Required CI jobs (blocking): lint, unit-coverage, build, e2e-chromium (4 shards), e2e-live, e2e-mobile, e2e-visual, pptx-corpus, load-smoke, required-checks fan-in.
+The feature-coverage traceability matrix is maintained by `scripts/feature-inventory/`. The pipeline scans `[cap:<id>]` annotations in test files, joins them against `feature-manifest.json` (129 editor-core capabilities), and produces `docs/feature-coverage-matrix.md` (auto-generated — do not hand-edit) plus machine JSON at `scripts/feature-inventory/reports/feature-coverage-matrix.json`. Run via `npm run matrix` / `npm run matrix:gate`. CI job `feature-coverage-gate` runs the gate as a non-required warn-first check. Editor-core gaps are currently closed: `coverage-gate-allowlist.json` is empty (0 allowlist entries) and the matrix reports **129/129 PASS**. Extended export/import/live/share/AI/game/sync/history coverage is reported separately by `npm run matrix:extended-report` with executable, mocked-e2e, and contract-only modes. Required CI jobs (blocking, 13 jobs + `required-checks` fan-in): `lint`, `unit-coverage`, `vitest-performance-budget`, `build`, `e2e-chromium` (4 shards), `e2e-pptx-import`, `e2e-live`, `e2e-mobile`, `e2e-visual`, `pptx-corpus-metrics`, `load-smoke`, `docker-artifact`, `container-supply-chain`, and `required-checks` fan-in.

@@ -1,11 +1,24 @@
 # Project Changelog
 
-## v1.18.0
+## v1.18.0 (2026-12-06)
+
+Published official release on `main` commit `acab1f24efcbd607c106a3944d4fc7730d1a762d` (PR #81 & PR #86):
 
 - **Duel Quiz interactive game subtype (`duel-quiz`, Batch A–D, DQ-01..DQ-12):**
   - Registered `duel-quiz` as the 20th canonical local-only education game subtype under `type: 'game'` (preserving the 19 canonical `ELEMENT_DEFAULTS`), complete with strict schema validation (4–20 `single-choice` 4-option questions, mandatory non-empty `feedback.explanation`, 2 teams max 20 chars, 4 built-in 2D SVG avatars, `hardQuestionIds`, 0–5 `reserveQuestions`), 3-step Editor Wizard importing deck questions, clickable validation jump-to-question, offline state machine & safe-DOM presenter (`1–4` / `Enter` / `Space` / `Esc`, damage/combo _Double Strike_, sudden-death reserve, replay reshuffle), optional PPTX/PDF N-slide appendix with speaker notes (`includeAppendix`), and full `.navslides` portable roundtrip.
   - Added Batch D dogfood built-in template `digi-logic-gates-duel-quiz` combining the audited offline `sim-logic-gates` simulator with a 10-question + 2 sudden-death question Duel Quiz deck on basic digital logic gates.
 - **Dependency updates:** Consolidated `chart.js` `4.6.2`, `dompurify` `3.5.1`, `file-type` `22.3.0`, and `undici` `8.14.0` with synchronized `package-lock.json` and `electron/server-package-lock.json`.
+
+## v1.17.0 (2026-12-05)
+
+Published official release on `main` commit `8bfedc364575f7fe6a41046c3fc97cfaa8fad5e4` (PR #75–#80):
+
+- **Release & supply-chain policy (`release-target-policy-v5`):** Configured unsigned optional Windows `.exe` publication with explicit signing disclosures, SLSA build provenance attestations, advisory Trivy container vulnerability acceptance, and CI workflow verification alignment (PR #76, PR #78).
+- **Windows checkout & Electron packaging fixes:** Disabled `core.autocrlf` before checkout on `windows-latest` to preserve LF lockfile hashes (PR #79) and excluded server test, spec, and fixture files from Electron `extraResources` to keep packaged runtime closure clean (PR #80).
+- **Testing & dependency alignment:** Upgraded `jsdom` from `30.1.1` to `31.0.1` with synchronized Electron server lockfile and adapted test fixtures (PR #77), plus `esbuild` `0.28.2` update and Vitest performance budget alignment (PR #76).
+- **Security, PPTX, & React hardening:** Closed audit-v2 XSS, prototype pollution, iframe/sandbox, PPTX semantic raster/export/locking, and React stale-closure bugs while decoupling initial client bundles (PR #75).
+
+## Pre-v1.17.0 Working-Tree Checkpoints (Historical)
 
 ### Latest checkpoint — 2026-11-21 — native 0016920a PASS; official execution complete, qualification NOT PASS
 
@@ -278,10 +291,7 @@ This supersedes every older current/latest claim, preserving historical evidence
 
 Future only: reconcile final worker diffs and exact scoped command/output receipts (including 17136 and 30276), verify final client/shared artifact identity and a fresh isolated production runtime, then obtain **separate trusted keyboard and clipboard PUT→authoritative GET→reload/canvas/thumbnail proofs within unchanged 30000ms**. Only after prerequisite success run exclusive official navigator. No deadline/oracle relaxation, gate promotion, release or whole-mission completion claim.
 
-## Unreleased (v1.17.0)
-
-Pending. No release entries are recorded until exact-subject implementation evidence and the
-downstream release gates authorize publication.
+### Earlier Working-Tree Draft Checkpoints (Pre-v1.17.0 Historical)
 
 ## Working-tree draft notes (not release evidence)
 

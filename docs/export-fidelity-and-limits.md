@@ -113,9 +113,10 @@ honored. Now corrected:
 | Image border (color/width)           | reveal HTML                              | Emitted as a CSS border on the wrapper                                                  |
 | Table merged cells (colspan/rowspan) | reveal HTML                              | Emitted via the shared `resolveMergedCells` resolver (canvas + reveal + pptx now agree) |
 
-Imported `mergedCells` metadata is preserved and rendered, but remains read-only in the
-current table properties surface: merge/unmerge authoring controls are intentionally
-out of scope.
+Imported and authored `mergedCells` metadata is preserved, rendered, and editable in
+the table properties surface via [`table-merge-controls.jsx`](../client/src/components/properties/table-merge-controls.jsx)
+(`Merge selected cell right` / `Unmerge selected cell`), mounted in
+[`table-properties.jsx`](../client/src/components/properties/table-properties.jsx).
 
 ## Inherent format limitations (not fixable)
 
@@ -203,7 +204,8 @@ created directly in NavSlides.
   package head and allows recovery when an intact R0 outlives a missing successor;
   its route-specific resolver remains separate from the shared editable projection
   reader. The route
-  is owned by [`server/routes/presentations.js`](../server/routes/presentations.js), and the
+  is owned by [`server/routes/presentations-pptx.js`](../server/routes/presentations-pptx.js)
+  (mounted by [`server/routes/presentations.js`](../server/routes/presentations.js)), and the
   immutable-revision resolver is
   [`server/services/pptx-import/package-revision-resolver.js`](../server/services/pptx-import/package-revision-resolver.js).
 - **Source transitions initialize, not lock, NavSlides authoring.** The bounded
@@ -272,13 +274,13 @@ created directly in NavSlides.
   serves the current server-owned projection, including slide additions, reorder
   and deletion. Non-text edits still make validated edited export unavailable
   with `CANONICAL_TEXT_JOURNAL_INVALID`; immutable Original bytes are unchanged.
-  [HTTP boundary evidence](../plans/261009-0901-navslides-full-reliability-deep-tdd/reports/projection-read-export-http-smoke.json)
+  HTTP boundary evidence (archived/external receipt: `plans/261009-0901-navslides-full-reliability-deep-tdd/reports/projection-read-export-http-smoke.json`)
   exercises sequential saves and structural edits on disposable data, not release
   or Office qualification.
   Semantic history retention/restoration also requires the exact live package
   predecessor; restoring a pending semantic snapshot does not manufacture a
-  chain of historical package revisions. The
-  [bounded compatibility evidence](../.omo/evidence/pptx-semantic/compatibility-oct25-execution-receipt.md)
+  chain of historical package revisions. The bounded compatibility evidence
+  (archived/external receipt: `.omo/evidence/pptx-semantic/compatibility-oct25-execution-receipt.md`)
   covers pending snapshot reversal, independent owners, nine immutable Original
   responses and HTTP/store restart. These software lifecycle checks do not
   qualify every family, platform runtime or native visual/export gate. Owners:
@@ -287,7 +289,8 @@ created directly in NavSlides.
 - **Fidelity generation comes from the package store.** For a package-backed
   deck, the fidelity route reads the aggregate generation from the package-store
   head rather than trusting the compatibility JSON projection. See
-  [`presentations.js`](../server/routes/presentations.js) and
+  [`presentations-pptx.js`](../server/routes/presentations-pptx.js)
+  (mounted by [`presentations.js`](../server/routes/presentations.js)) and
   [`fidelity-contract.test.js`](../server/services/pptx-import/fidelity-contract.test.js).
 - **Compatibility JSON is a projection, not package authority.** On the
   package-backed import path, the compatibility outbox is the **sole** writer to
@@ -447,7 +450,7 @@ These executable owners avoid a separate prose inventory of nested media paths.
 
 The accepted education scope is implemented in the working tree. Browser/live,
 Electron-development and newly built Windows-package qualification are evaluated
-independently for every frozen subject. [Plan progress](../plans/261001-0639-interactive-html-education-deep-tdd/plan.md#execution-progress)
+independently for every frozen subject. Plan progress (archived/external plan: `plans/261001-0639-interactive-html-education-deep-tdd/plan.md#execution-progress`)
 keeps bounded observations separate from acceptance; the
 [`education-release-gate.mjs`](../scripts/feature-inventory/education-release-gate.mjs)
 owns exact-subject qualification. Preliminary runs and focused plugin/media or

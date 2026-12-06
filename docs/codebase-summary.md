@@ -3,9 +3,10 @@
 ## Snapshot
 
 NavSlides Editor is a self-hostable presentation editor built as a monorepo with
-`client/`, `server/`, `shared/`, and `electron/` runtimes. The current published
-release is `v1.16.2`; immutable history includes `v1.16.0` and `v1.16.1`. The
-next release candidate is the untagged `v1.17.0` product version. The repo also
+four npm workspaces (`server/`, `client/`, `shared/`, `website/`) plus the
+`electron/` desktop wrapper. The current published release is `v1.18.0` (tag
+`v1.18.0` on `main` commit `acab1f24efcbd607c106a3944d4fc7730d1a762d`);
+`v1.16.0`–`v1.17.0` remain immutable prior published history. The repo also
 carries `docs/`, `plans/`, `scripts/`, `tests/`, and checked-in corpus / report
 artifacts used for verification. The editor shell uses the tab-based ribbon as
 the default controls surface.
@@ -17,6 +18,7 @@ navslides-editor/
 ├── client/        # React + Vite SPA
 ├── server/        # Express API + Socket.IO + file persistence
 ├── shared/        # Shared HTML/export/render helpers
+├── website/       # VitePress documentation workspace
 ├── electron/      # Desktop wrapper
 ├── docs/          # Project docs
 ├── plans/         # Plans, reports, archived notes
@@ -32,7 +34,7 @@ navslides-editor/
 | Pages             | `client/src/pages/`                                                       | Route-level pages for home, editor, settings, explore, live, remote, speaker, and game player join                                                                                                     |
 | Editor canvas     | `client/src/components/SlideCanvas.jsx`, `client/src/components/canvas/*` | Drag / resize / rotate / snap surface split into focused chrome, renderer, and interaction modules                                                                                                     |
 | Ribbon shell      | `client/src/components/ribbon/*`, `client/src/stores/ui-store.js`         | `RibbonHeaderBar` and `RibbonPanel` are the default editor controls; active tab persists to localStorage and syncs through `ui-store.activeTab`; Home/View canvas controls share grid-size persistence |
-| Element renderers | `client/src/components/canvas/element-renderers/`                         | Registry-based renderers for callout, icon, qrcode, drawing, svg, markdown, chart, latex, table, shape, line, and game                                                                                 |
+| Element renderers | `client/src/components/canvas/element-renderers/`                         | Registry-based renderers for callout, icon, qrcode, drawing, svg, markdown, chart, latex, diagram, table, shape, line, game, and timeline                                                              |
 | Properties panels | `client/src/components/properties/`                                       | Type-specific property editors, including game Content/Display/Scoring tabs                                                                                                                            |
 | Hooks             | `client/src/hooks/`                                                       | Autosave, clipboard, keyboard, annotation sync, live timer, swipe/pinch/touch, game socket, and slide operations; `use-keyboard-contract.test.js` guards registry→hook forwarding                      |
 | Stores            | `client/src/stores/`                                                      | Zustand stores for editor, presentation, and UI state                                                                                                                                                  |
@@ -99,15 +101,15 @@ navslides-editor/
 
 ## Server Runtime
 
-| Area           | Key Files                                                                                                                   | Notes                                                                                                                             |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Entry          | `server/index.js`                                                                                                           | Mounts REST routes, static `/uploads` and `/vendor`, and Socket.IO at `/ws`                                                       |
-| Storage        | `server/services/storage.js`                                                                                                | File-backed JSON persistence with per-file locks                                                                                  |
-| Live rooms     | `server/services/live-rooms.js`                                                                                             | In-memory room state, presenter tokens, annotations, and timer state                                                              |
-| Game engine    | `server/services/game-room-manager-singleton-service.js`, `server/services/game-socket-handler.js`                          | Game room lifecycle, scoring, timers, leaderboard, player join flow                                                               |
-| PPTX import    | `server/routes/pptx-import.js`, `server/services/pptx-import/*`                                                             | `.pptx` upload route, parser isolation, geometry normalization, fidelity harness                                                  |
-| Project import | `server/routes/project-import.js`, `server/services/project-import-*.js`, `shared/src/project-import-content-validation.js` | Atomic `.navslides`/JSON import: preflight, media staging, publish or rollback                                                    |
-| REST routes    | `server/routes/*.js`                                                                                                        | Presentations, templates, share, history, upload, GitHub, sync, settings, media, live, games, explore, analytics, marketplace, AI |
+| Area           | Key Files                                                                                                                   | Notes                                                                                                                                                                                                               |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entry          | `server/index.js`                                                                                                           | Mounts REST routes, static `/uploads` and `/vendor`, and Socket.IO at `/ws`                                                                                                                                         |
+| Storage        | `server/services/storage.js`                                                                                                | File-backed JSON persistence with per-file locks                                                                                                                                                                    |
+| Live rooms     | `server/services/live-rooms.js`                                                                                             | In-memory room state, presenter tokens, annotations, and timer state                                                                                                                                                |
+| Game engine    | `server/services/game-room-manager-singleton-service.js`, `server/services/game-socket-handler.js`                          | Game room lifecycle, scoring, timers, leaderboard, player join flow                                                                                                                                                 |
+| PPTX import    | `server/routes/pptx-import.js`, `server/services/pptx-import/*`                                                             | `.pptx` upload route, parser isolation, geometry normalization, fidelity harness                                                                                                                                    |
+| Project import | `server/routes/project-import.js`, `server/services/project-import-*.js`, `shared/src/project-import-content-validation.js` | Atomic `.navslides`/JSON import: preflight, media staging, publish or rollback                                                                                                                                      |
+| REST routes    | `server/routes/*.js`                                                                                                        | Presentations, templates, share, history, upload, GitHub, sync, settings, media, live, games, plugins, project-import, project-export, pptx-semantic-fonts, pptx-edited-export, explore, analytics, marketplace, AI |
 
 ### Live Model
 
@@ -122,7 +124,7 @@ navslides-editor/
 | Module                                | Purpose                                                                                                                                                                          |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `shared/src/htmlGenerator.js`         | Reveal.js HTML, print HTML, offline HTML, and present-mode generation                                                                                                            |
-| `shared/src/reveal-runtime-assets.js` | Reveal.js 6.0.1 version receipt and the canonical manifest for `/vendor/reveal.js/dist` core, plugin, theme, vendor, and offline assets                                          |
+| `shared/src/reveal-runtime-assets.js` | Reveal.js 6.0.2 version receipt and the canonical manifest for `/vendor/reveal.js/dist` core, plugin, theme, vendor, and offline assets                                          |
 | `shared/src/element-renderers.js`     | Shared element rendering helpers for export and preview                                                                                                                          |
 | `shared/src/design-tokens.js`         | Design-token resolver: `DEFAULT_TOKENS`, `AUTO_FIELD_MAP`, `resolveAutoColor`, `isTokenVar` — single source for the `'auto'` → `var(--ns-*)` mapping shared by both render paths |
 | `shared/src/theme-presets.js`         | 39 token presets (`THEME_PRESETS`) across 7 categories; `{id,label,category,tokens,revealTheme}`                                                                                 |
@@ -167,7 +169,7 @@ navslides-editor/
 
 ### Export and Import
 
-- Standard HTML, present mode, preview, share, and offline output consume the Reveal.js 6.0.1 asset manifest. Vendor publication owns `/vendor/reveal.js/dist`, including built-in plugins under `dist/plugin/`; offline HTML inlines those same required assets and fails closed if one is unavailable.
+- Standard HTML, present mode, preview, share, and offline output consume the Reveal.js 6.0.2 asset manifest. Vendor publication owns `/vendor/reveal.js/dist`, including built-in plugins under `dist/plugin/`; offline HTML inlines those same required assets and fails closed if one is unavailable.
 - PPTX export is hybrid: stable primitives stay editable, while complex DOM-backed content and unsupported cases fall back to raster assets. Vertical child slides flatten recursively in parent-first order, including child notes and server-raster elements. Actions are browser-only and omitted with warnings; smart connectors become resolved native lines with an attachment warning; layout masters flatten to resolved objects without native-master preservation.
 - Validated image alternatives map to native PPTX image metadata when the library supports them. Decorative/long-description and media caption, transcript, audio-description, track, and browser playback semantics are explicitly warned/fallback-limited rather than claimed as preserved.
 - PPTX import uses `pptxtojson` as its only runtime parser; `pptx2json` is benchmark-sandbox-only, never a runtime fallback. A checked-in 11-deck corpus supports parser-relative metrics and separately hash-bound, two-pass importer qualification.
@@ -219,13 +221,13 @@ navslides-editor/
   round-trip stability. The separate importer qualification gate fails closed
   against the exact checked-in 11-deck manifest and source hashes, then evaluates
   finite native scene/chart/SmartArt/placeholder evidence across both importer passes.
-- **Feature-coverage traceability matrix** (`scripts/feature-inventory/`): a pipeline of scripts (`build-inventory.mjs` → `extract-tags.mjs` → `join-run-status.mjs` → `build-matrix.mjs` → `check-coverage-gate.mjs`) scans `[cap:<id>]` annotations in test files and joins them against `feature-manifest.json` (100 capabilities across canvas/command/control/element/flow/shortcut domains). Produces `docs/feature-coverage-matrix.md` (auto-generated — do not hand-edit) and machine JSON at `scripts/feature-inventory/reports/feature-coverage-matrix.json` (not under archived plan paths). Run via `npm run matrix` / `npm run matrix:gate`. Editor-core matrix is currently 100/100 PASS with an empty `coverage-gate-allowlist.json`; CI job `feature-coverage-gate` runs the gate as a non-required warn-first check.
+- **Feature-coverage traceability matrix** (`scripts/feature-inventory/`): a pipeline of scripts (`build-inventory.mjs` → `extract-tags.mjs` → `join-run-status.mjs` → `build-matrix.mjs` → `check-coverage-gate.mjs`) scans `[cap:<id>]` annotations in test files and joins them against `feature-manifest.json` (129 capabilities across action/canvas/command/connector/control/element/export/flow/layout/media/runtime/shortcut/teaching domains). Produces `docs/feature-coverage-matrix.md` (auto-generated — do not hand-edit) and machine JSON at `scripts/feature-inventory/reports/feature-coverage-matrix.json` (not under archived plan paths). Run via `npm run matrix` / `npm run matrix:gate`. Editor-core matrix is currently **129/129 PASS** (0 allowlist entries in `coverage-gate-allowlist.json`); CI job `feature-coverage-gate` runs the gate as a non-required warn-first check.
 - **Element-control audit matrix** (`scripts/feature-inventory/element-control-*`): a separate detailed harness layered on top of the feature-coverage matrix. `element-control-expected-controls.json` defines the expected control inventory for all 19 canonical element types; `element-control-audit-matrix.json` stores one row per `element/control/surface`; `validate-element-control-audit-matrix.mjs` enforces allowed statuses, evidence/testCoverage, and security fields for content-bearing controls. Run via `npm run matrix:element-control`; `npm run matrix:gate` includes it. The generated report is `plans/260617-0739-element-control-audit-matrix-tdd/reports/element-control-audit-matrix-current.md`.
 
 ## Behavior Notes
 
 - `slide.notes` is canonical; `speakerNotes` is a legacy alias.
-- `client/src/index.css` is the single global stylesheet.
+- `client/src/index.css` is the global stylesheet (Tailwind v4 `@theme` declarations + tokens), accompanied by `client/src/components/properties/native-family-editor.css` (`@reference "../../index.css";`) for native family/equation editor controls.
 - New code should stay under the 200 LOC guideline where practical; legacy
   oversize files are refactor targets, not automatic violations.
 - Game elements are first-class slide elements with dedicated presenter/player
@@ -233,22 +235,22 @@ navslides-editor/
 
 ## Repo Notes
 
-- Root package version is `1.17.0`, the next release candidate.
-- The current published release is `v1.16.2`; `v1.16.0` and `v1.16.1` remain
-  immutable release history.
+- Root package version is `1.18.0`, matching the current published release
+  (`v1.18.0`, `main` commit `acab1f24efcbd607c106a3944d4fc7730d1a762d`).
+- `v1.16.0`–`v1.17.0` remain immutable prior published release history.
 - Product manifests and lock metadata own the product version;
   `runtime-versions.json` owns runtime/toolchain pins.
-- Candidate release boundaries and qualification gates are in
+- Release boundaries and qualification gates are in
   [`deployment-guide.md#release`](deployment-guide.md#release) and owned by
   [`release-target-policy.json`](../config/release-target-policy.json)
-  (`release-target-policy-v5`). Public deliverables for `v1.17.0` are the exact
+  (`release-target-policy-v5`). Public deliverables for `v1.18.0` are the exact
   prebuilt Docker image (with `user-risk-accepted` container vulnerability
   advisory for private single-user self-hosting, not a security pass) and
   GitHub-hosted Windows NSIS/portable EXEs (qualified by `electron-runtime-closure`,
   optional Authenticode signing or disclosed `authenticode-unsigned` + SHA-256,
   and GitHub Actions SLSA `attestation`). Physical Windows OfficeCLI
   (`officecli-physical`) and Microsoft PowerPoint visual-oracle G5
-  (`fidelity-powerpoint`) are **not selected** for `v1.17.0`: PPTX import/export
+  (`fidelity-powerpoint`) are **not selected** for `v1.18.0`: PPTX import/export
   is qualified by the automated Linux importer corpus and browser suite only,
   with no pixel-perfect PowerPoint compatibility claim. Linux and macOS desktop
   packages remain local source builds (`not-selected`). Workflows and exact-SHA

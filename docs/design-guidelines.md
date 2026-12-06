@@ -31,11 +31,12 @@ All colors are defined as CSS custom properties. Theme is applied via `data-them
   --bg-card: #241f1a; /* inputs, cards, raised surfaces */
   --text-primary: #f4eee7;
   --text-secondary: #c1b3a6;
-  --brand: #c96442; /* primary action color */
+  --brand: #b95736; /* primary action color */
+  --accent: #c96442; /* warm accent highlight */
   --focus: #4f8ef7; /* keyboard focus */
   --selection: #4f8ef7; /* editor selection */
   --border: rgba(244, 238, 231, 0.08);
-  --danger: #ef4444;
+  --danger: #dc2626;
 }
 ```
 
@@ -70,16 +71,20 @@ The implementation also defines these supporting tokens in `client/src/index.css
 
 ### Editor UI
 
-- **Primary font**: Inter (system font stack fallback to sans-serif)
+- **Primary UI sans (`--font-ui-sans`)**: `'Anthropic Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif`
+- **Primary UI serif (`--font-ui-serif`)**: `'Anthropic Serif', Georgia, 'Times New Roman', serif` (used on root `h1`/`h2` headings outside slide canvas/rich-text)
 - Font sizes follow a scale: 11px (labels), 13px (body), 15px (headings)
 
 ### Slide Canvas
 
-Elements can use any of the Google Fonts available in the font picker. The editor loads fonts on demand. Fonts are **not bundled** — they require network access for rendering in the editor and in exported HTML.
+Elements can use any of the fonts available in the ribbon font picker. Web fonts (Google Fonts, Computer Modern, Latin Modern Roman) are loaded on demand via stylesheets in `client/src/index.css` and are not bundled into the editor CSS.
 
-Default font families offered in the font picker (verified in Toolbar):
+18 font families offered in the font picker (`client/src/components/ribbon/controls/ribbon-text-formatting-controls.jsx`):
 
-- Inter, Roboto, Open Sans, Lato, Montserrat, Playfair Display, Source Code Pro, Merriweather, Raleway, Oswald, Poppins, Ubuntu
+- **Sans-serif (9)**: Arial, Helvetica (`'Helvetica Neue'`), Verdana, Tahoma, Trebuchet (`'Trebuchet MS'`), Inter, Roboto, Open Sans, Source Sans Pro
+- **Serif (5)**: Georgia, Times New Roman, Playfair Display, Merriweather, Computer Modern (`'Computer Modern Serif'`)
+- **Monospace (3)**: Courier New, Fira Code, JetBrains Mono
+- **Display (1)**: Impact
 
 ---
 
@@ -279,7 +284,7 @@ The timeline `Preview` action opens an in-editor `AnimationPreviewModal` instead
 
 ### Slide Transitions
 
-Selected per presentation (not per slide). Available: none, fade, slide, convex, concave, zoom. `TransitionPreview` renders a sandboxed iframe with two slides loaded via CDN reveal.js to preview the transition before committing.
+Configured at the presentation level with per-slide transition, direction, and duration overrides resolved via `resolveEffectiveTransition` in `shared/src/transition-settings.js`. Available types: none, fade, slide, convex, concave, zoom. `TransitionPreview.jsx` builds a two-slide deck and renders it via `generateOfflineHTML` (inlining local `/vendor/reveal.js` assets, not a CDN) inside a sandboxed iframe to preview the transition before committing.
 
 ---
 
@@ -289,22 +294,22 @@ NavSlides Editor uses a token-based design system defined in `shared/src/design-
 
 ### Token Taxonomy
 
-| Token key        | Field                  | Default   |
-| ---------------- | ---------------------- | --------- |
-| `colors.bg`      | Slide background       | `#0f172a` |
-| `colors.surface` | Card / panel surface   | `#1e293b` |
-| `colors.accent`  | Primary accent         | `#6366f1` |
-| `colors.accent2` | Secondary accent       | `#8b5cf6` |
-| `colors.text`    | Body text              | `#f8fafc` |
-| `colors.muted`   | Muted / secondary text | `#94a3b8` |
-| `fonts.heading`  | Heading font family    | `Inter`   |
-| `fonts.body`     | Body font family       | `Inter`   |
-| `radius`         | Border radius scale    | `0.5rem`  |
-| `spacingScale`   | Spacing multiplier     | `1`       |
+| Token key        | Field                  | Default                                                     |
+| ---------------- | ---------------------- | ----------------------------------------------------------- |
+| `colors.bg`      | Slide background       | `#1e1e2e`                                                   |
+| `colors.surface` | Card / panel surface   | `#2a2a3e`                                                   |
+| `colors.accent`  | Primary accent         | `#6366f1`                                                   |
+| `colors.accent2` | Secondary accent       | `#8b5cf6`                                                   |
+| `colors.text`    | Body text              | `#ffffff`                                                   |
+| `colors.muted`   | Muted / secondary text | `rgba(255,255,255,0.6)`                                     |
+| `fonts.heading`  | Heading font family    | `-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif` |
+| `fonts.body`     | Body font family       | `-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif` |
+| `radius`         | Border radius          | `8` (`8px` in CSS vars)                                     |
+| `spacingScale`   | Spacing multiplier     | `1`                                                         |
 
 ### 'auto' Sentinel
 
-Element color fields may be set to `'auto'`. At render time `resolveAutoColor(value, tokens)` maps `'auto'` → `var(--ns-<token>)`. Both the shared string renderers and the React canvas import the same resolver from `revealjs-shared` so the mapping never diverges. SVG paints must use the `style` attribute (not SVG presentation attributes) for token vars.
+Element color fields may be set to `'auto'`. At render time `resolveAutoColor(elementType, field)` (via `resolveColorField(value, elementType, field)`) maps `'auto'` → `var(--ns-<token>)`. Both the shared string renderers and the React canvas import the same resolver from `revealjs-shared` so the mapping never diverges. SVG paints must use the `style` attribute (not SVG presentation attributes) for token vars.
 
 ### Theme Presets (39)
 
