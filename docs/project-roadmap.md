@@ -1,13 +1,13 @@
 # Project Roadmap - NavSlides Editor
 
-## Current Status: v1.17.0 candidate
+## Current Status: v1.18.0 candidate
 
-The current published release is **v1.16.2**; **v1.16.0** and **v1.16.1**
+The current published release is **v1.17.0**; **v1.16.0**–**v1.17.0**
 remain immutable published history. The next release candidate is the untagged
-**v1.17.0** product version. Package manifests and checked-in lock metadata own
+**v1.18.0** product version. Package manifests and checked-in lock metadata own
 the product candidate version; `runtime-versions.json` separately owns runtime
-and toolchain pins. [Unreleased changes](project-changelog.md#unreleased-v1170)
-remain pending until work lands after `v1.16.2`.
+and toolchain pins. [Unreleased changes](project-changelog.md#v1180)
+remain pending until work lands after `v1.17.0`.
 
 Historical upstream parity material is retained for provenance only and is
 non-blocking; current source, local executable contracts, and named release

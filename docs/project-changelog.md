@@ -1,5 +1,12 @@
 # Project Changelog
 
+## v1.18.0
+
+- **Duel Quiz interactive game subtype (`duel-quiz`, Batch A–D, DQ-01..DQ-12):**
+  - Registered `duel-quiz` as the 20th canonical local-only education game subtype under `type: 'game'` (preserving the 19 canonical `ELEMENT_DEFAULTS`), complete with strict schema validation (4–20 `single-choice` 4-option questions, mandatory non-empty `feedback.explanation`, 2 teams max 20 chars, 4 built-in 2D SVG avatars, `hardQuestionIds`, 0–5 `reserveQuestions`), 3-step Editor Wizard importing deck questions, clickable validation jump-to-question, offline state machine & safe-DOM presenter (`1–4` / `Enter` / `Space` / `Esc`, damage/combo _Double Strike_, sudden-death reserve, replay reshuffle), optional PPTX/PDF N-slide appendix with speaker notes (`includeAppendix`), and full `.navslides` portable roundtrip.
+  - Added Batch D dogfood built-in template `digi-logic-gates-duel-quiz` combining the audited offline `sim-logic-gates` simulator with a 10-question + 2 sudden-death question Duel Quiz deck on basic digital logic gates.
+- **Dependency updates:** Consolidated `chart.js` `4.6.2`, `dompurify` `3.5.1`, `file-type` `22.3.0`, and `undici` `8.14.0` with synchronized `package-lock.json` and `electron/server-package-lock.json`.
+
 ### Latest checkpoint — 2026-11-21 — native 0016920a PASS; official execution complete, qualification NOT PASS
 
 This checkpoint supersedes current/latest status claims below only; all earlier checkpoints remain historical. **Native one-pass goal COMPLETED; official EXECUTION COMPLETED; qualification NOT PASS. Mission NOT COMPLETE; gates 13/14/16 and final evidence OPEN.** No release or full-suite claim.
@@ -78,6 +85,7 @@ Supersedes older current/latest claims only; preserve all historical receipts, f
 - **Clipboard `22682c53-2687-4ed7-bd53-e6ae4db599a7` remains a distinct historical PASS**, **27498.9738ms**, on older build **32236**, not current-build requalified. Preserve its complete receipt, HTTP/authority artifacts and retained root below; it does not overwrite the current keyboard FAIL or qualify build 20052.
 
 **Full-relative-path inventory supplement** (preserves all prior inventories; not an exhaustive scan or ownership reassignment):
+
 - Internal immutable/predecessor APIs and records: `shared/src/pptx-semantic-records.js`, `shared/src/pptx-semantic-document.js`.
 - Presentation integration: `shared/src/pptx-semantic-presentation.js`.
 - Server candidate schema/routes: `server/middleware/schemas.js`, `server/routes/presentations-crud.js`; candidate-aware schema API `updatePresentationSchemaWithCandidate` and bounded per-store WeakRef candidate lookup remain optimization inputs, not authority.
@@ -97,6 +105,7 @@ Supersedes older current/latest claims only; every earlier checkpoint below rema
 - **Clipboard `22682c53-2687-4ed7-bd53-e6ae4db599a7` remains historical PASS, 27498.9738ms**, on prior build **32236**, **not latest-build requalified**. Preserve its full receipt `plans/261009-0901-navslides-full-reliability-deep-tdd/reports/native-save-20261116-22682c53-2687-4ed7-bd53-e6ae4db599a7/result.json`, sibling HTTP/authority artifacts and retained root recorded below. Its clipboard-only success does not overwrite the latest keyboard failure or qualify build 32460.
 
 **Modified full-relative-path inventory supplement (preserves prior inventories; not an exhaustive workspace scan or ownership reassignment):**
+
 - Shell delta: `client/src/utils/editor-draft-shell-delta.js`.
 - Semantic envelope / lazy owned baseline capture: `client/src/utils/editor-draft-semantic-envelope.js`.
 - Draft tests: `client/src/utils/editor-draft-semantic.test.js`, `client/src/utils/editor-draft-semantic-replay.test.js`; retain prior `client/src/utils/editor-draft-store.js`, `client/src/utils/editor-draft-store.test.js`, `client/src/utils/editor-draft-store-transactions.test.js` inventory.
@@ -115,6 +124,7 @@ Supersedes older current/latest claims only; all prior checkpoints remain histor
 - **Bounded source receipts:** batch style **204 PASS, 1 fixture limitation**; checked decode **298 PASS, 1 fixture limitation**; schema descriptor **64 PASS**; owned text **289 PASS, 2 fixture limitations**. Preserve older **184** validation-receipt coverage and all other historical scoped results. These separate receipts are not additive and **not a full-suite pass**; fixture limitations remain explicit. No tests were rerun for this documentation checkpoint.
 
 **Latest modified full-relative-path inventory supplement (preserves prior inventories; not an exhaustive workspace scan or ownership reassignment):**
+
 - `shared/src/pptx-semantic-records.js`
 - `shared/src/pptx-style-resolution.js`
 - `shared/src/pptx-text-materialization.js`
@@ -136,6 +146,7 @@ Supersedes older current/latest and pending-regression claims only; all earlier 
 - **Two earlier RateLimited partials are now verified:** decoded-proof coverage **233 tests PASS across 12 files**; validation-receipt coverage **184 relevant tests PASS**. These are separate bounded results, not additive, not a full-suite pass and not native performance evidence. Preserve older partial reports as historical; this documentation update did not rerun tests.
 
 **Latest five-file modified inventory supplement (full relative paths; preserve every earlier inventory and ownership record, not an exhaustive workspace identity or ownership reassignment):**
+
 - `shared/src/pptx-semantic-records.js`
 - `shared/src/pptx-style-resolution.js`
 - `shared/src/pptx-text-materialization.js`
@@ -155,6 +166,7 @@ Supersedes older current/latest claims only; preserve all historical receipts, f
 - **Last completed keyboard phase/sample remains f3e567b4 FAIL:** input **8043.925ms (8.044s)**, marker HTTP200 completion **22633.8377ms (22.634s) from input**, not PUT duration; **generationBeforeReload=2**. Reload/canvas/thumbnail and full awaited authority qualification did not complete within **30000ms**; failure recorded at **30012.1389ms**, last phase `navigator:either-visible` began at **25066.3005ms**. Retain `plans/261009-0901-navslides-full-reliability-deep-tdd/reports/native-save-20261116-f3e567b4-0d3c-4ae3-8035-0f07a57f4fb5/{result.json,http.jsonl}` and retained root. These timings belong to f3e567b4, not either setup failure; saved generation is not completed reload qualification.
 
 **Changed-source inventory supplement (preservation only; not exhaustive workspace identity or ownership reassignment):**
+
 - Text materialization: `shared/src/pptx-text-materialization.js` (`materializeTextDocument`, `materializeTextTheme`); text/style bridge: `shared/src/pptx-text-document.js` (`cloneOwnedTextData`, `validateOwnedTextProperties`), `shared/src/pptx-style-resolution.js` (`resolveProperty`, `resolveProperties`).
 - Semantic records / decoded ownership bridge: `shared/src/pptx-semantic-records.js` (`isOwnedDecodedSemanticValue`, `isCheckedImmutableSemanticValue`); retain `shared/src/index.js` and prior wire-kind/API inventory. Checked/owned decoded values bridge into bounded owned-text receipts, not blanket trust of caller-frozen objects or a setup-root fix.
 - Tests: `tests/pptx-semantic/semantic-text-materialization-cache.test.js`, `tests/pptx-semantic/semantic-text-materialization.test.js`, `tests/pptx-semantic/text-document.test.js`, `tests/pptx-semantic/style-resolution.test.js`, `tests/pptx-semantic/semantic-record-cache.test.js`, `tests/pptx-semantic/semantic-budget-receipts.test.js`. Retain earlier draft baseline/delta source and test inventories and all historical bounded results.
@@ -172,6 +184,7 @@ Supersedes older current/latest claims only; all prior checkpoints below are his
 - **Last actual keyboard sample remains f3e567b4 FAIL:** input **8043.925ms (8.044s)**, marker HTTP200 completion **22633.8377ms (22.634s) from input**, not PUT duration, **generationBeforeReload=2**. Reload/canvas/thumbnail qualification did not complete within **30000ms**; failure recorded at **30012.1389ms**, last phase `navigator:either-visible` began at **25066.3005ms**. Retain `plans/261009-0901-navslides-full-reliability-deep-tdd/reports/native-save-20261116-f3e567b4-0d3c-4ae3-8035-0f07a57f4fb5/{result.json,http.jsonl}` and retained root. These timings belong to f3e567b4, **not acdae609**; saved generation is not completed reload or full awaited authority qualification.
 
 **Changed-source inventory supplement (preservation only; not ownership reassignment or exhaustive workspace identity):**
+
 - Text document/composition and style resolution: `shared/src/pptx-text-document.js`, `shared/src/pptx-style-resolution.js`, `tests/pptx-semantic/style-resolution.test.js`.
 - Semantic records/wire-kind index and tests: `shared/src/pptx-semantic-records.js`, `shared/src/index.js`, `tests/pptx-semantic/semantic-record-cache.test.js`, `tests/pptx-semantic/semantic-budget-receipts.test.js`.
 - Draft baseline/winner-first owned copy and retained delta integration: `client/src/utils/editor-draft-store.js`, `client/src/utils/editor-draft-semantic-envelope.js`, `client/src/utils/editor-draft-shell-delta.js`, `client/src/utils/editor-draft-semantic.test.js`, `client/src/utils/editor-draft-semantic-replay.test.js`, `client/src/utils/editor-draft-store.test.js`, `client/src/utils/editor-draft-store-transactions.test.js`. Retain all earlier inventories and scoped results, including historical 268-test draft evidence; the new bounded checkpoint is 269, not a retroactive rewrite.
@@ -201,6 +214,7 @@ Supersedes older current/latest claims only; preserve every historical receipt, 
 - **Historical e19f remains unchanged:** keyboard FAIL, input **12298.4607ms**, marker HTTP200 **26108.2263ms from input**, **generationBeforeReload=2**, last phase `navigator:either-visible` starting **28955.298ms from input**. Its saved-generation evidence is not overwritten by 1af18d83's empty marker saves. The prior materialization/authority regression was **resolved by recheck, not a code fix** (46/46 and 19/19 PASS); preserve its original failure and the broad **5510/5512** result with two missing-fixture failures as historical bounded evidence.
 
 **Source inventory supplement — preservation only, not exhaustive workspace identity or ownership reassignment:**
+
 - `client/src/utils/editor-draft-store.js`
 - `client/src/utils/editor-draft-semantic-envelope.js`
 - `client/src/utils/editor-draft-store.test.js`
@@ -264,13 +278,13 @@ This supersedes every older current/latest claim, preserving historical evidence
 
 Future only: reconcile final worker diffs and exact scoped command/output receipts (including 17136 and 30276), verify final client/shared artifact identity and a fresh isolated production runtime, then obtain **separate trusted keyboard and clipboard PUT→authoritative GET→reload/canvas/thumbnail proofs within unchanged 30000ms**. Only after prerequisite success run exclusive official navigator. No deadline/oracle relaxation, gate promotion, release or whole-mission completion claim.
 
-
 ## Unreleased (v1.17.0)
 
 Pending. No release entries are recorded until exact-subject implementation evidence and the
 downstream release gates authorize publication.
 
 ## Working-tree draft notes (not release evidence)
+
 ### Latest reconciliation — 2026-11-17 (supersedes older current/latest claims)
 
 **IN PROGRESS, NOT final verified. Official navigator NOT RUN; unchanged 30000ms native prerequisite unmet; gates 13/14/16 OPEN.** Documentation only: no tests/build/browser/heavy commands, cleanup or commits. Checkpoint date is not execution date; filenames/runIds containing 20261116 or 20261112 do not establish the actual run day.
@@ -282,8 +296,6 @@ downstream release gates authorize publication.
 - Inventory additions and dirty ownership are recorded in the handoff's **Latest reconciliation — 2026-11-17** section: owned-projection-save/publication-snapshot, destination-creation source/test, presentation fixtures, journal/canonical and related integration tests. Preserve all earlier inventory and dirty/untracked source/evidence. Integration parent owns reconciliation; active server worker owns its repair lane; docs lane owns only these documentation updates, not preexisting source hunks.
 
 Full inventory/receipts and future actions: [continuation handoff](../plans/handoffs/native-save-latency-20261116.md). Reconcile worker final diff/receipts, build-input freshness and fresh isolated runtime before separate trusted keyboard/clipboard 30s PUT→authority→reload proof, then exclusive official navigator. None of those future actions was executed here; whole mission NOT COMPLETE.
-
-
 
 - Current continuation (2026-11-16, not closure): Latest native clipboard receipts eee17aad, 46e6bef1 and 69816c2c all FAIL the unchanged 30000ms deadline; none proves the first authoritative GET or reload (reload NOT DONE). Latest 69816c2c paste took 850ms; marker HTTP200 completed 23501ms from input (not PUT duration); deadlineFailed=true, deadlinePassed=false, cleanupErrors=[]. eee17aad/46e6bef1 marker HTTP200 completed ~20312ms/~20314ms from input; cleanupErrors=[] in both. Semantic-font GET200 is not authoritative GET proof. Source now includes server serialization reuse and certified-share metadata decoration; targeted 55 tests are reported, and parent targeted 14 passed before decoration then 14 passed after decoration. These are bounded, overlapping reports, not a full-suite pass or native acceptance. Current client-dist-manifest.json records artifact d11c0f643ce1bbbedc55b8fe67884a3139f4aad0da9bae4e8fc93b1081391999 and input 5917f0ef521a69e6536a5b86ada98e6449fceb5dec8221b67d8cbf4d12742789 (dirty subject); no build-log receipt linking this artifact to the first-batch new-client guard was established by this read-only evidence inspection. Do not assert final-source freshness or runtime closure from the manifest alone. **Official navigator NOT RUN; gates 13/14/16 OPEN. Overall task NOT COMPLETE; evidence update remains ongoing.** See [preserved handoff plan](../plans/handoffs/native-save-latency-20261116.md) and its complete modified-files manifest. Documentation/evidence only; no builds/tests/browser or commits; all preexisting changes preserved.
 
@@ -978,7 +990,6 @@ CommandPalette is editor-only. It renders only inside `EditorPage`. `LiveViewPag
 - Fixed template gallery state integrity by avoiding in-place sorting mutation, removing the orphaned dashboard preview artifact, tightening the Tailwind inline-style audit, and adding end-to-end regressions for modal closure and template ordering.
 - Fixed All Presentations editor navigation when Vite serves a stale optimized shared module; client notes normalization now has local fallbacks and regression coverage verifies existing presentations open into the editor.
 
-
 ### Appended latest truth — 2026-11-16 (7224e64f FAIL; not closure)
 
 This supersedes previous current/latest claims, preserving all historical evidence and the existing handoff modified-files inventory. Evidence paths below are relative to `plans/261009-0901-navslides-full-reliability-deep-tdd/reports/`:
@@ -991,7 +1002,6 @@ This supersedes previous current/latest claims, preserving all historical eviden
 
 Next: reconcile final server-worker diff and exact test receipts, verify post-durable sealing/public editable isolation and fault/replay/stale/outbox behavior; correlate 7224e64f input→PUT delay and missing response, preserving 085523e2 authority success versus reload failure. Check existing artifact inputs/log before any rebuild; restart isolated runtime for changed server/shared code. Once workers settle, run final-source focused checks and separate trusted keyboard/clipboard 30s PUT→authority→reload proofs; only then exclusive official navigator. These are future steps, not executed here. Preserve all dirty/untracked files and the full inventory in `plans/handoffs/native-save-latency-20261116.md`; no commit or global closure.
 
-
 ### Current receipt checkpoint — 2026-11-16 (1bd52c74 / 5a07d8ad FAIL; documentation only)
 
 This supersedes the preserved 7224e64f-only latest wording and older current/latest checkpoints, without removing any evidence or inventory. Receipt paths are under `plans/261009-0901-navslides-full-reliability-deep-tdd/reports/`.
@@ -1003,7 +1013,6 @@ This supersedes the preserved 7224e64f-only latest wording and older current/lat
 - **All work continues in parallel; source is not frozen for qualification.** Worker reports and existing client build-log/manifest evidence do not establish final-source freshness, latest-server runtime closure, full-suite success, performance improvement or release qualification. No tests, builds or browser commands were run for this documentation checkpoint; no commit. **Official navigator NOT RUN: native deadline prerequisite unmet. Gates 13/14/16 OPEN. Task 8: documentation updated at this checkpoint only; whole mission NOT COMPLETE.** This supersedes earlier wording marking Task 8 or its evidence work complete beyond the document update.
 
 Future integration must reconcile final worker diffs and exact scoped receipts, verify artifact/input freshness and current isolated runtime, then obtain separate trusted keyboard/clipboard PUT→authority→reload proofs within the unchanged 30000ms contract before exclusive official navigator qualification. These are future actions, not executed here; no qualification is claimed while parallel changes continue. Preserve every existing dirty/untracked file and inventory.
-
 
 ### Latest checkpoint — 2026-11-16 (2298b182 FAIL; no qualification)
 
@@ -1018,7 +1027,6 @@ This supersedes older current/latest claims only; all historical failures, inven
 - **Official navigator NOT RUN: native deadline prerequisite unmet. Gates 13/14/16 remain OPEN; whole mission NOT COMPLETE.** Parallel server work is not frozen qualification. Integration parent retains reconciliation ownership; server worker retains its repair lane. Preserve all dirty/untracked source, reports and prior inventory; no cleanup or ownership reassignment.
 
 Next actions remain future: reconcile the instrumentation failure and final worker receipts, check final source/client identity and isolated server runtime, then obtain separate trusted keyboard/clipboard PUT→authority→reload proofs within unchanged 30000ms before exclusive official navigator qualification.
-
 
 ### Latest appended checkpoint — 4aad1cdc keyboard FAIL (not closure)
 
@@ -1035,7 +1043,6 @@ Inventory supplement (preservation, not attribution): `tests/pptx-semantic/nativ
 
 Documentation-only checkpoint: no tests, builds, browser runs, heavy commands, cleanup or commits performed here. Focused counts/build status above are parent-reported; the 4aad1cdc result was read directly. Work remains IN PROGRESS, not final verified.
 
-
 ### Latest checkpoint — f56d21f6 keyboard FAIL; budget ownership reconciliation
 
 This supersedes older current/latest claims only, without deleting any failed samples, scoped test counts, inventories or ownership records. **Underlying task OPEN / IN PROGRESS, not final verified. Official navigator NOT RUN; no current native deadline pass; gates 13/14/16 OPEN.** Documentation-only reconciliation: no tests, builds, browser runs, heavy commands, cleanup or commits performed here. Run IDs are identifiers, not execution-day assertions.
@@ -1048,7 +1055,6 @@ This supersedes older current/latest claims only, without deleting any failed sa
 
 No controlled speedup, eventual deadline success, full-suite pass, gate closure or whole-mission completion is claimed. Future actions only: integration parent reconciles final worker diffs and exact bounded receipts, verifies build/input/runtime freshness, then obtains separate trusted keyboard and clipboard PUT→authoritative GET→reload proofs within unchanged 30000ms before exclusive official navigator. Continue the underlying task; do not relax deadlines/oracles or substitute HTTP200 alone for complete qualification.
 
-
 ### Latest checkpoint — a8119348 keyboard FAIL after build/closure 22976
 
 Supersedes older current/latest wording only; **IN PROGRESS, not final verified. Official navigator NOT RUN; gates 13/14/16 OPEN. No full suite run.** Preserve every earlier failed sample, report directory, retained root, inventory and ownership record.
@@ -1059,7 +1065,6 @@ Supersedes older current/latest wording only; **IN PROGRESS, not final verified.
 - Inventory supplement (preservation, not attribution): `shared/src/pptx-semantic-budget-receipts.js`, `shared/src/pptx-semantic-records.js`, `shared/src/pptx-semantic-document.js`, `tests/pptx-semantic/semantic-budget-receipts.test.js`, `tests/pptx-semantic/semantic-normalization-cache.test.js`, `tests/pptx-semantic/import-projection-normalization.test.js`, `tests/pptx-semantic/semantic-canonical-snapshot-normalization.test.js`, and `server/services/pptx-import/canonical-snapshot.js` (snapshot-budget integration). Retain all prior inventories/manifests. Cache/owned-budget receipts must retain context-bound validation, aggregate exact-limit charging, immutable save isolation and mutable public edit copies; certification alone is not checked-clone ownership.
 
 Future actions remain integration reconciliation and separate trusted keyboard/clipboard PUT→authority→reload proofs inside unchanged 30000ms, then exclusive official navigator. No deadline/oracle relaxation, gate promotion or mission-completion claim. Documentation-only append with read-only receipt/Git inspection; no tests, builds, browser runs, heavy commands, cleanup or commits here.
-
 
 ### Latest checkpoint — 8987c8eb keyboard FAIL; build/closure log 29324
 
@@ -1072,7 +1077,6 @@ Supersedes every older current/latest claim only; historical receipts, failures,
 - Complete observed modified-path inventory (all tracked dirty and individual nonignored untracked paths, including source/tests/harness/docs/evidence) is refreshed in `plans/261009-0901-navslides-full-reliability-deep-tdd/reports/native-save-latest-session-modified-paths-manifest.json`; prior entry manifest remains retained. This is preservation, not hunk attribution or a frozen final-source list. Includes latest bridge/records/document/budget/snapshot/journal and normalization/cache test paths; no source/test ownership reassigned or dirty files removed.
 
 Future actions only: reconcile final worker diffs and exact scoped receipts, verify build/input/runtime freshness, then prove separate trusted keyboard and clipboard PUT→authority→reload within unchanged 30000ms before exclusive official navigator. No oracle/deadline relaxation, speedup claim, gate promotion or task-completion claim.
-
 
 ### Latest checkpoint — 1279ff8d keyboard FAIL; build/closure log 4040
 
@@ -1087,7 +1091,6 @@ Supersedes older current/latest wording only; preserve every initial failure, pr
 **Next actions (future, not executed here):** integrator reconciles final worker diffs and exact scoped commands/results, including the initial graph-fixture failure versus the schema-3 repair; verifies current build/input identity and restarts an isolated runtime for changed server/shared code. Use explicit **`C:/nvm4w/nodejs/node.exe`** (Node/npm are not assumed on PATH); focused Vitest form is `"C:/nvm4w/nodejs/node.exe" node_modules/vitest/vitest.mjs run <exact-reconciled-test-paths>`, with process-local Node PATH for nested scripts. Recheck closure with `"C:/nvm4w/nodejs/node.exe" scripts/verify-runtime-closure.js --require-client-dist` after freshness reconciliation; rebuild via the canonical wrapper only if inputs require it. Then obtain **separate trusted keyboard and clipboard PUT→authoritative GET→reload/canvas/thumbnail proofs within unchanged 30000ms**; only after that prerequisite passes run exclusive official navigator. No deadline/oracle relaxation, controlled-speedup claim, gate promotion or overall completion.
 
 Documentation-only update: receipt reads, path-name comparison and lightweight append/consistency verification; no tests, builds, browser runs, broad Git status dump, heavy commands, cleanup or commits. Test/build statuses above are parent-reported, not rerun by this lane.
-
 
 ### Latest checkpoint — 27ad888c keyboard FAIL; build/closure log 2252
 
@@ -1109,10 +1112,9 @@ This supersedes all older current/latest checkpoint claims, preserving historica
   - `shared/src/pptx-slide-projection-cache.js`
   - `shared/src/index.js`
   - `tests/pptx-semantic/native-latency-thumbnail-index.test.js`
-  Shared `index.js` exports, private provenance source, incremental occurrence index and test are explicitly included, alongside separate-production-child/helper/README/profile scripts. Machine-readable supplement: `plans\261009-0901-navslides-full-reliability-deep-tdd\reports/native-save-latest-session-modified-paths-manifest.json`, key `latestCheckpointSupplement27ad888c`. This is not an exhaustive frozen final-source inventory or ownership reassignment.
+    Shared `index.js` exports, private provenance source, incremental occurrence index and test are explicitly included, alongside separate-production-child/helper/README/profile scripts. Machine-readable supplement: `plans\261009-0901-navslides-full-reliability-deep-tdd\reports/native-save-latest-session-modified-paths-manifest.json`, key `latestCheckpointSupplement27ad888c`. This is not an exhaustive frozen final-source inventory or ownership reassignment.
 
 Future only: reconcile review/final diffs and exact scoped receipts, verify current client/shared artifact identity and fresh isolated production runtime, then obtain separate trusted keyboard and clipboard PUT→authoritative GET→reload/canvas/thumbnail proofs within unchanged 30000ms before exclusive official navigator. No gate promotion or overall completion.
-
 
 ### Latest checkpoint — 5a234852 keyboard FAIL; ce4c8303 unprofiled clipboard FAIL; build/closure log 10012
 
@@ -1180,7 +1182,6 @@ Supersedes older current/latest claims only; preserve historical failures, inven
 
 Future only: reconcile final diffs and exact scoped commands/results, obtain current comprehensive manifest verification and current artifact/input/runtime identity, then prove **separate trusted keyboard and clipboard PUT→authoritative GET→reload/canvas/thumbnail within unchanged 30000ms** before exclusive official navigator. No deadline/oracle relaxation, controlled speedup, gate promotion or completion claim. Documentation-only receipt/inventory reconciliation and lightweight consistency verification; no tests, builds, browser/profiling runs, heavy commands, status dump, cleanup or commits.
 
-
 ### Latest checkpoint — 50093b70 keyboard-path FAIL before typing; build/closure PASS log 4280
 
 Supersedes older current/latest wording only; retain historical receipts, failed attempts, inventories and ownership. **IN PROGRESS / NOT COMPLETE. Official navigator NOT RUN; all acceptance gates remain OPEN (including 13/14/16).** Approved manifest persistence implementation, migration and GC correctness are accepted within their selected scope, not native performance or release qualification.
@@ -1193,6 +1194,7 @@ Supersedes older current/latest wording only; retain historical receipts, failed
 - Prior **ce4c8303 unprofiled clipboard FAIL** remains distinct from keyboard acceptance. Input **96041.3351 → 96316.6874 (275.3523ms)**; marker PUT **40** starts **98812.2469 (2770.9118ms from input)**, HTTP200 **109828.6114 (13787.2763ms)**, finished **109963.9579 (13922.6228ms)**. One marker save/matchedSave, generation **2**, reload **canvas=true / thumbnail=true** are real observations, not absent evidence. Final evidence guard **126084.1290 (30042.7939ms from input)** still FAILED the unchanged **30000ms** oracle: `deadlineFailed=true`, `deadlinePassed=false`. Not keyboard PASS, not clipboard deadline PASS. Preserve full compact authority JSON with no omitted fields, serialization and writes awaited inside the observation deadline; neither partial persistence nor delayed final evidence promotes a failed receipt.
 
 **Inventory supplement — preservation only:** retain all existing manifests/arrays and previous dirty/untracked-path inventories; no broad workspace status was taken and this is not exhaustive source identity, hunk attribution or ownership reassignment. Explicit current font/context/environment/browser/workspace/test and SlidePanel/cache/snapshot paths:
+
 - `client/src/contexts/pptx-source-font-context.jsx`
 - `client/src/contexts/pptx-source-font-context.test.jsx`
 - `client/src/hooks/use-pptx-source-fonts.js`
@@ -1213,12 +1215,12 @@ Supersedes older current/latest wording only; retain historical receipts, failed
 - `tests/pptx-semantic/semantic-canonical-snapshot-normalization.test.js`
 
 **Acceptance checklist (still incomplete; future work, not executed here):**
+
 - [ ] Native: separate trusted keyboard and clipboard PUT → authoritative GET → reload/canvas/thumbnail, all within unchanged **30000ms**.
 - [ ] Final evidence: full compact authority snapshots, awaited serialization/writes inside that deadline, exact final-source/artifact/runtime identity and reconciled worker outputs.
 - [ ] Official: exclusive official navigator only after native prerequisites pass; **NOT RUN**, all acceptance gates **OPEN**.
 
 Documentation-only receipt/inventory reconciliation and lightweight five-document consistency check. No tests, builds, browser runs, heavy commands, status dump, cleanup or commits. No deadline/oracle relaxation, speedup, release or mission-complete claim.
-
 
 ### Latest checkpoint — 919fa477 clipboard FAIL pinned at navigator:either-visible; fused clone / build closure scoped PASS
 
@@ -1234,6 +1236,7 @@ Supersedes all older current/latest claims only; preserve every historical recei
 - Prior **d54f2d2a clipboard FAIL** remains a deadline failure with HTTP200 and `generationBeforeReload=2`; its uninstrumented outstanding phase/race cause is **unknown**, not retroactively proved by 919fa477. Its screenshot cleanup timeout and retained evidence remain preserved. Prior **acdbd5e8 / 50093b70** are **setup failures before native typing**, not measured native-input save failures; preserve them without inventing input-relative durations or relabeling them PASS. Preserve ce4c8303's actual reload observations and final-evidence deadline FAIL as distinct history.
 
 **Inventory supplement (preservation, not exhaustive identity, hunk attribution or ownership reassignment):** retain every earlier inventory/manifest and these current implementation/helper/test paths:
+
 - `shared/src/pptx-semantic-clone-metrics.js` (new shared leaf metrics helper)
 - `shared/src/pptx-semantic-records.js`
 - `shared/src/pptx-semantic-budget-receipts.js`
@@ -1250,7 +1253,6 @@ Supersedes all older current/latest claims only; preserve every historical recei
 - `tests/pptx-semantic/semantic-font-provider-browser.test.js`
 
 Future only: reconcile exact scoped outputs/final diffs and artifact/runtime identity; obtain **separate trusted keyboard and clipboard PUT→authoritative GET→reload/canvas/thumbnail plus full awaited authority evidence within unchanged 30000ms**. Only after native prerequisites pass run exclusive official navigator. **Gates 13/14/16 OPEN; official NOT RUN; mission NOT COMPLETE.** Documentation update and lightweight receipt arithmetic/consistency checks only; no tests, builds, browser/profiling probes, heavy commands, cleanup or commits in this lane. A status inspection occurred at entry; it is not final-source qualification.
-
 
 ### Latest checkpoint — e19f keyboard FAIL; regression resolved by recheck, not code fix
 
