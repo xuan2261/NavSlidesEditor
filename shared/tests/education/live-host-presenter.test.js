@@ -8,6 +8,7 @@ const {
   dispatchHostCommand,
 } = require('../../src/education/browser/live-host-bridge')
 const { presentLiveHost } = require('../../src/education/browser/live-host-presenter')
+const { renderWordCloudHostDynamic } = require('../../src/education/browser/live-host-word-cloud')
 let mounted
 function mount(type, options = {}) {
   const room = engine.createRoom('g', type, options),
@@ -184,5 +185,23 @@ describe('generated live host controls with real server authority', () => {
     expect(
       engine.getPublicState('g', 'learner').wordCloud.entries.map((e) => e.text)
     ).not.toContain('reject me')
+  })
+
+  it('handles undefined state gracefully when renderWordCloudHostDynamic is called directly', () => {
+    const dynamic = document.createElement('div')
+    expect(() =>
+      renderWordCloudHostDynamic({
+        document,
+        dynamic,
+        state: undefined,
+        connected: false,
+        dispatch: () => {},
+        addCleanup: () => {},
+      })
+    ).not.toThrow()
+    expect(dynamic.querySelector('[data-testid="word-cloud-summary"]')?.textContent).toBe(
+      '0 approved submissions'
+    )
+    expect(dynamic.querySelector('[data-testid="word-cloud-moderation-queue"]')).toBeNull()
   })
 })

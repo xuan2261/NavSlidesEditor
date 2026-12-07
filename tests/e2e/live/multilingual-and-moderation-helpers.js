@@ -97,18 +97,23 @@ export async function createModerationWordCloudDeck(request) {
 
 export async function openPresenterContext(browser, baseURL, presId, roomCode, token) {
   const context = await browser.newContext({ baseURL })
-  const page = await context.newPage()
-  const errors = []
-  page.on('pageerror', (err) => errors.push(err.message))
-  await page.goto('about:blank')
-  await page.evaluate(
-    ({ c, t }) => {
-      window.name = JSON.stringify({ roomCode: c, presenterToken: t })
-    },
-    { c: roomCode, t: token }
-  )
-  await page.goto(`/api/presentations/${presId}/present?live=${roomCode}`)
-  return { context, page, errors }
+  try {
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', (err) => errors.push(err.message))
+    await page.goto('about:blank')
+    await page.evaluate(
+      ({ c, t }) => {
+        window.name = JSON.stringify({ roomCode: c, presenterToken: t })
+      },
+      { c: roomCode, t: token }
+    )
+    await page.goto(`/api/presentations/${presId}/present?live=${roomCode}`)
+    return { context, page, errors }
+  } catch (err) {
+    await context.close().catch(() => undefined)
+    throw err
+  }
 }
 
 export async function viewerFrameSlideIndex(viewerPage) {
@@ -135,5 +140,56 @@ export async function cleanupRoom(request, roomCode, presenterToken) {
     await request.delete(`/api/live/room/${roomCode}`, {
       headers: { Authorization: `Bearer ${presenterToken}` },
     })
-  } catch {}
+  } catch {
+    /* ignore cleanup errors */
+  }
+}
+
+export async function readHostGameAuth(hostPage, presId, roomCode, gameId) {
+  if (!hostPage || !gameId) return null
+  try {
+    return await hostPage.evaluate(
+      ([id, code, gid]) => {
+        const capKey = `navslides-game-host-capabilities:${JSON.stringify([id, code])}`
+        const caps = JSON.parse(sessionStorage.getItem(capKey) || '{}')
+        const st = JSON.parse(
+          sessionStorage.getItem(`navslides-game-host-state:${id}:${gid}`) || '{}'
+        )
+        return { hostCapability: caps[gid] || null, playerId: st.playerId || null }
+      },
+      [presId, roomCode, gameId]
+    )
+  } catch {
+    return null
+  }
+}
+
+export async function deleteGameRoom(request, gameId, auth) {
+  if (!gameId || !auth?.hostCapability) return
+  try {
+    const actor = {
+      playerId: auth.playerId || 'e2e-cleanup-host',
+      playerName: 'Presenter',
+      role: 'host',
+      socketId: 'e2e-cleanup-sock',
+      hostCapability: auth.hostCapability,
+    }
+    const idParam = encodeURIComponent(gameId)
+    const joinRes = await request.post(`/api/games/${idParam}/join`, { data: actor })
+    if (!joinRes.ok()) return
+    const { sessionToken, roomInstanceId, generation, roundId } = await joinRes.json()
+    await request.delete(`/api/games/${idParam}`, {
+      data: {
+        ...actor,
+        sessionToken,
+        gameId,
+        roomInstanceId,
+        generation,
+        roundId,
+        commandId: `e2e-del-${Date.now()}`,
+      },
+    })
+  } catch {
+    /* ignore cleanup errors */
+  }
 }

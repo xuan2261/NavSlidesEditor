@@ -1,7 +1,7 @@
 const { node, button } = require('./dom.js')
 
 function renderWordCloudHostDynamic({ document, dynamic, state, connected, dispatch, addCleanup }) {
-  const wordCloud = state.wordCloud || {}
+  const wordCloud = state?.wordCloud || {}
   const entries = Array.isArray(wordCloud.entries) ? wordCloud.entries : []
   const pendingEntries = Array.isArray(wordCloud.pendingEntries) ? wordCloud.pendingEntries : []
   const total = Number.isFinite(wordCloud.totalSubmissions) ? wordCloud.totalSubmissions : 0

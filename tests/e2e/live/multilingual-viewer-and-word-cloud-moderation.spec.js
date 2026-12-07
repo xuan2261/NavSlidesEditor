@@ -5,8 +5,10 @@ import {
   cleanupRoom,
   createModerationWordCloudDeck,
   createMultilingualLiveDeck,
+  deleteGameRoom,
   findChromiumExecutable,
   openPresenterContext,
+  readHostGameAuth,
   viewerFrameSlideIndex,
   waitRoomJoined,
 } from './multilingual-and-moderation-helpers.js'
@@ -89,14 +91,14 @@ test.describe('Multi-context live viewer i18n and word-cloud moderation', () => 
   }) => {
     const pres = await createModerationWordCloudDeck(request)
     const { roomCode, presenterToken } = await (await request.post('/api/live/room')).json()
-    let host, playerCtx
+    let host, playerCtx, gameId
     try {
       host = await openPresenterContext(browser, baseURL, pres.id, roomCode, presenterToken)
       const root = host.page.locator('[data-ns-element-id="wc-mod"]').first()
       const link = root.locator('[data-ns-learner-join]')
       await expect(link).toHaveAttribute('href', /game\/join\?gameId=/)
       const joinUrl = new URL(await link.getAttribute('href'), host.page.url())
-      const gameId = joinUrl.searchParams.get('gameId')
+      gameId = joinUrl.searchParams.get('gameId')
 
       playerCtx = await browser.newContext({ baseURL })
       const playerPage = await playerCtx.newPage()
@@ -147,15 +149,7 @@ test.describe('Multi-context live viewer i18n and word-cloud moderation', () => 
       await expect(words).toHaveText(['visible idea (1)'])
       await expect(playerPage.locator('body')).not.toContainText(/hidden idea/i)
 
-      const cap = await host.page.evaluate(
-        ([id, code, gid]) =>
-          JSON.parse(
-            sessionStorage.getItem(
-              `navslides-game-host-capabilities:${JSON.stringify([id, code])}`
-            ) || '{}'
-          )[gid],
-        [pres.id, roomCode, gameId]
-      )
+      const cap = (await readHostGameAuth(host.page, pres.id, roomCode, gameId))?.hostCapability
       expect(cap).toBeTruthy()
       expect((await request.get(`/api/games/${gameId}/results.csv`)).status()).toBe(403)
       const csvRes = await request.get(`/api/games/${gameId}/results.csv`, {
@@ -167,9 +161,11 @@ test.describe('Multi-context live viewer i18n and word-cloud moderation', () => 
       expect(csv).toMatch(/,word,hidden idea,1,rejected,/)
       expect([...host.errors, ...playerErrors, ...wire.errors]).toEqual([])
     } finally {
+      const gameAuth = await readHostGameAuth(host?.page, pres.id, roomCode, gameId)
       await cleanupRoom(request, roomCode, presenterToken)
       await host?.context.close()
       await playerCtx?.close()
+      await deleteGameRoom(request, gameId, gameAuth)
       await apiDeletePresentation(request, pres.id)
     }
   })
