@@ -74,4 +74,20 @@ describe('SVG unique ID scoping', () => {
     expect(second.container.innerHTML).toContain('url(#canvas-el-b-g1)')
     expect(second.container.innerHTML).not.toContain('canvas-el-a')
   })
+
+  it('uses custom idPrefix when provided instead of the default canvas- prefix', () => {
+    const svg =
+      '<svg><defs><linearGradient id="g1"><stop offset="0%" stop-color="#fff"/></linearGradient><clipPath id="c1"><rect width="10" height="10"/></clipPath></defs><rect fill="url(#g1)" clip-path="url(#c1)"/></svg>'
+    const { container } = render(
+      <SvgElementRenderer
+        element={{ id: 'el-a', type: 'svg', content: svg }}
+        idPrefix="thumb-r0-el-a"
+      />
+    )
+
+    expect(container.innerHTML).toContain('id="thumb-r0-el-a-g1"')
+    expect(container.innerHTML).toContain('url(#thumb-r0-el-a-g1)')
+    expect(container.innerHTML).toContain('id="thumb-r0-el-a-c1"')
+    expect(container.innerHTML).not.toContain('canvas-')
+  })
 })
