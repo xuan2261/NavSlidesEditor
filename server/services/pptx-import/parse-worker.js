@@ -11,9 +11,9 @@ function toArrayBuffer(buffer) {
 }
 
 async function parseFile(filePath, originalName, signal) {
-  const validated = await validatePptxPackage(filePath, originalName, { signal })
+  const validated = await validatePptxPackage(filePath, originalName, { signal, returnBytes: true })
   const { parse, packageVersion } = loadPptxtojson()
-  const buffer = await fs.readFile(filePath, signal ? { signal } : undefined)
+  const buffer = validated.bytes || (await fs.readFile(filePath, signal ? { signal } : undefined))
   signal?.throwIfAborted?.()
   sendProgress('parsing', 5, 'Reading PPTX archive')
   let heartbeatPercent = 10
@@ -24,9 +24,9 @@ async function parseFile(filePath, originalName, signal) {
   let output
   try {
     output = await parse(toArrayBuffer(buffer), {
-      imageMode: 'base64',
-      videoMode: 'blob',
-      audioMode: 'blob',
+      imageMode: 'none',
+      videoMode: 'none',
+      audioMode: 'none',
     })
     await orderParserSlides(output, validated.zip)
     signal?.throwIfAborted?.()

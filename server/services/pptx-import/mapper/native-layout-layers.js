@@ -3,8 +3,10 @@ const { parseRelationshipTargets } = require('../ooxml-scene-graph/parse-rels')
 const { parseXml, attr, decodeXml } = require('../ooxml-text-run-xml')
 const { readSlideOrder } = require('../slide-order')
 
-async function readPart(zip, partUri) {
-  const entry = partUri && zip?.file?.(partUri)
+async function readPart(zip, partUri, zipCache = null) {
+  if (!partUri) return ''
+  if (zipCache) return (await zipCache.readText(partUri)) ?? ''
+  const entry = zip?.file?.(partUri)
   return entry ? entry.async('string') : ''
 }
 
@@ -13,20 +15,23 @@ function relationshipPart(partUri) {
   return `${partUri.slice(0, slash)}/_rels/${partUri.slice(slash + 1)}.rels`
 }
 
-async function relationships(zip, partUri) {
+async function relationships(zip, partUri, zipCache = null) {
   const relPart = relationshipPart(partUri)
-  return parseRelationshipTargets(await readPart(zip, relPart), relPart)
+  return parseRelationshipTargets(await readPart(zip, relPart, zipCache), relPart)
 }
 
-async function resolveNativeParts(zip, slideIndex) {
+async function resolveNativeParts(zip, slideIndex, zipCache = null) {
+  const order = zipCache
+    ? await zipCache.getSlideOrder(() => readSlideOrder(zip, zipCache))
+    : await readSlideOrder(zip)
   const slidePath =
-    (await readSlideOrder(zip))[slideIndex] ||
+    order[slideIndex] ||
     (!zip?.file?.('ppt/presentation.xml') ? `ppt/slides/slide${slideIndex + 1}.xml` : null)
   if (!slidePath || !/^ppt\/slides\/[^/]+\.xml$/i.test(slidePath))
     return { slidePath: null, layoutPath: null, masterPath: null }
-  const slideRels = await relationships(zip, slidePath)
+  const slideRels = await relationships(zip, slidePath, zipCache)
   const layoutPath = slideRels.find((rel) => /\/slideLayout$/.test(rel.type || ''))?.target || null
-  const layoutRels = layoutPath ? await relationships(zip, layoutPath) : []
+  const layoutRels = layoutPath ? await relationships(zip, layoutPath, zipCache) : []
   const masterPath = layoutRels.find((rel) => /\/slideMaster$/.test(rel.type || ''))?.target || null
   return { slidePath, layoutPath, masterPath }
 }
@@ -37,6 +42,11 @@ function falseFlag(value) {
 
 function masterVisible(xml) {
   const root = xml ? parseXml(xml)[0] : null
+  return !root || !falseFlag(attr(root, 'showMasterSp'))
+}
+
+function masterVisibleParsed(parsed) {
+  const root = parsed?.children?.[0] || null
   return !root || !falseFlag(attr(root, 'showMasterSp'))
 }
 
@@ -130,25 +140,42 @@ function tagPart(element, partUri, layer, node, unmatchedId, layoutNodeOrder, gr
 }
 
 /** Keep native parser payloads intact: media and geometry still use the normal mapper. */
-async function mergeNativeLayoutLayers({ slide, zip, slideIndex }) {
-  const parts = await resolveNativeParts(zip, slideIndex)
-  const [slideXml, layoutXml, masterXml] = await Promise.all([
-    readPart(zip, parts.slidePath),
-    readPart(zip, parts.layoutPath),
-    readPart(zip, parts.masterPath),
-  ])
-  const showMaster = masterVisible(slideXml) && masterVisible(layoutXml)
+async function mergeNativeLayoutLayers({ slide, zip, slideIndex, zipCache = null }) {
+  const parts = await resolveNativeParts(zip, slideIndex, zipCache)
+  let showMaster
+  let layerEntries
+  if (zipCache) {
+    const [slideParsed, layoutParsed, layoutNodes, masterNodes] = await Promise.all([
+      parts.slidePath ? zipCache.parseXml(parts.slidePath) : null,
+      parts.layoutPath ? zipCache.parseXml(parts.layoutPath) : null,
+      parts.layoutPath ? zipCache.parseSpTree(parts.layoutPath) : [],
+      parts.masterPath ? zipCache.parseSpTree(parts.masterPath) : [],
+    ])
+    showMaster = masterVisibleParsed(slideParsed) && masterVisibleParsed(layoutParsed)
+    layerEntries = [
+      [layoutNodes || [], parts.layoutPath, 1],
+      [masterNodes || [], parts.masterPath, 0],
+    ]
+  } else {
+    const [slideXml, layoutXml, masterXml] = await Promise.all([
+      readPart(zip, parts.slidePath),
+      readPart(zip, parts.layoutPath),
+      readPart(zip, parts.masterPath),
+    ])
+    showMaster = masterVisible(slideXml) && masterVisible(layoutXml)
+    layerEntries = [
+      [parseSpTree(layoutXml), parts.layoutPath, 1],
+      [parseSpTree(masterXml), parts.masterPath, 0],
+    ]
+  }
   const candidates = []
   const layoutNodeOrder = new Map()
   const nativeDecorationNodeIds = new Set()
   // pptxtojson reads layout before master, assigning global XML postorder numbers.
   // Consume matching raw elements in that order, including identical cross-layer shapes.
-  for (const [xml, partUri, layer] of [
-    [layoutXml, parts.layoutPath, 1],
-    [masterXml, parts.masterPath, 0],
-  ]) {
+  for (const [nodes, partUri, layer] of layerEntries) {
     const hiddenIds = new Set()
-    for (const [index, node] of parseSpTree(xml).entries()) {
+    for (const [index, node] of nodes.entries()) {
       if (sourceHidden(node) || hiddenIds.has(String(node.parentId))) hiddenIds.add(String(node.id))
       if (layer === 1) {
         layoutNodeOrder.set(String(node.id), index)

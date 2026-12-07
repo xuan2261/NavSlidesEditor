@@ -2,7 +2,7 @@ const crypto = require('node:crypto')
 const net = require('node:net')
 const { buildMediaUrlAllowlist } = require('../constants')
 const { fitBoxWithinBounds } = require('../geometry')
-const { persistMediaBlob } = require('../media')
+const { persistMediaBlob, persistZipMediaRef } = require('../media')
 const { baseElement, placeholder } = require('./utils-base')
 const { mapImage } = require('./map-image')
 const { pushMediaWarning } = require('./media-warning')
@@ -11,11 +11,21 @@ const MAX_DATA_URL_BYTES = 5 * 1024 * 1024 // 5MB cap for inlined data: images
 
 function isPrivateIpv4(hostname) {
   const octets = hostname.split('.').map(Number)
-  if (octets.length !== 4 || octets.some((value) => !Number.isInteger(value) || value < 0 || value > 255)) return false
+  if (
+    octets.length !== 4 ||
+    octets.some((value) => !Number.isInteger(value) || value < 0 || value > 255)
+  )
+    return false
   const [a, b] = octets
-  return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
     (a === 100 && b >= 64 && b <= 127)
+  )
 }
 
 // An IPv6 literal can carry an IPv4 address in its low 32 bits, and reaches the
@@ -32,8 +42,16 @@ function embeddedIpv4(host) {
 }
 
 function isPrivateHost(hostname) {
-  const host = String(hostname || '').replace(/^\[|\]$/g, '').toLowerCase()
-  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) return true
+  const host = String(hostname || '')
+    .replace(/^\[|\]$/g, '')
+    .toLowerCase()
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  )
+    return true
   if (net.isIPv4(host)) return isPrivateIpv4(host)
   if (!net.isIPv6(host)) return false
   // '::' is the unspecified address and routes to loopback on most stacks;
@@ -54,7 +72,12 @@ function gateExternalMediaUrl(ref, context) {
     return null
   }
   const host = parsed.hostname.toLowerCase()
-  if (parsed.username || parsed.password || isPrivateHost(host) || !buildMediaUrlAllowlist().has(parsed.origin)) {
+  if (
+    parsed.username ||
+    parsed.password ||
+    isPrivateHost(host) ||
+    !buildMediaUrlAllowlist().has(parsed.origin)
+  ) {
     pushMediaWarning(context, { code: 'media-external-url-blocked', host })
     return null
   }
@@ -97,7 +120,10 @@ function gateBackgroundImageSrc(ref, context) {
     // charged twice. That errs toward charging more, never less, and avoids
     // decoding megabytes of base64 on every slide just to compute a key.
     const contentKey = crypto.createHash('sha256').update(match[2]).digest('hex')
-    if (context?.mediaBudget?.tryReserve && !context.mediaBudget.tryReserve(approxBytes, contentKey)) {
+    if (
+      context?.mediaBudget?.tryReserve &&
+      !context.mediaBudget.tryReserve(approxBytes, contentKey)
+    ) {
       pushMediaWarning(context, { code: 'media-budget-exceeded', byteLength: approxBytes })
       return null
     }
@@ -115,9 +141,30 @@ async function mapVideo(element, context) {
   const ref = element.ref || ''
   if (/^https?:\/\//i.test(ref)) {
     const src = gateExternalMediaUrl(ref, context)
-    if (!src) return [placeholder(element, context.scale, context.zIndex, context.slideIndex, context.warnings, 'video-missing', 'Video media unavailable')]
+    if (!src)
+      return [
+        placeholder(
+          element,
+          context.scale,
+          context.zIndex,
+          context.slideIndex,
+          context.warnings,
+          'video-missing',
+          'Video media unavailable'
+        ),
+      ]
     context.stats.videoCount = (context.stats.videoCount || 0) + 1
-    return [{ ...baseElement(element, context.scale, context.zIndex), type: 'video', src, controls: true, autoplay: false, loop: false, muted: false }]
+    return [
+      {
+        ...baseElement(element, context.scale, context.zIndex),
+        type: 'video',
+        src,
+        controls: true,
+        autoplay: false,
+        loop: false,
+        muted: false,
+      },
+    ]
   }
   context.signal?.throwIfAborted?.()
   const media = await persistMediaBlob(context.mediaIndex, ref, context.uploadsDir, {
@@ -127,18 +174,59 @@ async function mapVideo(element, context) {
   })
   pushMediaWarning(context, media.warning)
   const src = media.url
-  if (!src) return [placeholder(element, context.scale, context.zIndex, context.slideIndex, context.warnings, 'video-missing', 'Video media unavailable')]
+  if (!src)
+    return [
+      placeholder(
+        element,
+        context.scale,
+        context.zIndex,
+        context.slideIndex,
+        context.warnings,
+        'video-missing',
+        'Video media unavailable'
+      ),
+    ]
   context.stats.videoCount = (context.stats.videoCount || 0) + 1
-  return [{ ...baseElement(element, context.scale, context.zIndex), type: 'video', src, controls: true, autoplay: false, loop: false, muted: false }]
+  return [
+    {
+      ...baseElement(element, context.scale, context.zIndex),
+      type: 'video',
+      src,
+      controls: true,
+      autoplay: false,
+      loop: false,
+      muted: false,
+    },
+  ]
 }
 
 async function mapAudio(element, context) {
   const ref = element.ref || ''
   if (/^https?:\/\//i.test(ref)) {
     const src = gateExternalMediaUrl(ref, context)
-    if (!src) return [placeholder(element, context.scale, context.zIndex, context.slideIndex, context.warnings, 'audio-missing', 'Audio media unavailable')]
+    if (!src)
+      return [
+        placeholder(
+          element,
+          context.scale,
+          context.zIndex,
+          context.slideIndex,
+          context.warnings,
+          'audio-missing',
+          'Audio media unavailable'
+        ),
+      ]
     context.stats.audioCount = (context.stats.audioCount || 0) + 1
-    return [{ ...baseElement(element, context.scale, context.zIndex), type: 'audio', src, autoplay: false, loop: false, muted: false }]
+    return [
+      {
+        ...baseElement(element, context.scale, context.zIndex),
+        type: 'audio',
+        src,
+        autoplay: false,
+        loop: false,
+        muted: false,
+      },
+    ]
   }
   context.signal?.throwIfAborted?.()
   const media = await persistMediaBlob(context.mediaIndex, ref, context.uploadsDir, {
@@ -148,38 +236,78 @@ async function mapAudio(element, context) {
   })
   pushMediaWarning(context, media.warning)
   const src = media.url
-  if (!src) return [placeholder(element, context.scale, context.zIndex, context.slideIndex, context.warnings, 'audio-missing', 'Audio media unavailable')]
+  if (!src)
+    return [
+      placeholder(
+        element,
+        context.scale,
+        context.zIndex,
+        context.slideIndex,
+        context.warnings,
+        'audio-missing',
+        'Audio media unavailable'
+      ),
+    ]
   context.stats.audioCount = (context.stats.audioCount || 0) + 1
-  return [{ ...baseElement(element, context.scale, context.zIndex), type: 'audio', src, autoplay: false, loop: false, muted: false }]
+  return [
+    {
+      ...baseElement(element, context.scale, context.zIndex),
+      type: 'audio',
+      src,
+      autoplay: false,
+      loop: false,
+      muted: false,
+    },
+  ]
+}
+
+async function resolveMathFallbackSrc(picRef, context) {
+  if (!picRef || !context?.mediaIndex?.files) return null
+  const { signal, mediaBudget, mediaTransaction } = context
+  const media = await persistZipMediaRef(context.mediaIndex, picRef, context.uploadsDir, {
+    signal,
+    mediaBudget,
+    mediaTransaction,
+  })
+  pushMediaWarning(context, media.warning)
+  return media.url || null
 }
 
 function mapMath(element, context) {
   const latex = element.latex || element.text || ''
-  if (!latex) {
-    if (element.picBase64) return mapImage({ ...element, type: 'image', base64: element.picBase64 }, context)
-    return [placeholder(element, context.scale, context.zIndex, context.slideIndex, context.warnings, 'math', 'Math equation')]
-  }
-  const cleanLatex = latex.replace(/<\/?[a-z][^>]*>/gi, '').trim()
+  const cleanLatex = latex ? latex.replace(/<\/?[a-z][^>]*>/gi, '').trim() : ''
   if (!cleanLatex) {
-    if (element.picBase64) return mapImage({ ...element, type: 'image', base64: element.picBase64 }, context)
-    return [placeholder(element, context.scale, context.zIndex, context.slideIndex, context.warnings, 'math', 'Math equation')]
+    if (element.picBase64)
+      return mapImage({ ...element, type: 'image', base64: element.picBase64 }, context)
+    if (element.picRef) return mapImage({ ...element, type: 'image', ref: element.picRef }, context)
+    return [
+      placeholder(
+        element,
+        context.scale,
+        context.zIndex,
+        context.slideIndex,
+        context.warnings,
+        'math',
+        'Math equation'
+      ),
+    ]
   }
   context.stats.mathCount = (context.stats.mathCount || 0) + 1
   const box = baseElement(element, context.scale, context.zIndex)
-  return [{
+  const mapped = {
     ...box,
     ...fitBoxWithinBounds(box, context.bounds),
     type: 'latex',
     content: cleanLatex,
     latex: cleanLatex,
     _fallbackSrc: element.picBase64 || null,
-  }]
+  }
+  if (!mapped._fallbackSrc && element.picRef) {
+    return resolveMathFallbackSrc(element.picRef, context).then((fallbackSrc) => [
+      { ...mapped, _fallbackSrc: fallbackSrc },
+    ])
+  }
+  return [mapped]
 }
 
-module.exports = {
-  gateBackgroundImageSrc,
-  gateExternalMediaUrl,
-  mapAudio,
-  mapMath,
-  mapVideo,
-}
+module.exports = { gateBackgroundImageSrc, gateExternalMediaUrl, mapAudio, mapMath, mapVideo }

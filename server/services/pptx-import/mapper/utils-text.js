@@ -19,8 +19,15 @@ function ptToCanvasPx(pt, scale = { x: 1, y: 1 }) {
   return roundTenth(size * axisY)
 }
 
+function stripHtmlTags(html) {
+  return String(html || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 function plainText(html) {
-  return sanitizeHtml(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+  return stripHtmlTags(sanitizeHtml(html))
 }
 
 function normalizeFontSize(value) {
@@ -31,22 +38,24 @@ function normalizeFontSize(value) {
 function normalizeFontFamily(value) {
   const raw = String(value || '').trim()
   if (!raw) return undefined
-  if ([...raw].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return undefined
+  if ([...raw].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127))
+    return undefined
   if (/[;:()\\/]/.test(raw)) return undefined
   if (/\/\*|\*\/|url|import|expression|javascript|behavior|binding/i.test(raw)) return undefined
-  const family = raw
-    .split(',')[0]
-    .replace(/["']/g, '')
-    .trim()
+  const family = raw.split(',')[0].replace(/["']/g, '').trim()
   if (!family || !/^[a-zA-Z0-9 _.-]+$/.test(family)) return undefined
   return family
 }
 
 function buildBaseTextStyle(element = {}) {
   const style = {}
-  const align = normalizeAlign(String(element.textAlign || element.align || element.paragraphAlign || '').toLowerCase())
+  const align = normalizeAlign(
+    String(element.textAlign || element.align || element.paragraphAlign || '').toLowerCase()
+  )
   const fontSize = normalizeFontSize(element.fontSize || element.fontSz)
-  const fontFamily = normalizeFontFamily(element.fontFamily || element.fontFace || element.font || element.fontName)
+  const fontFamily = normalizeFontFamily(
+    element.fontFamily || element.fontFace || element.font || element.fontName
+  )
   const color = element.textColor || element.fontColor || element.color
 
   if (align) style.align = align
@@ -69,12 +78,17 @@ function applyTextStyle(metadata, style) {
 
 function visibleTextLength(node) {
   if (!node) return 0
-  if (node.type === 'text') return String(node.text || '').replace(/\s+/g, ' ').trim().length
+  if (node.type === 'text')
+    return String(node.text || '')
+      .replace(/\s+/g, ' ')
+      .trim().length
   return (node.children || []).reduce((sum, child) => sum + visibleTextLength(child), 0)
 }
 
 function hasDominantTextStyleChange(nextStyle, inheritedStyle) {
-  return ['fontSize', 'fontFace', 'color'].some((key) => nextStyle?.[key] && nextStyle[key] !== inheritedStyle?.[key])
+  return ['fontSize', 'fontFace', 'color'].some(
+    (key) => nextStyle?.[key] && nextStyle[key] !== inheritedStyle?.[key]
+  )
 }
 
 function dominantTextStyleTuple(style = {}) {
@@ -88,9 +102,11 @@ function dominantTextStyleTuple(style = {}) {
 function hasSameDominantTextStyle(actualStyle, expectedStyle) {
   const actual = dominantTextStyleTuple(actualStyle)
   const expected = dominantTextStyleTuple(expectedStyle)
-  return actual.fontSize === expected.fontSize
-    && actual.fontFace === expected.fontFace
-    && actual.color === expected.color
+  return (
+    actual.fontSize === expected.fontSize &&
+    actual.fontFace === expected.fontFace &&
+    actual.color === expected.color
+  )
 }
 
 function nodeStyleDeclares(node, prop) {
@@ -121,25 +137,35 @@ function visibleTextUsesStyle(node, inheritedStyle, expectedStyle) {
   if (node.type === 'text') {
     return !visibleTextLength(node) || hasSameDominantTextStyle(inheritedStyle, expectedStyle)
   }
-  const nextStyle = node.type === 'element' ? mergeInlineStyleInPt(inheritedStyle, node) : inheritedStyle
-  return (node.children || []).every((child) => visibleTextUsesStyle(child, nextStyle, expectedStyle))
+  const nextStyle =
+    node.type === 'element' ? mergeInlineStyleInPt(inheritedStyle, node) : inheritedStyle
+  return (node.children || []).every((child) =>
+    visibleTextUsesStyle(child, nextStyle, expectedStyle)
+  )
 }
 
 function extractTextMetadata(html, element = {}, scale = { x: 1, y: 1 }) {
   const baseStyle = buildBaseTextStyle(element)
   const fallback = {}
   applyTextStyle(fallback, baseStyle)
+  if (!html) {
+    if (fallback.fontSize != null) fallback.fontSize = ptToCanvasPx(fallback.fontSize, scale)
+    return fallback
+  }
 
   const runs = []
   const walk = (node, inheritedStyle) => {
     if (!node) return
     if (node.type === 'text') {
-      const text = String(node.text || '').replace(/\s+/g, ' ').trim()
+      const text = String(node.text || '')
+        .replace(/\s+/g, ' ')
+        .trim()
       if (text) runs.push({ text, style: inheritedStyle })
       return
     }
 
-    const nextStyle = node.type === 'element' ? mergeInlineStyleInPt(inheritedStyle, node) : inheritedStyle
+    const nextStyle =
+      node.type === 'element' ? mergeInlineStyleInPt(inheritedStyle, node) : inheritedStyle
     if (node.type === 'element' && hasDominantTextStyleChange(nextStyle, inheritedStyle)) {
       const length = visibleTextLength(node)
       if (length && visibleTextUsesStyle(node, inheritedStyle, nextStyle)) {
@@ -153,8 +179,10 @@ function extractTextMetadata(html, element = {}, scale = { x: 1, y: 1 }) {
 
   const metadata = {}
   if (runs.length) {
-    const dominant = runs.reduce((winner, candidate) =>
-      candidate.text.length > winner.text.length ? candidate : winner, runs[0])
+    const dominant = runs.reduce(
+      (winner, candidate) => (candidate.text.length > winner.text.length ? candidate : winner),
+      runs[0]
+    )
     applyTextStyle(metadata, dominant.style)
   }
   const result = { ...fallback, ...metadata }
@@ -172,10 +200,15 @@ function normalizeImportedRichTextHtml(html) {
       .filter(Boolean)
       .map((part) => {
         const [rawProp, ...rest] = part.split(':')
-        const prop = String(rawProp || '').trim().toLowerCase()
+        const prop = String(rawProp || '')
+          .trim()
+          .toLowerCase()
         if (prop === 'font-size') return null
         if (prop !== 'font-family') return part
-        const family = rest.join(':').trim().replace(/^[A-Z]{6}\+/i, '')
+        const family = rest
+          .join(':')
+          .trim()
+          .replace(/^[A-Z]{6}\+/i, '')
         if (/^URW DIN SemiCond(?: Bold)?$/i.test(family)) {
           return 'font-family: Arial Narrow, Arial, sans-serif'
         }
@@ -206,10 +239,14 @@ function computeFitFontSizePx(box = {}, metadata = {}, extra = {}) {
   // height * 0.38 heuristic halved valid single-line titles and footer fields.
   const heightLimit = height / 1.2
   const textLength = Number(extra.textLength)
-  const widthLimit = Number.isFinite(width) && textLength > 0 && textLength <= 3
-    ? width / (textLength * 0.6)
-    : source
-  return Math.max(readableMin, Math.min(source, Math.round(Math.min(heightLimit, widthLimit) * 10) / 10))
+  const widthLimit =
+    Number.isFinite(width) && textLength > 0 && textLength <= 3
+      ? width / (textLength * 0.6)
+      : source
+  return Math.max(
+    readableMin,
+    Math.min(source, Math.round(Math.min(heightLimit, widthLimit) * 10) / 10)
+  )
 }
 
 function extractTextInsetsWithScale(element = {}, scale = { x: 1, y: 1 }, box = {}) {
@@ -222,10 +259,26 @@ function extractTextInsetsWithScale(element = {}, scale = { x: 1, y: 1 }, box = 
     const px = roundTenth(Math.max(0, raw) * axis)
     return Math.min(px, max)
   }
-  const left = toPx(element.insetLeft ?? element.marginLeft ?? element.lIns ?? element.insetL, scale.x, box.width)
-  const right = toPx(element.insetRight ?? element.marginRight ?? element.rIns ?? element.insetR, scale.x, box.width)
-  const top = toPx(element.insetTop ?? element.marginTop ?? element.tIns ?? element.insetT, scale.y, box.height)
-  const bottom = toPx(element.insetBottom ?? element.marginBottom ?? element.bIns ?? element.insetB, scale.y, box.height)
+  const left = toPx(
+    element.insetLeft ?? element.marginLeft ?? element.lIns ?? element.insetL,
+    scale.x,
+    box.width
+  )
+  const right = toPx(
+    element.insetRight ?? element.marginRight ?? element.rIns ?? element.insetR,
+    scale.x,
+    box.width
+  )
+  const top = toPx(
+    element.insetTop ?? element.marginTop ?? element.tIns ?? element.insetT,
+    scale.y,
+    box.height
+  )
+  const bottom = toPx(
+    element.insetBottom ?? element.marginBottom ?? element.bIns ?? element.insetB,
+    scale.y,
+    box.height
+  )
   if (![left, right, top, bottom].some((value) => value != null)) {
     return {
       left: toPx(7.2, scale.x, box.width),
@@ -265,4 +318,5 @@ module.exports = {
   normalizeImportedRichTextHtml,
   plainText,
   ptToCanvasPx,
+  stripHtmlTags,
 }

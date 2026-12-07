@@ -1,6 +1,7 @@
 const {
   cloneTextData,
   cloneOwnedTextData,
+  isOwnedTextData,
   validateOwnedTextProperties,
   normalizeTextProperties,
   TEXT_PROPERTY_SCOPES,
@@ -39,7 +40,7 @@ const SCOPE_ORDERS = { body: BODY_ORDER, run: RUN_ORDER, paragraph: PARAGRAPH_OR
 const SCOPE_ENVELOPE_PROPERTY = Object.fromEntries(
   Object.entries(TEXT_PROPERTY_SCOPES).map(([scope, names]) => [
     scope,
-    names.reduce((longest, name) => name.length > longest.length ? name : longest),
+    names.reduce((longest, name) => (name.length > longest.length ? name : longest)),
   ])
 )
 const KINDS = new Set([...BODY_ORDER, ...PARAGRAPH_ORDER, ...RUN_ORDER])
@@ -99,81 +100,85 @@ const fontSet = (v) =>
         ([key, face]) => /^[A-Z][a-z]{3}$/.test(key) && string(face) && !face.startsWith('+')
       ),
   })
-function validate(input) {
-  if (
-    !record(
-      input,
+const validatedOwnedEntries = new WeakSet()
+const validatedOwnedThemes = new WeakSet()
+const VALID_ENVELOPE_KEYS = new Set(['property', 'scope', 'layers', 'theme'])
+const THEME_FIELDS = {
+  id,
+  source,
+  colors: (c) =>
+    c &&
+    typeof c === 'object' &&
+    !Array.isArray(c) &&
+    Object.entries(c).every(
+      ([k, v]) =>
+        /^(dk[12]|lt[12]|accent[1-6]|hlink|folHlink)$/.test(k) &&
+        typeof v === 'string' &&
+        /^[\da-fA-F]{6}$/.test(v)
+    ),
+  colorAlpha: (c) =>
+    c &&
+    typeof c === 'object' &&
+    !Array.isArray(c) &&
+    Object.entries(c).every(
+      ([k, v]) =>
+        /^(dk[12]|lt[12]|accent[1-6]|hlink|folHlink)$/.test(k) &&
+        Number.isFinite(v) &&
+        v >= 0 &&
+        v <= 1
+    ),
+  colorMap: (m) =>
+    m &&
+    typeof m === 'object' &&
+    !Array.isArray(m) &&
+    Object.entries(m).every(
+      ([k, v]) =>
+        /^(bg[12]|tx[12]|accent[1-6]|hlink|folHlink)$/.test(k) &&
+        /^(dk[12]|lt[12]|accent[1-6]|hlink|folHlink)$/.test(v)
+    ),
+  fonts: (f) => record(f, { major: fontSet, minor: fontSet }),
+}
+const ENTRY_FIELDS = {
+  id,
+  kind: (v) => KINDS.has(v),
+  source,
+  properties,
+  placeholder,
+  level: (n) => integer(n, 0, 8),
+  category: (v) => v === 'title' || v === 'body' || v === 'other',
+}
+const INPUT_FIELDS = {
+  property: string,
+  scope: (s) => Object.hasOwn(TEXT_PROPERTY_SCOPES, s),
+  layers: (v) =>
+    record(
+      v,
       {
-        property: string,
-        scope: (s) => Object.hasOwn(TEXT_PROPERTY_SCOPES, s),
-        layers: (v) =>
-          record(
-            v,
-            {
-              target: (t) => record(t, { level: (n) => integer(n, 0, 8), placeholder }),
-              entries: (e) => Array.isArray(e) && e.length <= 4096,
-            },
-            ['target', 'entries']
-          ),
-        theme: (t) =>
-          record(
-            t,
-            {
-              id,
-              source,
-              colors: (c) =>
-                c &&
-                typeof c === 'object' &&
-                !Array.isArray(c) &&
-                Object.entries(c).every(
-                  ([k, v]) =>
-                    /^(dk[12]|lt[12]|accent[1-6]|hlink|folHlink)$/.test(k) &&
-                    typeof v === 'string' &&
-                    /^[\da-fA-F]{6}$/.test(v)
-                ),
-              colorAlpha: (c) =>
-                c && typeof c === 'object' && !Array.isArray(c) &&
-                Object.entries(c).every(([k, v]) =>
-                  /^(dk[12]|lt[12]|accent[1-6]|hlink|folHlink)$/.test(k) &&
-                  Number.isFinite(v) && v >= 0 && v <= 1
-                ),
-              colorMap: (m) =>
-                m &&
-                typeof m === 'object' &&
-                !Array.isArray(m) &&
-                Object.entries(m).every(
-                  ([k, v]) =>
-                    /^(bg[12]|tx[12]|accent[1-6]|hlink|folHlink)$/.test(k) &&
-                    /^(dk[12]|lt[12]|accent[1-6]|hlink|folHlink)$/.test(v)
-                ),
-              fonts: (f) => record(f, { major: fontSet, minor: fontSet }),
-            },
-            ['id', 'source']
-          ),
+        target: (t) => record(t, { level: (n) => integer(n, 0, 8), placeholder }),
+        entries: (e) => Array.isArray(e) && e.length <= 4096,
       },
-      ['property', 'layers']
-    )
-  )
-    fail('input')
+      ['target', 'entries']
+    ),
+  theme: (t) => {
+    if (validatedOwnedThemes.has(t)) return true
+    if (!record(t, THEME_FIELDS, ['id', 'source'])) return false
+    if (isOwnedTextData(t)) validatedOwnedThemes.add(t)
+    return true
+  },
+}
+function validate(input) {
+  if (!record(input, INPUT_FIELDS, ['property', 'layers'])) fail('input')
   const ids = new Set()
-  for (const entry of input.layers.entries) {
+  const entries = input.layers.entries
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i]
     if (
-      !record(
-        entry,
-        {
-          id,
-          kind: (v) => KINDS.has(v),
-          source,
-          properties,
-          placeholder,
-          level: (n) => integer(n, 0, 8),
-          category: (v) => ['title', 'body', 'other'].includes(v),
-        },
-        ['id', 'kind', 'source', 'properties']
-      ) ||
+      (!validatedOwnedEntries.has(entry) &&
+        !record(entry, ENTRY_FIELDS, ['id', 'kind', 'source', 'properties'])) ||
       ids.has(entry.id)
     )
       fail('layer or duplicate ID')
+    if (isOwnedTextData(entry)) validatedOwnedEntries.add(entry)
     ids.add(entry.id)
   }
   if (input.theme && ids.has(input.theme.id)) fail('duplicate theme ID')
@@ -245,11 +250,15 @@ const toLinearRgb = (channel) =>
 const fromLinearRgb = (channel) =>
   channel <= 0.0031308 ? channel * 12.92 : 1.055 * channel ** (1 / 2.4) - 0.055
 function resolveColor(value, theme, dependencies, linearTintShade = false) {
-  let hex = value.value, alpha = 1
+  let hex = value.value,
+    alpha = 1
   // Reuse the DrawingML preset vocabulary/RGB authority, then apply the same
   // ordered text transforms as sRGB and theme colors. Source remains typed.
   if (value.kind === 'preset')
-    hex = require('./pptx-geometry-color').resolveGeometryColorPaint({ kind: 'preset', value: value.value }).rgb
+    hex = require('./pptx-geometry-color').resolveGeometryColorPaint({
+      kind: 'preset',
+      value: value.value,
+    }).rgb
   if (value.kind === 'scheme') {
     if (theme) dependencies.push(theme.id)
     const slot = theme?.colorMap?.[value.value] ?? value.value
@@ -302,7 +311,9 @@ function resolveFontTypeface(value, theme, dependencies = []) {
 }
 function resolveValue(property, value, theme, dependencies) {
   if (property === 'highlight')
-    return value.kind === 'none' ? { value: { kind: 'none' }, reason: null } : resolveColor(value, theme, dependencies)
+    return value.kind === 'none'
+      ? { value: { kind: 'none' }, reason: null }
+      : resolveColor(value, theme, dependencies)
   if (['bulletFont', 'bulletColor', 'bulletSize'].includes(property) && value === 'text')
     return { value: null, reason: 'requires-bullet-run-style' }
   if (['color', 'bulletColor'].includes(property) && value !== 'text')
@@ -358,7 +369,8 @@ function candidateGroups({ layers }, order, { layout, masterType }) {
     .sort((a, b) => a.rank - b.rank || a.entry.id.localeCompare(b.entry.id, 'en'))
   const groups = []
   for (let index = 0; index < candidates.length;) {
-    const rank = candidates[index].rank, entries = []
+    const rank = candidates[index].rank,
+      entries = []
     while (index < candidates.length && candidates[index].rank === rank)
       entries.push(candidates[index++].entry)
     const kind = entries[0].kind
@@ -380,7 +392,10 @@ function resolvePropertyCore(property, { theme }, groups) {
     unsupportedReason: 'property-not-defined',
   }
   for (const { entries: group, dependencies, restricted } of groups) {
-    if (restricted && !['fontLatin', 'fontEastAsian', 'fontComplexScript', 'color'].includes(property))
+    if (
+      restricted &&
+      !['fontLatin', 'fontEastAsian', 'fontComplexScript', 'color'].includes(property)
+    )
       continue
     for (const entry of dependencies)
       if (!result.dependencyIds.includes(entry.id)) result.dependencyIds.push(entry.id)
@@ -434,13 +449,22 @@ function detachResult(value) {
   if (Array.isArray(value)) return value.map(detachResult)
   return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, detachResult(child)]))
 }
-function resolveProperties(input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input) ||
-      Object.getPrototypeOf(input) !== Object.prototype || Object.hasOwn(input, 'property'))
+function resolvePropertiesOwned(input) {
+  if (
+    !input ||
+    typeof input !== 'object' ||
+    Array.isArray(input) ||
+    Object.getPrototypeOf(input) !== Object.prototype ||
+    Object.hasOwn(input, 'property')
+  )
     fail('input')
   const scope = Object.getOwnPropertyDescriptor(input, 'scope')
-  if (!scope?.enumerable || !Object.hasOwn(scope, 'value') ||
-      typeof scope.value !== 'string' || !Object.hasOwn(TEXT_PROPERTY_SCOPES, scope.value))
+  if (
+    !scope?.enumerable ||
+    !Object.hasOwn(scope, 'value') ||
+    typeof scope.value !== 'string' ||
+    !Object.hasOwn(TEXT_PROPERTY_SCOPES, scope.value)
+  )
     fail('input')
   // Preserve every descriptor for cloneTextData to reject unsafe JSON without
   // invoking accessors. The longest property recreates the strictest original
@@ -453,9 +477,11 @@ function resolveProperties(input) {
   const data = cloneOwnedTextData(envelope)
   // Reject envelope extras even when the dependencies have a validation receipt;
   // the full clone above always charges the original root budget.
-  if (Object.keys(data).some((key) => !['property', 'scope', 'layers', 'theme'].includes(key)))
-    fail('input')
-  return detachResult(resolveValidatedProperties(validatedComposition(data)))
+  if (Object.keys(data).some((key) => !VALID_ENVELOPE_KEYS.has(key))) fail('input')
+  return resolveValidatedProperties(validatedComposition(data))
+}
+function resolveProperties(input) {
+  return detachResult(resolvePropertiesOwned(input))
 }
 function validatedComposition(data) {
   const cached = validationReceipts.get(data.layers)
@@ -463,8 +489,10 @@ function validatedComposition(data) {
   if (hit) return hit
   validate(data)
   const receipt = { layers: data.layers, theme: data.theme, scope: data.scope }
-  validationReceipts.set(data.layers,
-    [...(cached ?? []).filter((entry) => entry.scope !== data.scope), receipt])
+  validationReceipts.set(data.layers, [
+    ...(cached ?? []).filter((entry) => entry.scope !== data.scope),
+    receipt,
+  ])
   return receipt
 }
 // Private: the sole caller supplies an explicit successful validation receipt,
@@ -487,4 +515,10 @@ function resolveRgbPaint(input) {
   // existing text property contract retains its previously tested mode.
   return resolveColor(color, undefined, [], true).value
 }
-module.exports = { resolveProperty, resolveProperties, resolveRgbPaint, resolveFontTypeface }
+module.exports = {
+  resolveProperty,
+  resolveProperties,
+  resolvePropertiesOwned,
+  resolveRgbPaint,
+  resolveFontTypeface,
+}

@@ -42,81 +42,220 @@ const ID_FIELDS = new Set([
   'bindingId',
 ])
 
-function compactSemanticGraph(document) {
-  if (!document || document.schemaVersion === 3) return document
-  const candidate = JSON.parse(JSON.stringify(document))
+const PART_FIELDS = new Set([
+  'partUri',
+  'part',
+  'ownerPartUri',
+  'targetPartUri',
+  'fromPartUri',
+  'toPartUri',
+  'hostSlidePartUri',
+  'relationshipChain',
+])
 
-  // 1. Scopes
-  const contexts = Object.values(candidate.styles || {})
-    .filter((v) => v.kind === 'text-context')
-    .map((v) => v.payload)
+const DICTIONARY_FIELDS = new Set(['definitions', 'instances', 'styles', 'components'])
+const RECORD_ID_RE = /^record-(0|[1-9]\d*)$/
+const SOURCE_IDENTITY_RE = /^(ppt\/[^#]+)#([^:]+):(.+)$/
+const TEXT_CONTEXT_IDENTITY_RE = /^text-context:(ppt\/[^#]+)#([^:]+):(.+)$/
 
-  for (const p of contexts) {
-    function* sets() {
-      yield p.body
-      for (const para of p.paragraphs || []) {
-        yield para.paragraph
-        yield para.run
-        for (const r of para.runs || []) yield r.layers
+function cloneJsonPlainSync(value) {
+  if (value === null || typeof value === 'boolean' || typeof value === 'string') return value
+  if (typeof value === 'number') return Number.isFinite(value) ? (value === 0 ? 0 : value) : null
+  if (typeof value === 'bigint') throw new TypeError('Do not know how to serialize a BigInt')
+  if (typeof value !== 'object') return undefined
+  const isArr = Array.isArray(value)
+  const proto = Object.getPrototypeOf(value)
+  if (
+    (!isArr && proto !== Object.prototype && proto !== null) ||
+    Object.hasOwn(value, 'toJSON') ||
+    typeof Object.prototype.toJSON === 'function' ||
+    typeof Array.prototype.toJSON === 'function'
+  ) {
+    const json = JSON.stringify(value)
+    return json === undefined ? undefined : JSON.parse(json)
+  }
+  if (isArr) {
+    const len = value.length
+    const out = new Array(len)
+    for (let i = 0; i < len; i++) {
+      const item = value[i]
+      if (item === undefined || typeof item === 'function' || typeof item === 'symbol') {
+        out[i] = null
+      } else {
+        const cloned = cloneJsonPlainSync(item)
+        out[i] = cloned === undefined ? null : cloned
       }
     }
-    for (const s of sets()) {
-      if (s?.entries) s.entries = s.entries.map((x) => p.declarations[x] ?? x)
-    }
-    delete p.declarations
+    return out
   }
+  const keys = Object.keys(value)
+  const out = {}
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i]
+    const v = value[k]
+    if (v === undefined || typeof v === 'function' || typeof v === 'symbol') continue
+    const cloned = cloneJsonPlainSync(v)
+    if (cloned === undefined) continue
+    if (k === '__proto__') {
+      Object.defineProperty(out, k, {
+        value: cloned,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      })
+    } else {
+      out[k] = cloned
+    }
+  }
+  return out
+}
 
-  const scopes = []
-  const scopeIds = new Map()
-  function scope(entries) {
-    let parent = null
-    for (let index = entries.length - 1; index >= 0; index--) {
-      const key = JSON.stringify([entries[index], parent])
-      if (!scopeIds.has(key)) {
-        scopeIds.set(key, scopes.length)
-        scopes.push({ declaration: entries[index], parent })
+async function cloneJsonPlainAsync(value, maybeYield, signal, depth = 0) {
+  if (value === null || typeof value === 'boolean' || typeof value === 'string') return value
+  if (typeof value === 'number') return Number.isFinite(value) ? (value === 0 ? 0 : value) : null
+  if (typeof value === 'bigint') throw new TypeError('Do not know how to serialize a BigInt')
+  if (typeof value !== 'object') return undefined
+  const isArr = Array.isArray(value)
+  const proto = Object.getPrototypeOf(value)
+  if (
+    (!isArr && proto !== Object.prototype && proto !== null) ||
+    Object.hasOwn(value, 'toJSON') ||
+    typeof Object.prototype.toJSON === 'function' ||
+    typeof Array.prototype.toJSON === 'function'
+  ) {
+    const json = JSON.stringify(value)
+    return json === undefined ? undefined : JSON.parse(json)
+  }
+  if (depth >= 4) return cloneJsonPlainSync(value)
+  if (isArr) {
+    const len = value.length
+    const out = new Array(len)
+    for (let i = 0; i < len; i++) {
+      if (maybeYield && (i & 31) === 0) await maybeYield(signal)
+      const item = value[i]
+      if (item === undefined || typeof item === 'function' || typeof item === 'symbol') {
+        out[i] = null
+      } else {
+        const cloned = await cloneJsonPlainAsync(item, maybeYield, signal, depth + 1)
+        out[i] = cloned === undefined ? null : cloned
       }
-      parent = scopeIds.get(key)
     }
-    return parent
+    return out
   }
-
-  for (const p of contexts) {
-    const ss = [p.body]
-    for (const para of p.paragraphs || []) {
-      ss.push(para.paragraph, para.run)
-      for (const r of para.runs || []) ss.push(r.layers)
+  const keys = Object.keys(value)
+  const out = {}
+  for (let i = 0; i < keys.length; i++) {
+    if (maybeYield && (i & 31) === 0) await maybeYield(signal)
+    const k = keys[i]
+    const v = value[k]
+    if (v === undefined || typeof v === 'function' || typeof v === 'symbol') continue
+    const cloned = await cloneJsonPlainAsync(v, maybeYield, signal, depth + 1)
+    if (cloned === undefined) continue
+    if (k === '__proto__') {
+      Object.defineProperty(out, k, {
+        value: cloned,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      })
+    } else {
+      out[k] = cloned
     }
-    for (const s of ss) {
-      if (s) {
-        s.scope = scope(s.entries)
-        delete s.entries
+  }
+  return out
+}
+
+function internScopeEntries(entries, scopes, scopeIds) {
+  let parent = null
+  for (let index = entries.length - 1; index >= 0; index--) {
+    const entry = entries[index]
+    const key =
+      typeof entry === 'string' ? `${parent}:s:${entry}` : `${parent}:o:${JSON.stringify(entry)}`
+    let id = scopeIds.get(key)
+    if (id === undefined) {
+      id = scopes.length
+      scopeIds.set(key, id)
+      scopes.push({ declaration: entry, parent })
+    }
+    parent = id
+  }
+  return parent
+}
+
+function compactContextScopes(p, scopes, scopeIds) {
+  const declarations = p.declarations
+  const usedDecls = new Set()
+  const processSet = (s) => {
+    if (!s) return
+    let entries = s.entries
+    if (entries && declarations) {
+      const resolved = new Array(entries.length)
+      for (let i = 0; i < entries.length; i++) {
+        const x = entries[i]
+        const decl = Object.hasOwn(declarations, x) ? declarations[x] : x
+        if (decl && typeof decl === 'object') {
+          if (usedDecls.has(x)) {
+            resolved[i] = cloneJsonPlainSync(decl)
+          } else {
+            usedDecls.add(x)
+            resolved[i] = decl
+          }
+        } else {
+          resolved[i] = decl
+        }
       }
+      entries = resolved
     }
+    s.scope = internScopeEntries(entries, scopes, scopeIds)
+    delete s.entries
   }
-  candidate.declarationScopes = scopes
+  processSet(p.body)
+  const paragraphs = p.paragraphs || []
+  for (let i = 0; i < paragraphs.length; i++) {
+    const para = paragraphs[i]
+    processSet(para.paragraph)
+    processSet(para.run)
+    const runs = para.runs || []
+    for (let j = 0; j < runs.length; j++) processSet(runs[j].layers)
+  }
+  delete p.declarations
+}
 
-  // 2. Parts & Locations
+function createLocatorState(candidate) {
   const parts = []
   const partIds = new Map()
   function part(uri, h) {
     const key = `${uri}|${h}`
-    if (!partIds.has(key)) {
-      partIds.set(key, parts.length)
+    let id = partIds.get(key)
+    if (id === undefined) {
+      id = parts.length
+      partIds.set(key, id)
       parts.push({ partUri: uri, preconditionHash: h })
     }
-    return partIds.get(key)
+    return id
   }
 
   const sources = []
   const sourceIds = new Map()
   function loc(uri, h, path, extras = null) {
-    const key = JSON.stringify([uri, h, path, extras])
-    if (!sourceIds.has(key)) {
-      sourceIds.set(key, sources.length)
+    let pathKey
+    if (path === undefined) {
+      pathKey = 'u'
+    } else if (Array.isArray(path) && path.every((n) => typeof n === 'number')) {
+      pathKey = `a:${path.join(',')}`
+    } else {
+      pathKey = `j:${JSON.stringify(path)}`
+    }
+    const extrasKey =
+      extras === null ? 'n' : Object.keys(extras).length === 0 ? 'e' : `j:${JSON.stringify(extras)}`
+    const key = `${uri.length}:${uri}|${h.length}:${h}|${pathKey}|${extrasKey}`
+    let id = sourceIds.get(key)
+    if (id === undefined) {
+      id = sources.length
+      sourceIds.set(key, id)
       sources.push({ part: part(uri, h), path, ...(extras || {}) })
     }
-    return { sourceId: sourceIds.get(key) }
+    return { sourceId: id }
   }
 
   const hashes = new Map()
@@ -125,29 +264,251 @@ function compactSemanticGraph(document) {
       hashes.set(v.source.partUri, v.source.preconditionHash)
     }
   }
+  return { parts, sources, hashes, loc }
+}
 
-  function transformLocators(x, owner = null) {
-    if (!x || typeof x !== 'object') return x
-    if (Array.isArray(x)) return x.map((v) => transformLocators(v, owner))
-    const keys = Object.keys(x)
-    if (keys.length === 3 && 'partUri' in x && 'preconditionHash' in x && 'componentLocator' in x) {
-      const l = x.componentLocator
-      const { path, preconditionHash: _preconditionHash, ...extras } = l
-      return loc(x.partUri, x.preconditionHash, path, extras)
+function transformLocatorsSync(x, owner, hashes, loc) {
+  if (!x || typeof x !== 'object') return x
+  if (Array.isArray(x)) {
+    for (let i = 0; i < x.length; i++) {
+      const item = x[i]
+      const next = transformLocatorsSync(item, owner, hashes, loc)
+      if (next !== item) x[i] = next
     }
-    if (keys.length === 2 && 'part' in x && 'path' in x && hashes.has(x.part)) {
-      return { textSourceId: loc(x.part, hashes.get(x.part), sourcePath(x)).sourceId }
+    return x
+  }
+  const keys = Object.keys(x)
+  if (
+    keys.length === 3 &&
+    Object.hasOwn(x, 'partUri') &&
+    Object.hasOwn(x, 'preconditionHash') &&
+    Object.hasOwn(x, 'componentLocator')
+  ) {
+    const { path, preconditionHash: _preconditionHash, ...extras } = x.componentLocator
+    return loc(x.partUri, x.preconditionHash, path, extras)
+  }
+  if (
+    keys.length === 2 &&
+    Object.hasOwn(x, 'part') &&
+    Object.hasOwn(x, 'path') &&
+    hashes.has(x.part)
+  ) {
+    return { textSourceId: loc(x.part, hashes.get(x.part), sourcePath(x)).sourceId }
+  }
+  if (
+    keys.length === 2 &&
+    Object.hasOwn(x, 'path') &&
+    Object.hasOwn(x, 'preconditionHash') &&
+    owner
+  ) {
+    return { locatorId: loc(owner, x.preconditionHash, x.path).sourceId }
+  }
+  const own = (x.source && typeof x.source === 'object' && x.source.partUri) || owner
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i]
+    const v = x[k]
+    const next = transformLocatorsSync(v, own, hashes, loc)
+    if (next !== v) x[k] = next
+  }
+  return x
+}
+
+function lexicalSync(x, lex, lexids) {
+  if (!x || typeof x !== 'object') return x
+  if (Array.isArray(x)) {
+    for (let i = 0; i < x.length; i++) {
+      const item = x[i]
+      const next = lexicalSync(item, lex, lexids)
+      if (next !== item) x[i] = next
     }
-    if (keys.length === 2 && 'path' in x && 'preconditionHash' in x && owner) {
-      return { locatorId: loc(owner, x.preconditionHash, x.path).sourceId }
+    return x
+  }
+  const keys = Object.keys(x)
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i]
+    const v = x[k]
+    if (PROPERTY_FIELDS.has(k) && v && typeof v === 'object' && !Array.isArray(v)) {
+      const json = JSON.stringify(v)
+      if (json.length > 15) {
+        const key = `${k}|${json}`
+        let id = lexids.get(key)
+        if (id === undefined) {
+          id = lex.length
+          lexids.set(key, id)
+          lex.push({ kind: k, value: v })
+        }
+        x[k] = { valueId: id }
+        continue
+      }
     }
-    const own = (x.source && typeof x.source === 'object' && x.source.partUri) || owner
+    const next = lexicalSync(v, lex, lexids)
+    if (next !== v) x[k] = next
+  }
+  return x
+}
+
+function relationsSync(x, relationrecords, relationids) {
+  if (!x || typeof x !== 'object') return x
+  if (Array.isArray(x)) {
+    for (let i = 0; i < x.length; i++) {
+      const item = x[i]
+      const next = relationsSync(item, relationrecords, relationids)
+      if (next !== item) x[i] = next
+    }
+    return x
+  }
+  const keys = Object.keys(x)
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i]
+    const v = x[k]
+    if ((k === 'edges' || k === 'relationships') && Array.isArray(v)) {
+      for (let j = 0; j < v.length; j++) {
+        const edge = v[j]
+        const key = `${k}|${JSON.stringify(edge)}`
+        let id = relationids.get(key)
+        if (id === undefined) {
+          id = relationrecords.length
+          relationids.set(key, id)
+          relationrecords.push({ kind: k, value: edge })
+        }
+        v[j] = id
+      }
+    } else {
+      const next = relationsSync(v, relationrecords, relationids)
+      if (next !== v) x[k] = next
+    }
+  }
+  return x
+}
+
+function partstringsSync(x, field, partref) {
+  if (typeof x === 'string' && PART_FIELDS.has(field) && x.startsWith('ppt/') && !x.includes('#')) {
+    return partref(x)
+  }
+  if (!x || typeof x !== 'object') return x
+  if (Array.isArray(x)) {
+    for (let i = 0; i < x.length; i++) {
+      const item = x[i]
+      const next = partstringsSync(item, field, partref)
+      if (next !== item) x[i] = next
+    }
+    return x
+  }
+  const keys = Object.keys(x)
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i]
+    if (k === 'sourceSlides') continue
+    const v = x[k]
+    const next = partstringsSync(v, k, partref)
+    if (next !== v) x[k] = next
+  }
+  return x
+}
+
+function idsTransformSync(x, field, identity) {
+  if (ID_FIELDS.has(field) && typeof x === 'string') return identity(x)
+  if (!x || typeof x !== 'object') return x
+  if (Array.isArray(x)) {
+    const itemField = ID_FIELDS.has(field) ? field : ''
+    for (let i = 0; i < x.length; i++) {
+      const item = x[i]
+      const next = idsTransformSync(item, itemField, identity)
+      if (next !== item) x[i] = next
+    }
+    return x
+  }
+  const keys = Object.keys(x)
+  if (DICTIONARY_FIELDS.has(field)) {
     const out = {}
-    for (const [k, v] of Object.entries(x)) out[k] = transformLocators(v, own)
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i]
+      const key = String(identity(k))
+      out[key] = idsTransformSync(x[k], k, identity)
+    }
     return out
   }
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i]
+    const v = x[k]
+    const next = idsTransformSync(v, k, identity)
+    if (next !== v) x[k] = next
+  }
+  return x
+}
 
-  let transformed = transformLocators(candidate)
+function compactIdentityEntry(s, partids2) {
+  if (typeof s === 'string') {
+    const m = s.match(SOURCE_IDENTITY_RE)
+    if (m && partids2.has(m[1])) return [partids2.get(m[1]), m[2], m[3]]
+    const tc = s.match(TEXT_CONTEXT_IDENTITY_RE)
+    if (tc && partids2.has(tc[1])) return [partids2.get(tc[1]), tc[2], tc[3], 'text-context']
+  }
+  return s
+}
+
+function resourceIndex(id) {
+  if (typeof id !== 'string' || !RECORD_ID_RE.test(id))
+    throw new TypeError('Invalid semantic graph resource identity')
+  const index = Number(id.slice(7))
+  if (!Number.isSafeInteger(index) || index < 0)
+    throw new TypeError('Invalid semantic graph resource identity')
+  return index
+}
+
+function compactPoolRecord(rid, rec, idCandidate, font_descriptors, font_desc_map) {
+  if (rec.kind === 'font') {
+    const { source, id, ...desc } = rec.value
+    const sortedDesc = Object.fromEntries(
+      Object.keys(desc)
+        .sort()
+        .map((k) => [k, desc[k]])
+    )
+    const key = JSON.stringify(sortedDesc)
+    let descId = font_desc_map.get(key)
+    if (descId === undefined) {
+      descId = font_descriptors.length
+      font_desc_map.set(key, descId)
+      font_descriptors.push(sortedDesc)
+    }
+    return {
+      kind: 'font',
+      value: {
+        ...(id === undefined ? {} : { id }),
+        source,
+        descriptorId: descId,
+      },
+    }
+  }
+  if (rec.kind === 'provenance') {
+    return {
+      kind: 'provenance',
+      value: Object.fromEntries(
+        Object.entries(rec.value).filter(([key, value]) => {
+          if (key !== 'preconditionHash') return true
+          const location = idCandidate.sourceLocations[rec.value.source?.textSourceId]
+          return idCandidate.sourceParts[location?.part]?.preconditionHash !== value
+        })
+      ),
+    }
+  }
+  return rec
+}
+
+function compactSemanticGraph(document) {
+  if (!document || document.schemaVersion === 3) return document
+  const candidate = cloneJsonPlainSync(document)
+
+  // 1. Scopes
+  const scopes = []
+  const scopeIds = new Map()
+  for (const style of Object.values(candidate.styles || {})) {
+    if (style.kind === 'text-context') compactContextScopes(style.payload, scopes, scopeIds)
+  }
+  candidate.declarationScopes = scopes
+
+  // 2. Parts & Locations
+  const { parts, sources, hashes, loc } = createLocatorState(candidate)
+  const transformed = transformLocatorsSync(candidate, null, hashes, loc)
   transformed.sourceParts = parts
   transformed.sourceLocations = sources
 
@@ -220,7 +581,7 @@ function compactSemanticGraph(document) {
     if (style.kind !== 'text-context') continue
     const p = style.payload
     const shape = shapegraphs[p.shape]
-    p.provenance = shape.provenance
+    p.provenance = Array.isArray(shape.provenance) ? [...shape.provenance] : shape.provenance
     const value = { ...shape }
     delete value.provenance
     const key = JSON.stringify(value)
@@ -235,154 +596,54 @@ function compactSemanticGraph(document) {
   // 4. Lexical property values
   const lex = []
   const lexids = new Map()
-  function lexical(x) {
-    if (!x || typeof x !== 'object') return x
-    if (Array.isArray(x)) return x.map(lexical)
-    const result = {}
-    for (const [k, v] of Object.entries(x)) {
-      if (
-        PROPERTY_FIELDS.has(k) &&
-        v &&
-        typeof v === 'object' &&
-        !Array.isArray(v) &&
-        JSON.stringify(v).length > 15
-      ) {
-        const key = `${k}|${JSON.stringify(v)}`
-        if (!lexids.has(key)) {
-          lexids.set(key, lex.length)
-          lex.push({ kind: k, value: v })
-        }
-        result[k] = { valueId: lexids.get(key) }
-      } else {
-        result[k] = lexical(v)
-      }
-    }
-    return result
-  }
-
-  const lexcandidate = lexical(transformed)
+  const lexcandidate = lexicalSync(transformed, lex, lexids)
   lexcandidate.typedPropertyValues = lex
 
   // 5. Source relationships
   const relationrecords = []
   const relationids = new Map()
-  function relations(x) {
-    if (!x || typeof x !== 'object') return x
-    if (Array.isArray(x)) return x.map(relations)
-    const out = {}
-    for (const [k, v] of Object.entries(x)) {
-      if (['edges', 'relationships'].includes(k) && Array.isArray(v)) {
-        out[k] = v.map((edge) => {
-          const key = `${k}|${JSON.stringify(edge)}`
-          if (!relationids.has(key)) {
-            relationids.set(key, relationrecords.length)
-            relationrecords.push({ kind: k, value: edge })
-          }
-          return relationids.get(key)
-        })
-      } else {
-        out[k] = relations(v)
-      }
-    }
-    return out
-  }
-
-  const relcandidate = relations(lexcandidate)
+  const relcandidate = relationsSync(lexcandidate, relationrecords, relationids)
   relcandidate.sourceRelationships = relationrecords
 
   // 6. Part URIs
   const parts2 = []
   const partids2 = new Map()
   function partref(s) {
-    if (!partids2.has(s)) {
-      partids2.set(s, parts2.length)
+    let id = partids2.get(s)
+    if (id === undefined) {
+      id = parts2.length
+      partids2.set(s, id)
       parts2.push(s)
     }
-    return { partId: partids2.get(s) }
+    return { partId: id }
   }
-
-  const partFields = new Set([
-    'partUri',
-    'part',
-    'ownerPartUri',
-    'targetPartUri',
-    'fromPartUri',
-    'toPartUri',
-    'hostSlidePartUri',
-    'relationshipChain',
-  ])
-  function partstrings(x, field = '') {
-    if (
-      typeof x === 'string' &&
-      partFields.has(field) &&
-      x.startsWith('ppt/') &&
-      !x.includes('#')
-    ) {
-      return partref(x)
-    }
-    if (!x || typeof x !== 'object') return x
-    if (Array.isArray(x)) return x.map((value) => partstrings(value, field))
-    const out = {}
-    for (const [k, v] of Object.entries(x)) {
-      out[k] = k === 'sourceSlides' ? v : partstrings(v, k)
-    }
-    return out
-  }
-
-  const pc = partstrings(relcandidate)
+  const pc = partstringsSync(relcandidate, '', partref)
   pc.partUris = parts2
 
   // 7. Identity catalog
   const identities = []
   const identityids = new Map()
   function identity(s) {
-    if (!identityids.has(s)) {
-      identityids.set(s, identities.length)
+    let id = identityids.get(s)
+    if (id === undefined) {
+      id = identities.length
+      identityids.set(s, id)
       identities.push(s)
     }
-    return identityids.get(s)
+    return id
   }
+  const idCandidate = idsTransformSync(pc, '', identity)
 
-  function ids_transform(x, field = '') {
-    if (ID_FIELDS.has(field) && typeof x === 'string') return identity(x)
-    if (!x || typeof x !== 'object') return x
-    if (Array.isArray(x)) {
-      const itemField = ID_FIELDS.has(field) ? field : ''
-      return x.map((value) => ids_transform(value, itemField))
-    }
-    const out = {}
-    for (const [k, v] of Object.entries(x)) {
-      const dictionary = ['definitions', 'instances', 'styles', 'components'].includes(field)
-      const key = dictionary ? String(identity(k)) : k
-      out[key] = ids_transform(v, k)
-    }
-    return out
-  }
-
-  const idCandidate = ids_transform(pc)
-
-  // Structured compact sourceIdentities: [partId, role, id]
-  const compact_ids = []
-  for (const s of identities) {
-    const m = typeof s === 'string' ? s.match(/^(ppt\/[^#]+)#([^:]+):(.+)$/) : null
-    if (m && partids2.has(m[1])) {
-      compact_ids.push([partids2.get(m[1]), m[2], m[3]])
-    } else {
-      const tc = typeof s === 'string' ? s.match(/^text-context:(ppt\/[^#]+)#([^:]+):(.+)$/) : null
-      if (tc && partids2.has(tc[1])) {
-        compact_ids.push([partids2.get(tc[1]), tc[2], tc[3], 'text-context'])
-      } else {
-        compact_ids.push(s)
-      }
-    }
+  const compact_ids = new Array(identities.length)
+  for (let i = 0; i < identities.length; i++) {
+    compact_ids[i] = compactIdentityEntry(identities[i], partids2)
   }
 
   // 8. Font descriptors and provenance in pool
   const font_descriptors = []
   const font_desc_map = new Map()
-  for (const poolEntry of Object.values(idCandidate.styles || {}).filter(
-    (value) => value.kind === 'text-context-resources'
-  )) {
+  for (const poolEntry of Object.values(idCandidate.styles || {})) {
+    if (poolEntry.kind !== 'text-context-resources') continue
     const existingDescriptors = poolEntry.payload.fontDescriptors
     delete poolEntry.payload.fontDescriptors
     for (const rec of Object.values(poolEntry.payload.records)) {
@@ -394,40 +655,7 @@ function compactSemanticGraph(document) {
     }
     const fpool_v2 = {}
     for (const [rid, rec] of Object.entries(poolEntry.payload.records)) {
-      if (rec.kind === 'font') {
-        const { source, id, ...desc } = rec.value
-        const sortedDesc = Object.fromEntries(
-          Object.keys(desc)
-            .sort()
-            .map((k) => [k, desc[k]])
-        )
-        const key = JSON.stringify(sortedDesc)
-        if (!font_desc_map.has(key)) {
-          font_desc_map.set(key, font_descriptors.length)
-          font_descriptors.push(sortedDesc)
-        }
-        fpool_v2[rid] = {
-          kind: 'font',
-          value: {
-            ...(id === undefined ? {} : { id }),
-            source,
-            descriptorId: font_desc_map.get(key),
-          },
-        }
-      } else if (rec.kind === 'provenance') {
-        fpool_v2[rid] = {
-          kind: 'provenance',
-          value: Object.fromEntries(
-            Object.entries(rec.value).filter(([key, value]) => {
-              if (key !== 'preconditionHash') return true
-              const location = idCandidate.sourceLocations[rec.value.source?.textSourceId]
-              return idCandidate.sourceParts[location?.part]?.preconditionHash !== value
-            })
-          ),
-        }
-      } else {
-        fpool_v2[rid] = rec
-      }
+      fpool_v2[rid] = compactPoolRecord(rid, rec, idCandidate, font_descriptors, font_desc_map)
     }
     poolEntry.payload.records = fpool_v2
   }
@@ -437,14 +665,6 @@ function compactSemanticGraph(document) {
   idCandidate.fontDescriptors = font_descriptors
   idCandidate.partUris = parts2
 
-  function resourceIndex(id) {
-    if (typeof id !== 'string' || !/^record-(0|[1-9]\d*)$/.test(id))
-      throw new TypeError('Invalid semantic graph resource identity')
-    const index = Number(id.slice(7))
-    if (!Number.isSafeInteger(index) || index < 0)
-      throw new TypeError('Invalid semantic graph resource identity')
-    return index
-  }
   for (const scope of idCandidate.declarationScopes)
     scope.declaration = resourceIndex(scope.declaration)
   for (const inventory of idCandidate.textInventories)
@@ -454,168 +674,70 @@ function compactSemanticGraph(document) {
   return idCandidate
 }
 
-async function cloneJsonPlainAsync(value, maybeYield, signal, depth = 0) {
-  if (!value || typeof value !== 'object') return value
-  if (depth >= 4) return JSON.parse(JSON.stringify(value))
-  if (Array.isArray(value)) {
-    const out = new Array(value.length)
-    for (let i = 0; i < value.length; i++) {
-      if (maybeYield && (i & 31) === 0) await maybeYield(signal)
-      out[i] =
-        value[i] === undefined
-          ? null
-          : await cloneJsonPlainAsync(value[i], maybeYield, signal, depth + 1)
-    }
-    return out
-  }
-  const out = {}
-  let count = 0
-  for (const [k, v] of Object.entries(value)) {
-    if (v === undefined) continue
-    if (maybeYield && (count++ & 31) === 0) await maybeYield(signal)
-    out[k] = await cloneJsonPlainAsync(v, maybeYield, signal, depth + 1)
-  }
-  return out
-}
-
 async function compactSemanticGraphAsync(document, { maybeYield, signal } = {}) {
   if (!document || document.schemaVersion === 3) return document
   const candidate = await cloneJsonPlainAsync(document, maybeYield, signal)
 
   // 1. Scopes
-  const contexts = Object.values(candidate.styles || {})
-    .filter((v) => v.kind === 'text-context')
-    .map((v) => v.payload)
-
-  for (const p of contexts) {
-    if (maybeYield) await maybeYield(signal)
-    function* sets() {
-      yield p.body
-      for (const para of p.paragraphs || []) {
-        yield para.paragraph
-        yield para.run
-        for (const r of para.runs || []) yield r.layers
-      }
-    }
-    for (const s of sets()) {
-      if (s?.entries) s.entries = s.entries.map((x) => p.declarations[x] ?? x)
-    }
-    delete p.declarations
-  }
-
   const scopes = []
   const scopeIds = new Map()
-  function scope(entries) {
-    let parent = null
-    for (let index = entries.length - 1; index >= 0; index--) {
-      const key = JSON.stringify([entries[index], parent])
-      if (!scopeIds.has(key)) {
-        scopeIds.set(key, scopes.length)
-        scopes.push({ declaration: entries[index], parent })
-      }
-      parent = scopeIds.get(key)
-    }
-    return parent
-  }
-
-  for (const p of contexts) {
+  for (const style of Object.values(candidate.styles || {})) {
+    if (style.kind !== 'text-context') continue
     if (maybeYield) await maybeYield(signal)
-    const ss = [p.body]
-    for (const para of p.paragraphs || []) {
-      ss.push(para.paragraph, para.run)
-      for (const r of para.runs || []) ss.push(r.layers)
-    }
-    for (const s of ss) {
-      if (s) {
-        s.scope = scope(s.entries)
-        delete s.entries
-      }
-    }
+    compactContextScopes(style.payload, scopes, scopeIds)
   }
   candidate.declarationScopes = scopes
 
   // 2. Parts & Locations
-  const parts = []
-  const partIds = new Map()
-  function part(uri, h) {
-    const key = `${uri}|${h}`
-    if (!partIds.has(key)) {
-      partIds.set(key, parts.length)
-      parts.push({ partUri: uri, preconditionHash: h })
-    }
-    return partIds.get(key)
-  }
-
-  const sources = []
-  const sourceIds = new Map()
-  function loc(uri, h, path, extras = null) {
-    const key = JSON.stringify([uri, h, path, extras])
-    if (!sourceIds.has(key)) {
-      sourceIds.set(key, sources.length)
-      sources.push({ part: part(uri, h), path, ...(extras || {}) })
-    }
-    return { sourceId: sourceIds.get(key) }
-  }
-
-  const hashes = new Map()
-  for (const v of Object.values(candidate.definitions || {})) {
-    if (v.source?.partUri && v.source?.preconditionHash) {
-      hashes.set(v.source.partUri, v.source.preconditionHash)
-    }
-  }
-
-  function transformLocatorsSync(x, owner = null) {
-    if (!x || typeof x !== 'object') return x
-    if (Array.isArray(x)) return x.map((v) => transformLocatorsSync(v, owner))
-    const keys = Object.keys(x)
-    if (keys.length === 3 && 'partUri' in x && 'preconditionHash' in x && 'componentLocator' in x) {
-      const l = x.componentLocator
-      const { path, preconditionHash: _preconditionHash, ...extras } = l
-      return loc(x.partUri, x.preconditionHash, path, extras)
-    }
-    if (keys.length === 2 && 'part' in x && 'path' in x && hashes.has(x.part)) {
-      return { textSourceId: loc(x.part, hashes.get(x.part), sourcePath(x)).sourceId }
-    }
-    if (keys.length === 2 && 'path' in x && 'preconditionHash' in x && owner) {
-      return { locatorId: loc(owner, x.preconditionHash, x.path).sourceId }
-    }
-    const own = (x.source && typeof x.source === 'object' && x.source.partUri) || owner
-    const out = {}
-    for (const [k, v] of Object.entries(x)) out[k] = transformLocatorsSync(v, own)
-    return out
-  }
+  const { parts, sources, hashes, loc } = createLocatorState(candidate)
 
   async function transformLocatorsAsync(x, owner = null, depth = 0) {
     if (!x || typeof x !== 'object') return x
-    if (depth >= 4) return transformLocatorsSync(x, owner)
+    if (depth >= 4) return transformLocatorsSync(x, owner, hashes, loc)
     if (Array.isArray(x)) {
-      const out = new Array(x.length)
       for (let i = 0; i < x.length; i++) {
         if (maybeYield && (i & 31) === 0) await maybeYield(signal)
-        out[i] = await transformLocatorsAsync(x[i], owner, depth + 1)
+        const item = x[i]
+        const next = await transformLocatorsAsync(item, owner, depth + 1)
+        if (next !== item) x[i] = next
       }
-      return out
+      return x
     }
     const keys = Object.keys(x)
-    if (keys.length === 3 && 'partUri' in x && 'preconditionHash' in x && 'componentLocator' in x) {
-      const l = x.componentLocator
-      const { path, preconditionHash: _preconditionHash, ...extras } = l
+    if (
+      keys.length === 3 &&
+      Object.hasOwn(x, 'partUri') &&
+      Object.hasOwn(x, 'preconditionHash') &&
+      Object.hasOwn(x, 'componentLocator')
+    ) {
+      const { path, preconditionHash: _preconditionHash, ...extras } = x.componentLocator
       return loc(x.partUri, x.preconditionHash, path, extras)
     }
-    if (keys.length === 2 && 'part' in x && 'path' in x && hashes.has(x.part)) {
+    if (
+      keys.length === 2 &&
+      Object.hasOwn(x, 'part') &&
+      Object.hasOwn(x, 'path') &&
+      hashes.has(x.part)
+    ) {
       return { textSourceId: loc(x.part, hashes.get(x.part), sourcePath(x)).sourceId }
     }
-    if (keys.length === 2 && 'path' in x && 'preconditionHash' in x && owner) {
+    if (
+      keys.length === 2 &&
+      Object.hasOwn(x, 'path') &&
+      Object.hasOwn(x, 'preconditionHash') &&
+      owner
+    ) {
       return { locatorId: loc(owner, x.preconditionHash, x.path).sourceId }
     }
     const own = (x.source && typeof x.source === 'object' && x.source.partUri) || owner
-    const out = {}
-    let count = 0
-    for (const [k, v] of Object.entries(x)) {
-      if (maybeYield && (count++ & 31) === 0) await maybeYield(signal)
-      out[k] = await transformLocatorsAsync(v, own, depth + 1)
+    for (let i = 0; i < keys.length; i++) {
+      if (maybeYield && (i & 31) === 0) await maybeYield(signal)
+      const k = keys[i]
+      const v = x[k]
+      const next = await transformLocatorsAsync(v, own, depth + 1)
+      if (next !== v) x[k] = next
     }
-    return out
+    return x
   }
 
   const transformed = await transformLocatorsAsync(candidate)
@@ -694,7 +816,7 @@ async function compactSemanticGraphAsync(document, { maybeYield, signal } = {}) 
     if (maybeYield) await maybeYield(signal)
     const p = style.payload
     const shape = shapegraphs[p.shape]
-    p.provenance = shape.provenance
+    p.provenance = Array.isArray(shape.provenance) ? [...shape.provenance] : shape.provenance
     const value = { ...shape }
     delete value.provenance
     const key = JSON.stringify(value)
@@ -709,64 +831,41 @@ async function compactSemanticGraphAsync(document, { maybeYield, signal } = {}) 
   // 4. Lexical property values
   const lex = []
   const lexids = new Map()
-  function lexicalSync(x) {
-    if (!x || typeof x !== 'object') return x
-    if (Array.isArray(x)) return x.map(lexicalSync)
-    const result = {}
-    for (const [k, v] of Object.entries(x)) {
-      if (
-        PROPERTY_FIELDS.has(k) &&
-        v &&
-        typeof v === 'object' &&
-        !Array.isArray(v) &&
-        JSON.stringify(v).length > 15
-      ) {
-        const key = `${k}|${JSON.stringify(v)}`
-        if (!lexids.has(key)) {
-          lexids.set(key, lex.length)
-          lex.push({ kind: k, value: v })
-        }
-        result[k] = { valueId: lexids.get(key) }
-      } else {
-        result[k] = lexicalSync(v)
-      }
-    }
-    return result
-  }
-
   async function lexicalAsync(x, depth = 0) {
     if (!x || typeof x !== 'object') return x
-    if (depth >= 4) return lexicalSync(x)
+    if (depth >= 4) return lexicalSync(x, lex, lexids)
     if (Array.isArray(x)) {
-      const out = new Array(x.length)
       for (let i = 0; i < x.length; i++) {
         if (maybeYield && (i & 31) === 0) await maybeYield(signal)
-        out[i] = await lexicalAsync(x[i], depth + 1)
+        const item = x[i]
+        const next = await lexicalAsync(item, depth + 1)
+        if (next !== item) x[i] = next
       }
-      return out
+      return x
     }
-    const result = {}
-    let count = 0
-    for (const [k, v] of Object.entries(x)) {
-      if (maybeYield && (count++ & 31) === 0) await maybeYield(signal)
-      if (
-        PROPERTY_FIELDS.has(k) &&
-        v &&
-        typeof v === 'object' &&
-        !Array.isArray(v) &&
-        JSON.stringify(v).length > 15
-      ) {
-        const key = `${k}|${JSON.stringify(v)}`
-        if (!lexids.has(key)) {
-          lexids.set(key, lex.length)
-          lex.push({ kind: k, value: v })
+    const keys = Object.keys(x)
+    for (let i = 0; i < keys.length; i++) {
+      if (maybeYield && (i & 31) === 0) await maybeYield(signal)
+      const k = keys[i]
+      const v = x[k]
+      if (PROPERTY_FIELDS.has(k) && v && typeof v === 'object' && !Array.isArray(v)) {
+        const json = JSON.stringify(v)
+        if (json.length > 15) {
+          const key = `${k}|${json}`
+          let id = lexids.get(key)
+          if (id === undefined) {
+            id = lex.length
+            lexids.set(key, id)
+            lex.push({ kind: k, value: v })
+          }
+          x[k] = { valueId: id }
+          continue
         }
-        result[k] = { valueId: lexids.get(key) }
-      } else {
-        result[k] = await lexicalAsync(v, depth + 1)
       }
+      const next = await lexicalAsync(v, depth + 1)
+      if (next !== v) x[k] = next
     }
-    return result
+    return x
   }
 
   const lexcandidate = await lexicalAsync(transformed)
@@ -775,56 +874,41 @@ async function compactSemanticGraphAsync(document, { maybeYield, signal } = {}) 
   // 5. Source relationships
   const relationrecords = []
   const relationids = new Map()
-  function relationsSync(x) {
-    if (!x || typeof x !== 'object') return x
-    if (Array.isArray(x)) return x.map(relationsSync)
-    const out = {}
-    for (const [k, v] of Object.entries(x)) {
-      if (['edges', 'relationships'].includes(k) && Array.isArray(v)) {
-        out[k] = v.map((edge) => {
-          const key = `${k}|${JSON.stringify(edge)}`
-          if (!relationids.has(key)) {
-            relationids.set(key, relationrecords.length)
-            relationrecords.push({ kind: k, value: edge })
-          }
-          return relationids.get(key)
-        })
-      } else {
-        out[k] = relationsSync(v)
-      }
-    }
-    return out
-  }
-
   async function relationsAsync(x, depth = 0) {
     if (!x || typeof x !== 'object') return x
-    if (depth >= 4) return relationsSync(x)
+    if (depth >= 4) return relationsSync(x, relationrecords, relationids)
     if (Array.isArray(x)) {
-      const out = new Array(x.length)
       for (let i = 0; i < x.length; i++) {
         if (maybeYield && (i & 31) === 0) await maybeYield(signal)
-        out[i] = await relationsAsync(x[i], depth + 1)
+        const item = x[i]
+        const next = await relationsAsync(item, depth + 1)
+        if (next !== item) x[i] = next
       }
-      return out
+      return x
     }
-    const out = {}
-    let count = 0
-    for (const [k, v] of Object.entries(x)) {
-      if (maybeYield && (count++ & 31) === 0) await maybeYield(signal)
-      if (['edges', 'relationships'].includes(k) && Array.isArray(v)) {
-        out[k] = v.map((edge) => {
+    const keys = Object.keys(x)
+    for (let i = 0; i < keys.length; i++) {
+      if (maybeYield && (i & 31) === 0) await maybeYield(signal)
+      const k = keys[i]
+      const v = x[k]
+      if ((k === 'edges' || k === 'relationships') && Array.isArray(v)) {
+        for (let j = 0; j < v.length; j++) {
+          const edge = v[j]
           const key = `${k}|${JSON.stringify(edge)}`
-          if (!relationids.has(key)) {
-            relationids.set(key, relationrecords.length)
+          let id = relationids.get(key)
+          if (id === undefined) {
+            id = relationrecords.length
+            relationids.set(key, id)
             relationrecords.push({ kind: k, value: edge })
           }
-          return relationids.get(key)
-        })
+          v[j] = id
+        }
       } else {
-        out[k] = await relationsAsync(v, depth + 1)
+        const next = await relationsAsync(v, depth + 1)
+        if (next !== v) x[k] = next
       }
     }
-    return out
+    return x
   }
 
   const relcandidate = await relationsAsync(lexcandidate)
@@ -834,67 +918,45 @@ async function compactSemanticGraphAsync(document, { maybeYield, signal } = {}) 
   const parts2 = []
   const partids2 = new Map()
   function partref(s) {
-    if (!partids2.has(s)) {
-      partids2.set(s, parts2.length)
+    let id = partids2.get(s)
+    if (id === undefined) {
+      id = parts2.length
+      partids2.set(s, id)
       parts2.push(s)
     }
-    return { partId: partids2.get(s) }
-  }
-
-  const partFields = new Set([
-    'partUri',
-    'part',
-    'ownerPartUri',
-    'targetPartUri',
-    'fromPartUri',
-    'toPartUri',
-    'hostSlidePartUri',
-    'relationshipChain',
-  ])
-  function partstringsSync(x, field = '') {
-    if (
-      typeof x === 'string' &&
-      partFields.has(field) &&
-      x.startsWith('ppt/') &&
-      !x.includes('#')
-    ) {
-      return partref(x)
-    }
-    if (!x || typeof x !== 'object') return x
-    if (Array.isArray(x)) return x.map((value) => partstringsSync(value, field))
-    const out = {}
-    for (const [k, v] of Object.entries(x)) {
-      out[k] = k === 'sourceSlides' ? v : partstringsSync(v, k)
-    }
-    return out
+    return { partId: id }
   }
 
   async function partstringsAsync(x, field = '', depth = 0) {
     if (
       typeof x === 'string' &&
-      partFields.has(field) &&
+      PART_FIELDS.has(field) &&
       x.startsWith('ppt/') &&
       !x.includes('#')
     ) {
       return partref(x)
     }
     if (!x || typeof x !== 'object') return x
-    if (depth >= 4) return partstringsSync(x, field)
+    if (depth >= 4) return partstringsSync(x, field, partref)
     if (Array.isArray(x)) {
-      const out = new Array(x.length)
       for (let i = 0; i < x.length; i++) {
         if (maybeYield && (i & 31) === 0) await maybeYield(signal)
-        out[i] = await partstringsAsync(x[i], field, depth + 1)
+        const item = x[i]
+        const next = await partstringsAsync(item, field, depth + 1)
+        if (next !== item) x[i] = next
       }
-      return out
+      return x
     }
-    const out = {}
-    let count = 0
-    for (const [k, v] of Object.entries(x)) {
-      if (maybeYield && (count++ & 31) === 0) await maybeYield(signal)
-      out[k] = k === 'sourceSlides' ? v : await partstringsAsync(v, k, depth + 1)
+    const keys = Object.keys(x)
+    for (let i = 0; i < keys.length; i++) {
+      if (maybeYield && (i & 31) === 0) await maybeYield(signal)
+      const k = keys[i]
+      if (k === 'sourceSlides') continue
+      const v = x[k]
+      const next = await partstringsAsync(v, k, depth + 1)
+      if (next !== v) x[k] = next
     }
-    return out
+    return x
   }
 
   const pc = await partstringsAsync(relcandidate)
@@ -904,79 +966,63 @@ async function compactSemanticGraphAsync(document, { maybeYield, signal } = {}) 
   const identities = []
   const identityids = new Map()
   function identity(s) {
-    if (!identityids.has(s)) {
-      identityids.set(s, identities.length)
+    let id = identityids.get(s)
+    if (id === undefined) {
+      id = identities.length
+      identityids.set(s, id)
       identities.push(s)
     }
-    return identityids.get(s)
-  }
-
-  function idsTransformSync(x, field = '') {
-    if (ID_FIELDS.has(field) && typeof x === 'string') return identity(x)
-    if (!x || typeof x !== 'object') return x
-    if (Array.isArray(x)) {
-      const itemField = ID_FIELDS.has(field) ? field : ''
-      return x.map((value) => idsTransformSync(value, itemField))
-    }
-    const out = {}
-    for (const [k, v] of Object.entries(x)) {
-      const dictionary = ['definitions', 'instances', 'styles', 'components'].includes(field)
-      const key = dictionary ? String(identity(k)) : k
-      out[key] = idsTransformSync(v, k)
-    }
-    return out
+    return id
   }
 
   async function idsTransformAsync(x, field = '', depth = 0) {
     if (ID_FIELDS.has(field) && typeof x === 'string') return identity(x)
     if (!x || typeof x !== 'object') return x
-    if (depth >= 4) return idsTransformSync(x, field)
+    if (depth >= 4) return idsTransformSync(x, field, identity)
     if (Array.isArray(x)) {
       const itemField = ID_FIELDS.has(field) ? field : ''
-      const out = new Array(x.length)
       for (let i = 0; i < x.length; i++) {
         if (maybeYield && (i & 31) === 0) await maybeYield(signal)
-        out[i] = await idsTransformAsync(x[i], itemField, depth + 1)
+        const item = x[i]
+        const next = await idsTransformAsync(item, itemField, depth + 1)
+        if (next !== item) x[i] = next
+      }
+      return x
+    }
+    const keys = Object.keys(x)
+    if (DICTIONARY_FIELDS.has(field)) {
+      const out = {}
+      for (let i = 0; i < keys.length; i++) {
+        if (maybeYield && (i & 31) === 0) await maybeYield(signal)
+        const k = keys[i]
+        const key = String(identity(k))
+        out[key] = await idsTransformAsync(x[k], k, depth + 1)
       }
       return out
     }
-    const out = {}
-    let count = 0
-    for (const [k, v] of Object.entries(x)) {
-      if (maybeYield && (count++ & 31) === 0) await maybeYield(signal)
-      const dictionary = ['definitions', 'instances', 'styles', 'components'].includes(field)
-      const key = dictionary ? String(identity(k)) : k
-      out[key] = await idsTransformAsync(v, k, depth + 1)
+    for (let i = 0; i < keys.length; i++) {
+      if (maybeYield && (i & 31) === 0) await maybeYield(signal)
+      const k = keys[i]
+      const v = x[k]
+      const next = await idsTransformAsync(v, k, depth + 1)
+      if (next !== v) x[k] = next
     }
-    return out
+    return x
   }
 
   const idCandidate = await idsTransformAsync(pc)
 
-  // Structured compact sourceIdentities: [partId, role, id]
-  const compact_ids = []
+  const compact_ids = new Array(identities.length)
   for (let i = 0; i < identities.length; i++) {
     if (maybeYield && (i & 127) === 0) await maybeYield(signal)
-    const s = identities[i]
-    const m = typeof s === 'string' ? s.match(/^(ppt\/[^#]+)#([^:]+):(.+)$/) : null
-    if (m && partids2.has(m[1])) {
-      compact_ids.push([partids2.get(m[1]), m[2], m[3]])
-    } else {
-      const tc = typeof s === 'string' ? s.match(/^text-context:(ppt\/[^#]+)#([^:]+):(.+)$/) : null
-      if (tc && partids2.has(tc[1])) {
-        compact_ids.push([partids2.get(tc[1]), tc[2], tc[3], 'text-context'])
-      } else {
-        compact_ids.push(s)
-      }
-    }
+    compact_ids[i] = compactIdentityEntry(identities[i], partids2)
   }
 
   // 8. Font descriptors and provenance in pool
   const font_descriptors = []
   const font_desc_map = new Map()
-  for (const poolEntry of Object.values(idCandidate.styles || {}).filter(
-    (value) => value.kind === 'text-context-resources'
-  )) {
+  for (const poolEntry of Object.values(idCandidate.styles || {})) {
+    if (poolEntry.kind !== 'text-context-resources') continue
     const existingDescriptors = poolEntry.payload.fontDescriptors
     delete poolEntry.payload.fontDescriptors
     let count = 0
@@ -992,40 +1038,7 @@ async function compactSemanticGraphAsync(document, { maybeYield, signal } = {}) 
     count = 0
     for (const [rid, rec] of Object.entries(poolEntry.payload.records)) {
       if (maybeYield && (count++ & 63) === 0) await maybeYield(signal)
-      if (rec.kind === 'font') {
-        const { source, id, ...desc } = rec.value
-        const sortedDesc = Object.fromEntries(
-          Object.keys(desc)
-            .sort()
-            .map((k) => [k, desc[k]])
-        )
-        const key = JSON.stringify(sortedDesc)
-        if (!font_desc_map.has(key)) {
-          font_desc_map.set(key, font_descriptors.length)
-          font_descriptors.push(sortedDesc)
-        }
-        fpool_v2[rid] = {
-          kind: 'font',
-          value: {
-            ...(id === undefined ? {} : { id }),
-            source,
-            descriptorId: font_desc_map.get(key),
-          },
-        }
-      } else if (rec.kind === 'provenance') {
-        fpool_v2[rid] = {
-          kind: 'provenance',
-          value: Object.fromEntries(
-            Object.entries(rec.value).filter(([key, value]) => {
-              if (key !== 'preconditionHash') return true
-              const location = idCandidate.sourceLocations[rec.value.source?.textSourceId]
-              return idCandidate.sourceParts[location?.part]?.preconditionHash !== value
-            })
-          ),
-        }
-      } else {
-        fpool_v2[rid] = rec
-      }
+      fpool_v2[rid] = compactPoolRecord(rid, rec, idCandidate, font_descriptors, font_desc_map)
     }
     poolEntry.payload.records = fpool_v2
   }
@@ -1035,14 +1048,6 @@ async function compactSemanticGraphAsync(document, { maybeYield, signal } = {}) 
   idCandidate.fontDescriptors = font_descriptors
   idCandidate.partUris = parts2
 
-  function resourceIndex(id) {
-    if (typeof id !== 'string' || !/^record-(0|[1-9]\d*)$/.test(id))
-      throw new TypeError('Invalid semantic graph resource identity')
-    const index = Number(id.slice(7))
-    if (!Number.isSafeInteger(index) || index < 0)
-      throw new TypeError('Invalid semantic graph resource identity')
-    return index
-  }
   for (let i = 0; i < idCandidate.declarationScopes.length; i++) {
     if (maybeYield && (i & 255) === 0) await maybeYield(signal)
     idCandidate.declarationScopes[i].declaration = resourceIndex(

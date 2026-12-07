@@ -1,5 +1,5 @@
 const uuidv4 = () => require('node:crypto').randomUUID()
-const { createMediaIndex } = require('../media')
+const { createMediaIndex, persistZipMediaRef } = require('../media')
 const { sanitizeHtml } = require('../sanitize')
 const { mapChart } = require('../chart-output-to-navslides-mapper')
 const { colorValue, gradientBackground } = require('./utils-color')
@@ -14,6 +14,7 @@ const { mapShape } = require('./map-shape')
 const { mapImage } = require('./map-image')
 const { mapTable } = require('./map-table')
 const { mapAudio, mapMath, mapVideo, gateBackgroundImageSrc } = require('./map-media')
+const { pushMediaWarning } = require('./media-warning')
 const { flattenGroupElement } = require('./map-group')
 const { flattenDiagramElement } = require('./map-diagram')
 const { fitBoxWithinBounds, normalizeSourceSize } = require('../geometry')
@@ -32,6 +33,7 @@ const { mergeNativeLayoutLayers } = require('./native-layout-layers')
 const { applyNativeTextStyles } = require('../ooxml-native-text-style')
 const { applyTableSourceProperties } = require('./table-source-properties')
 const { readSlideOrder } = require('../slide-order')
+const { createZipReadCache } = require('./zip-read-cache')
 
 async function mapElement(element, context) {
   if (element.type === 'group') return flattenGroupElement(element, context, mapElement)
@@ -218,10 +220,24 @@ function pushOrderedResult(allResults, result, context, effectiveOrder, childOrd
   allResults.push({ result, effectiveOrder, childOrder })
 }
 
-function mapSlideBackground(slide, context) {
+async function mapSlideBackground(slide, context) {
   if (slide.fill?.type === 'gradient') return gradientBackground(slide.fill)
   if (slide.fill?.type === 'image') {
-    const rawImage = slide.fill.value?.base64 || slide.fill.value?.src || ''
+    let rawImage = slide.fill.value?.base64 || slide.fill.value?.src || ''
+    if (!rawImage && slide.fill.value?.ref && context.mediaIndex) {
+      const media = await persistZipMediaRef(
+        context.mediaIndex,
+        slide.fill.value.ref,
+        context.uploadsDir,
+        {
+          signal: context.signal,
+          mediaBudget: context.mediaBudget,
+          mediaTransaction: context.mediaTransaction,
+        }
+      )
+      pushMediaWarning(context, media.warning)
+      rawImage = media.url || ''
+    }
     const image = gateBackgroundImageSrc(rawImage, context) || ''
     if (!image) return { type: 'color', color: colorValue(slide.fill, '#ffffff') }
     return { type: 'image', src: image, image }
@@ -291,7 +307,15 @@ function mapSlideTransition(slide, warnings, slideIndex) {
   }
 }
 
-async function readZipText(zip, entry) {
+async function readZipText(zip, entry, zipCache = null) {
+  if (!entry) return ''
+  if (zipCache) {
+    try {
+      return (await zipCache.readText(entry)) ?? ''
+    } catch {
+      return ''
+    }
+  }
   const file = zip?.file?.(entry)
   if (!file) return ''
   try {
@@ -316,6 +340,7 @@ async function mapPptxOutput({
   signal?.throwIfAborted?.()
   const sourceSize = normalizeSourceSize(output.size)
   const scale = sourceSize.scale
+  const zipCache = zip ? createZipReadCache(zip) : null
   const mediaIndex = createMediaIndex(zip)
   const warnings = createBoundedWarnings()
   const ooxml = await inspectOoxmlCoverage(zip)
@@ -338,7 +363,7 @@ async function mapPptxOutput({
   }
   const slides = []
   const nativeObjectSlides = []
-  const slidePaths = zip ? await readSlideOrder(zip) : []
+  const slidePaths = zip ? await readSlideOrder(zip, zipCache) : []
   const totalSlides = Math.max(1, (output.slides || []).length)
   const graphByIndex = Object.fromEntries((sceneGraph?.slides || []).map((s) => [s.index, s]))
   const themeInfo = zip
@@ -371,17 +396,19 @@ async function mapPptxOutput({
       percent: 80 + Math.round((slideIndex / totalSlides) * 15),
       message: `Processing slide ${slideIndex + 1} of ${totalSlides}`,
     })
-    const nativeLayers = await mergeNativeLayoutLayers({ slide, zip, slideIndex })
+    const nativeLayers = await mergeNativeLayoutLayers({ slide, zip, slideIndex, zipCache })
     const nativeTextSlide = await applyNativeTextStyles({
       slide: nativeLayers.slide,
       zip,
       slideIndex,
       scale,
+      zipCache,
     })
     const preparedSlide = await applyTableSourceProperties({
       slide: nativeTextSlide,
       zip,
       slideIndex,
+      zipCache,
     })
     const mappingContext = {
       mediaIndex,
@@ -429,6 +456,7 @@ async function mapPptxOutput({
         fonts: themeInfo.fonts,
         layoutPath: nativeLayers.layoutPath,
         nativeDecorationNodeIds: nativeLayers.nativeDecorationNodeIds,
+        zipCache,
         hasSlideText: elements.some(
           (element) =>
             !nativeBackgroundElements.has(element) &&
@@ -505,7 +533,7 @@ async function mapPptxOutput({
     // 08b: animation inventory from slide XML
     let animationMeta = { animations: [], unsupported: [], fragmentHints: [] }
     if (zip) {
-      const slideXml = await readZipText(zip, slidePaths[slideIndex])
+      const slideXml = await readZipText(zip, slidePaths[slideIndex], zipCache)
       animationMeta = parseSlideAnimations(slideXml)
       stats.animationCount += animationMeta.animations.length
       stats.unsupportedAnimationCount += animationMeta.unsupported.length
@@ -580,7 +608,15 @@ async function mapPptxOutput({
     }
     slides.push({
       id: uuidv4(),
-      background: mapSlideBackground(slide, { slideIndex, warnings, mediaBudget }),
+      background: await mapSlideBackground(slide, {
+        slideIndex,
+        warnings,
+        mediaBudget,
+        mediaIndex,
+        uploadsDir,
+        signal,
+        mediaTransaction,
+      }),
       elements,
       notes: slide.note ? sanitizeHtml(slide.note) : '',
       ...mapSlideTransition(slide, warnings, slideIndex),
