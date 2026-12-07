@@ -23,11 +23,7 @@ function git(root, ...args) {
 function fixture({ packageVersion = version, manifestVersions = {}, lockVersions = {} } = {}) {
   const root = mkdtempSync(resolve(tmpdir(), 'release-state-'))
   roots.push(root)
-  writeJson(root, 'package.json', {
-    name: 'fixture',
-    version: packageVersion,
-    workspaces: ['server', 'client', 'shared', 'website'],
-  })
+  writeJson(root, 'package.json', { name: 'fixture', version: packageVersion, workspaces })
   for (const workspace of workspaces) {
     writeJson(root, `${workspace}/package.json`, {
       name: workspace,
@@ -46,12 +42,6 @@ function fixture({ packageVersion = version, manifestVersions = {}, lockVersions
     lockfileVersion: 3,
     packages: workspacePackages,
   })
-  writeJson(root, 'electron/server-package-lock.json', {
-    name: 'fixture-electron',
-    version: lockVersions.electron ?? packageVersion,
-    lockfileVersion: 3,
-    packages: { '': { version: lockVersions.electron ?? packageVersion } },
-  })
   git(root, 'init', '--quiet')
   git(root, 'config', 'core.autocrlf', 'false')
   git(root, 'config', 'user.name', 'Release State Test')
@@ -61,19 +51,15 @@ function fixture({ packageVersion = version, manifestVersions = {}, lockVersions
   return root
 }
 
-function tag(root, name) {
-  git(root, 'tag', '-a', name, '-m', name)
-}
-
-function run(root) {
-  return spawnSync(process.execPath, [cli], { cwd: root, encoding: 'utf8' })
-}
+const tag = (root, name) => git(root, 'tag', '-a', name, '-m', name)
+const run = (root) => spawnSync(process.execPath, [cli], { cwd: root, encoding: 'utf8' })
 
 function runOk(root) {
   const result = run(root)
   expect(result.status, result.stderr).toBe(0)
   return JSON.parse(result.stdout)
 }
+
 function expectFailure(root, pattern) {
   const result = run(root)
   expect(result.status).not.toBe(0)
@@ -89,7 +75,6 @@ describe('release-state CLI', () => {
     const root = fixture()
     tag(root, `v${version}-rc.2`)
     const head = git(root, 'rev-parse', 'HEAD')
-
     const evidence = runOk(root)
 
     expect(evidence).toMatchObject({
@@ -106,7 +91,6 @@ describe('release-state CLI', () => {
             root: version,
             workspaces: Object.fromEntries(workspaces.map((workspace) => [workspace, version])),
           },
-          'electron/server-package-lock.json': { lockfileVersion: 3, root: version },
         },
       },
       release: {
@@ -124,7 +108,6 @@ describe('release-state CLI', () => {
   it('classifies the matching final tag separately from an RC candidate', () => {
     const root = fixture()
     tag(root, `v${version}`)
-
     expect(runOk(root).release).toMatchObject({
       tag: `v${version}`,
       kind: 'final',
@@ -134,14 +117,12 @@ describe('release-state CLI', () => {
   })
 
   it('fails closed when no matching release tag exists', () => {
-    const root = fixture()
-    expectFailure(root, /tag/i)
+    expectFailure(fixture(), /tag/i)
   })
 
   it('rejects a noncanonical RC tag', () => {
     const root = fixture()
     tag(root, `v${version}-rc.0`)
-
     expectFailure(root, /tag/i)
   })
 
@@ -151,7 +132,6 @@ describe('release-state CLI', () => {
     writeFileSync(resolve(root, 'later.txt'), 'new commit\n')
     git(root, 'add', 'later.txt')
     git(root, 'commit', '--quiet', '-m', 'advance head')
-
     expectFailure(root, /tag|head|commit/i)
   })
 
@@ -176,12 +156,6 @@ describe('release-state CLI', () => {
       /version|drift/i,
     ],
     ['root lock drift', { lockVersions: { root: '1.18.0' } }, `v${version}-rc.1`, /version|drift/i],
-    [
-      'Electron lock drift',
-      { lockVersions: { electron: '1.18.0' } },
-      `v${version}-rc.1`,
-      /version|drift/i,
-    ],
   ])('rejects %s', (_label, options, releaseTag, pattern) => {
     const root = fixture(options)
     tag(root, releaseTag)
@@ -212,7 +186,6 @@ describe('release-state CLI', () => {
         `${JSON.stringify({ ...manifest, description: 'dirty after tag' })}\n`
       )
       git(root, 'update-index', flag, 'package.json')
-
       expectFailure(root, /index flag|clean|dirty/i)
     }
   )

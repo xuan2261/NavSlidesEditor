@@ -1,9 +1,8 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { parseReleaseTag } from '../../scripts/ci/release-subject.mjs'
-
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const readText = (...parts) => readFileSync(resolve(root, ...parts), 'utf8').replace(/\r\n/g, '\n')
@@ -19,7 +18,6 @@ const manifestPaths = [
 const workspaceLockPaths = ['', 'client', 'server', 'shared', 'website']
 
 describe('release version governance contract', () => {
-
   it('aligns every product manifest and checked-in lock to the root version', () => {
     const rootVersion = readJson('package.json').version
     for (const path of manifestPaths) expect(readJson(path).version, path).toBe(rootVersion)
@@ -33,11 +31,7 @@ describe('release version governance contract', () => {
       )
     }
 
-    const electronLock = readJson('electron/server-package-lock.json')
-    expect(electronLock.lockfileVersion).toBe(3)
-    expect(electronLock.version).toBe(rootVersion)
-    expect(electronLock.packages[''].version).toBe(rootVersion)
-
+    expect(existsSync(resolve(root, 'electron/server-package-lock.json'))).toBe(false)
   })
 
   it('accepts only matching final and positive non-zero RC release tags', () => {
@@ -70,5 +64,4 @@ describe('release version governance contract', () => {
       expect(parseReleaseTag(tag, version), tag).toBeNull()
     }
   })
-
 })

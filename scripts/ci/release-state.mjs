@@ -137,14 +137,8 @@ async function main() {
     workspaceVersions[workspace] = manifest.version
   }
   const workspaceLock = await readJson(root, 'package-lock.json')
-  const electronLock = await readJson(root, 'electron/server-package-lock.json')
   const locks = {
     'package-lock.json': checkLock(workspaceLock, 'package-lock.json', version, [...WORKSPACES]),
-    'electron/server-package-lock.json': checkLock(
-      electronLock,
-      'electron/server-package-lock.json',
-      workspaceVersions.server
-    ),
   }
   const releaseTag = findReleaseTag(root, version, headSha)
   const isCandidate = releaseTag.parsed.kind === 'rc'

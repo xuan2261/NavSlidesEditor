@@ -3,7 +3,8 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { execFileSync } = require('node:child_process')
-const { canonicalInstalledTree } = require('./electron-server-dependencies')
+const { assertKnownProfile, canonicalInstalledTree } = require('./electron-server-dependencies')
+const { deriveIsolatedLock, hashCanonicalLock } = require('./derive-server-lock')
 
 function hashFile(filePath) {
   return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex')
@@ -19,16 +20,25 @@ function artifactEntry(rootDir, relativePath) {
   }
 }
 
-function createRuntimeReceipt({ rootDir, versions, baseImage, artifacts, environment }) {
-  const rootLock = path.join(rootDir, 'package-lock.json')
-  const electronLockPath = path.join(rootDir, 'electron', 'server-package-lock.json')
+function createRuntimeReceipt({
+  rootDir,
+  versions,
+  baseImage,
+  artifacts,
+  environment,
+  profile = 'desktop',
+}) {
+  assertKnownProfile(profile)
+  const rootPackagePath = path.join(rootDir, 'package.json')
+  const rootLockPath = path.join(rootDir, 'package-lock.json')
+  const serverPackagePath = path.join(rootDir, 'server', 'package.json')
   const vendorManifest = path.join(rootDir, 'server', 'vendor', 'vendor-manifest.json')
+  const rootPackage = JSON.parse(fs.readFileSync(rootPackagePath, 'utf8'))
+  const rootLock = JSON.parse(fs.readFileSync(rootLockPath, 'utf8'))
+  const serverPackage = JSON.parse(fs.readFileSync(serverPackagePath, 'utf8'))
   const vendorMetadata = JSON.parse(fs.readFileSync(vendorManifest, 'utf8'))
-  const electronLock = JSON.parse(fs.readFileSync(electronLockPath, 'utf8'))
-  const productionTree = canonicalInstalledTree(
-    electronLock,
-    path.join(rootDir, 'server', 'node_modules')
-  )
+  const { lock } = deriveIsolatedLock({ rootPackage, rootLock, serverPackage, profile })
+  const productionTree = canonicalInstalledTree(lock, path.join(rootDir, 'server', 'node_modules'))
 
   return {
     schemaVersion: 1,
@@ -37,8 +47,8 @@ function createRuntimeReceipt({ rootDir, versions, baseImage, artifacts, environ
     runtimes: vendorMetadata.runtimes || {},
     baseImage,
     hashes: {
-      rootLock: hashFile(rootLock),
-      electronServerLock: hashFile(electronLockPath),
+      rootLock: hashFile(rootLockPath),
+      derivedServerLock: hashCanonicalLock(lock),
       productionTree: productionTree.sha256,
       vendorManifest: hashFile(vendorManifest),
     },
@@ -74,12 +84,18 @@ function npmVersion() {
 }
 
 function parseArguments(args) {
-  const result = { artifactsDir: 'dist-electron', output: 'dist-electron/runtime-receipt.json' }
+  const result = {
+    artifactsDir: 'dist-electron',
+    output: 'dist-electron/runtime-receipt.json',
+    profile: 'desktop',
+  }
   for (let index = 0; index < args.length; index += 1) {
     if (args[index] === '--artifacts-dir') result.artifactsDir = args[++index]
     else if (args[index] === '--output') result.output = args[++index]
+    else if (args[index] === '--profile') result.profile = args[++index]
     else throw new Error(`Unknown argument: ${args[index]}`)
   }
+  assertKnownProfile(result.profile)
   return result
 }
 
@@ -95,6 +111,7 @@ function runCli() {
     versions,
     baseImage: versions.nodeImage,
     artifacts: collectArtifacts(rootDir, options.artifactsDir, releaseVersion),
+    profile: options.profile,
     environment: {
       node: process.version,
       npm: npmVersion(),
@@ -110,4 +127,4 @@ function runCli() {
 
 if (require.main === module) runCli()
 
-module.exports = { collectArtifacts, createRuntimeReceipt }
+module.exports = { collectArtifacts, createRuntimeReceipt, parseArguments }

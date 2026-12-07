@@ -5,6 +5,7 @@ client/dist
 server/data
 server/uploads
 server/vendor
+native/**/target/
 .agents/teamwork
 .tmp/*
 !.tmp/ci-client-artifact/

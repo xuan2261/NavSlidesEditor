@@ -701,7 +701,7 @@ diverge:
 
 ### Desktop Dependency and Installer Closure
 
-`scripts/prepare-electron.js` installs the isolated production lock before publishing
+`scripts/prepare-electron.js` derives and installs the isolated production lock from `package-lock.json` before publishing
 `server/node_modules`. The declared local `image-size` replacement is materialized
 from `vendor-overrides/image-size-disabled` into an ordinary package directory;
 its manifest/lock identity, exact junction target and complete path/size/SHA-256
