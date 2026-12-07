@@ -3,6 +3,7 @@ import { Languages, Loader2 } from 'lucide-react'
 import { aiTranslate } from '../utils/ai'
 import { Button, ModalShell } from '../components/ui'
 import { getSlideNotes, getSlideNotesTranslationKey } from '../utils/slide-notes'
+import TranslationReviewModal from './translation-review-modal'
 
 const LANGUAGES = [
   'English',
@@ -23,7 +24,15 @@ const LANGUAGES = [
   'Bahasa Melayu',
 ]
 
-export default function AITranslateModal({ slides, onApplyTranslations, onClose }) {
+export default function AITranslateModal({
+  slides,
+  presentation,
+  onUpdatePresentation,
+  onApplyTranslations,
+  onExportHtmlLang,
+  onPresentLang,
+  onClose,
+}) {
   const [targetLang, setTargetLang] = useState('Tiếng Việt')
   const [translateContent, setTranslateContent] = useState(true)
   const [translateNotes, setTranslateNotes] = useState(true)
@@ -31,12 +40,16 @@ export default function AITranslateModal({ slides, onApplyTranslations, onClose 
   const [loading, setLoading] = useState(false)
   const [progress, setProgress] = useState('')
   const [error, setError] = useState('')
+  const [isOpen, setIsOpen] = useState(true)
+  const [useLegacy, setUseLegacy] = useState(false)
+
+  const targetSlides = slides || presentation?.slides
 
   // Extract all translatable text from slides
   const extractTexts = () => {
     const texts = []
-    if (!slides) return texts
-    slides.forEach((slide, si) => {
+    if (!targetSlides) return texts
+    targetSlides.forEach((slide, si) => {
       if (translateContent && slide.elements) {
         slide.elements.forEach((el, ei) => {
           if (el.type === 'text' && el.content) {
@@ -50,6 +63,28 @@ export default function AITranslateModal({ slides, onApplyTranslations, onClose 
       }
     })
     return texts
+  }
+
+  const handleClose = () => {
+    setIsOpen(false)
+    onClose?.()
+  }
+
+  if (!isOpen) return null
+
+  if (presentation && typeof onUpdatePresentation === 'function' && !useLegacy) {
+    return (
+      <TranslationReviewModal
+        presentation={presentation}
+        onUpdatePresentation={onUpdatePresentation}
+        onApplyLegacyTranslate={
+          typeof onApplyTranslations === 'function' ? () => setUseLegacy(true) : undefined
+        }
+        onExportHtmlLang={onExportHtmlLang}
+        onPresentLang={onPresentLang}
+        onClose={handleClose}
+      />
+    )
   }
 
   const handleTranslate = async () => {
@@ -109,15 +144,6 @@ export default function AITranslateModal({ slides, onApplyTranslations, onClose 
 
   const textCount = extractTexts().length
 
-  const [isOpen, setIsOpen] = useState(true)
-
-  const handleClose = () => {
-    setIsOpen(false)
-    onClose()
-  }
-
-  if (!isOpen) return null
-
   return (
     <ModalShell
       title="Translate Presentation"
@@ -175,8 +201,8 @@ export default function AITranslateModal({ slides, onApplyTranslations, onClose 
       </div>
 
       <p className="text-xs text-text-muted mb-4">
-        Found <strong>{textCount}</strong> text elements to translate across {slides?.length || 0}{' '}
-        slides.
+        Found <strong>{textCount}</strong> text elements to translate across{' '}
+        {targetSlides?.length || 0} slides.
       </p>
 
       {error && (

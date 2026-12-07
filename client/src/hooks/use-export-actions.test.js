@@ -565,4 +565,33 @@ describe('useExportActions', () => {
     const { result } = renderHook(() => useExportActions(presentation))
     expect(typeof result.current.onOpenProject).toBe('function')
   })
+
+  it('forwards targetLang to generateRevealHTML and suffixes filename while ignoring event objects', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:lang')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const anchors = []
+    const original = document.createElement.bind(document)
+    vi.spyOn(document, 'createElement').mockImplementation((tag) => {
+      const element = original(tag)
+      if (tag === 'a') {
+        element.click = vi.fn()
+        anchors.push(element)
+      }
+      return element
+    })
+
+    const { result } = renderHook(() => useExportActions(presentation))
+    await act(async () => result.current.onExportHTML('vi'))
+    expect(h.generateRevealHTML).toHaveBeenLastCalledWith(presentation, {
+      portable: true,
+      lang: 'vi',
+    })
+    expect(anchors[0].download).toBe('My_Deck_vi.html')
+
+    await act(async () => result.current.onExportHTML({ type: 'click' }))
+    expect(h.generateRevealHTML).toHaveBeenLastCalledWith(presentation, {
+      portable: true,
+    })
+    expect(anchors[1].download).toBe('My_Deck.html')
+  })
 })

@@ -71,6 +71,7 @@ describe('LiveViewPage presenter fallback polling', () => {
   })
 
   afterEach(() => {
+    window.history.replaceState(null, '', '/')
     vi.unstubAllGlobals()
     vi.useRealTimers()
   })
@@ -247,6 +248,68 @@ describe('LiveViewPage presenter fallback polling', () => {
     await act(async () => {
       await Promise.resolve()
     })
+    view.unmount()
+  })
+
+  it('hides viewer language switcher when availableLanguages is empty and shows/switches when languages exist', async () => {
+    const { fireEvent } = await import('@testing-library/react')
+    window.history.replaceState(null, '', '/live/ROOM1?lang=vi')
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ exists: true })))
+
+    const view = render(<LiveViewPage />)
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    act(() => mocks.socket.handlers.connect())
+    expect(mocks.socket.emit).toHaveBeenCalledWith('join-room', {
+      roomId: 'ROOM1',
+      role: 'viewer',
+      lang: 'vi',
+    })
+
+    act(() => {
+      mocks.socket.handlers['presentation-data']({ html: '<section>Live</section>' })
+      mocks.socket.handlers['presentation-meta']({ availableLanguages: [] })
+    })
+    expect(view.queryByTestId('live-viewer-lang-select')).toBeNull()
+
+    act(() => {
+      mocks.socket.handlers['presentation-meta']({ availableLanguages: ['vi', 'fr'] })
+    })
+    const select = view.getByTestId('live-viewer-lang-select')
+    expect(select.getAttribute('aria-label')).toBe('Presentation language')
+    expect(select.value).toBe('vi')
+    expect([...select.options].map((option) => option.textContent)).toEqual(['Default', 'vi', 'fr'])
+
+    fireEvent.change(select, { target: { value: 'fr' } })
+    expect(select.value).toBe('fr')
+    expect(mocks.socket.emit).toHaveBeenCalledWith('set-viewer-lang', { lang: 'fr' })
+
+    // Reconnect retains updated selectedLang
+    act(() => mocks.socket.handlers.connect())
+    expect(mocks.socket.emit).toHaveBeenLastCalledWith('join-room', {
+      roomId: 'ROOM1',
+      role: 'viewer',
+      lang: 'fr',
+    })
+
+    // Switching back to Default clears lang to null
+    fireEvent.change(select, { target: { value: '' } })
+    expect(select.value).toBe('')
+    expect(mocks.socket.emit).toHaveBeenCalledWith('set-viewer-lang', { lang: null })
+
+    // Reconnect after resetting to Default omits lang
+    act(() => mocks.socket.handlers.connect())
+    expect(mocks.socket.emit).toHaveBeenLastCalledWith('join-room', {
+      roomId: 'ROOM1',
+      role: 'viewer',
+    })
+
+    // Hides badge & switcher when room ends
+    act(() => mocks.socket.handlers['room-ended']())
+    expect(view.queryByTestId('live-viewer-lang-select')).toBeNull()
+
     view.unmount()
   })
 })

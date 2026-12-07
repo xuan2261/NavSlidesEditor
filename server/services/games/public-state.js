@@ -125,14 +125,12 @@ function getPublicState(room, playerId) {
   }
   if (room.gameType === 'jeopardy')
     snapshot.jeopardy = {
-      cells: jeopardy
-        .cells(room)
-        .map((cell) => ({
-          cellId: cell.cellId,
-          categoryId: cell.categoryId,
-          points: cell.question.points,
-          used: state.usedCellIds.includes(cell.cellId),
-        })),
+      cells: jeopardy.cells(room).map((cell) => ({
+        cellId: cell.cellId,
+        categoryId: cell.categoryId,
+        points: cell.question.points,
+        used: state.usedCellIds.includes(cell.cellId),
+      })),
       categories: room.config.categories.map((row) => ({ id: row.id, title: row.title })),
       activeCellId: state.activeCellId,
       isDailyDouble: state.isDailyDouble,
@@ -143,7 +141,12 @@ function getPublicState(room, playerId) {
       ),
     }
   if (room.gameType === 'poll') snapshot.poll = engagement.pollAggregate(room)
-  if (room.gameType === 'word-cloud') snapshot.wordCloud = engagement.cloudAggregate(room)
+  if (room.gameType === 'word-cloud') {
+    const isHost = Boolean(
+      player && (player.role === 'host' || player.playerId === room.hostPlayerId)
+    )
+    snapshot.wordCloud = engagement.cloudAggregate(room, { includePending: isHost })
+  }
   if (room.gameType === 'matching') {
     snapshot.matching = engagement.matchingState(room)
     if (room.engagement.revealed) snapshot.revealed = { answerKey: snapshot.matching.answerKey }

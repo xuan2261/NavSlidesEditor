@@ -8,6 +8,7 @@ const {
   dispatchHostCommand,
 } = require('../../src/education/browser/live-host-bridge')
 const { presentLiveHost } = require('../../src/education/browser/live-host-presenter')
+const { renderWordCloudHostDynamic } = require('../../src/education/browser/live-host-word-cloud')
 let mounted
 function mount(type, options = {}) {
   const room = engine.createRoom('g', type, options),
@@ -140,5 +141,67 @@ describe('generated live host controls with real server authority', () => {
       valid: false,
       points: 0,
     })
+  })
+  it('renders word-cloud moderation queue, escapes entries, and dispatches approve/reject', () => {
+    const f = mount('word-cloud', { moderationRequired: true, maxSubmissionsPerPlayer: 5 })
+    const joined = engine.joinRoom('g', 'learner', 'Learner', { socketId: 'learner-socket' })
+    const learnerActor = {
+      playerId: 'learner',
+      socketId: 'learner-socket',
+      sessionToken: joined.sessionToken,
+    }
+    click(f.root, 'startWordCloud')
+    for (const [index, text] of [
+      'Visible Idea',
+      '<img src=x onerror="alert(1)">',
+      'Reject Me',
+    ].entries()) {
+      const res = engine.command(
+        'game-word-cloud-submit',
+        { ...engine.getPublicState('g'), commandId: `wc-${index}`, text },
+        learnerActor
+      )
+      expect(res.accepted).toBe(true)
+    }
+    f.hydrate()
+    expect(f.root.querySelector('[data-testid="word-cloud-approved-entries"]')).toBeNull()
+    const queue = f.root.querySelector('[data-testid="word-cloud-moderation-queue"]')
+    expect(queue).not.toBeNull()
+    expect(queue.querySelector('img, script')).toBeNull()
+    expect(queue.outerHTML).toContain('&lt;img src=x onerror=&quot;alert(1)&quot;&gt;')
+    f.root.querySelector('button[aria-label="Approve visible idea"]').click()
+    const approved = f.root.querySelector('[data-testid="word-cloud-approved-entries"]')
+    expect(approved.textContent).toContain('visible idea (1)')
+    expect(engine.getPublicState('g', 'learner').wordCloud.entries.map((e) => e.text)).toEqual([
+      'visible idea',
+    ])
+    expect(engine.getPublicState('g', 'learner').wordCloud.pendingEntries).toBeUndefined()
+    f.root.querySelector('button[aria-label=\'Approve <img src=x onerror="alert(1)">\']').click()
+    expect(
+      f.root.querySelector('[data-testid="word-cloud-approved-entries"]').querySelector('img')
+    ).toBeNull()
+    f.root.querySelector('button[aria-label="Reject reject me"]').click()
+    expect(f.root.querySelector('[data-testid="word-cloud-moderation-queue"]')).toBeNull()
+    expect(
+      engine.getPublicState('g', 'learner').wordCloud.entries.map((e) => e.text)
+    ).not.toContain('reject me')
+  })
+
+  it('handles undefined state gracefully when renderWordCloudHostDynamic is called directly', () => {
+    const dynamic = document.createElement('div')
+    expect(() =>
+      renderWordCloudHostDynamic({
+        document,
+        dynamic,
+        state: undefined,
+        connected: false,
+        dispatch: () => {},
+        addCleanup: () => {},
+      })
+    ).not.toThrow()
+    expect(dynamic.querySelector('[data-testid="word-cloud-summary"]')?.textContent).toBe(
+      '0 approved submissions'
+    )
+    expect(dynamic.querySelector('[data-testid="word-cloud-moderation-queue"]')).toBeNull()
   })
 })

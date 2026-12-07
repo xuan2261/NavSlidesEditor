@@ -5,6 +5,7 @@ const {
   generateRevealHTML,
   normalizePresentationNotes,
   normalizePresentationGames,
+  cleanLang,
 } = require('revealjs-shared')
 const {
   readPresentations,
@@ -132,6 +133,8 @@ router.get('/:id/present', async (req, res) => {
       baseUrl: getServingBaseUrl(req),
       educationView: req.query.live ? 'audience' : 'local',
       semanticOutputResources,
+      lang: cleanLang(req.query.lang),
+      keepSourceNotes: req.query.keepSourceNotes === 'true',
     })
     if (req.query.preview === 'true') {
       html = html.replace(

@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { deckLanguages, translationStatus } from 'revealjs-shared'
 import RibbonHeaderBar from '../ribbon/ribbon-header-bar'
 import QuickAccessToolbar from '../QuickAccessToolbar'
 import EditorModals from '../EditorModals'
 import ProductTour from '../ProductTour'
 import PptxImportReportPanel from '../pptx-import-report-panel'
+import { TranslationBanner } from '../editor-language-switcher'
 import EditorHeader from './editor-header'
 import SaveConflictDialog from './save-conflict-dialog'
 import SaveRecoveryDialog from './save-recovery-dialog'
@@ -16,6 +18,7 @@ export function EditorPageHeader({ c }) {
   const showImportReport =
     Boolean(c.presentation?._pptxImportReport || c.presentation?.pptxSourceAvailable) &&
     dismissedReportForId !== reportPresentationKey
+  const targetLanguages = c.targetLanguages ?? deckLanguages(c.presentation)
 
   return (
     <>
@@ -62,8 +65,17 @@ export function EditorPageHeader({ c }) {
             }}
             onAIGenerator={() => c.setShowAIGenerator(true)}
             onAITranslate={() => c.setShowAITranslate(true)}
-            onPresent={() => presentInWindow(c.presentation)}
+            onPresent={() =>
+              c.activeEditLanguage
+                ? presentInWindow(c.presentation, { lang: c.activeEditLanguage })
+                : presentInWindow(c.presentation)
+            }
             onPresentCurrent={c.startSlideshowCurrent}
+            deckLang={c.presentation?.lang}
+            languages={targetLanguages}
+            activeEditLanguage={c.activeEditLanguage}
+            onChangeEditLanguage={c.setActiveEditLanguage}
+            onOpenTranslations={() => c.setShowAITranslate(true)}
             pptxFidelity={c.pptxFidelity}
             fidelityError={c.fidelityError}
             pptxConflict={c.pptxExportConflict}
@@ -83,6 +95,14 @@ export function EditorPageHeader({ c }) {
           presentation={c.presentation}
           onDismiss={() => setDismissedReportForId(reportPresentationKey)}
           className="max-h-32 shrink-0 overflow-auto border-b border-border bg-card px-4 py-2"
+        />
+      ) : null}
+      {c.activeEditLanguage ? (
+        <TranslationBanner
+          activeLang={c.activeEditLanguage}
+          status={translationStatus(c.presentation, c.activeEditLanguage)}
+          onOpenManager={() => c.setShowAITranslate(true)}
+          onExit={() => c.setActiveEditLanguage?.(null)}
         />
       ) : null}
     </>
@@ -139,6 +159,8 @@ export function EditorPageOverlays({ c }) {
         onCreatePresentation={c.onCreatePresentation}
         onAICopywriterApply={c.onAICopywriterApply}
         onApplyTranslations={c.onApplyTranslations}
+        onExportHtmlLang={c.onExportHtmlLang}
+        onPresentLang={c.onPresentLang}
         onInsertMedia={c.insertMediaElement}
       />
       <SaveConflictDialog

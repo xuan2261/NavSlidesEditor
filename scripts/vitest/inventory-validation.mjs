@@ -55,8 +55,12 @@ export function validateLaneUnion(entries, lanePaths) {
   return result
 }
 
+function compareCodepoint(left, right) {
+  return left < right ? -1 : left > right ? 1 : 0
+}
+
 export function buildInventoryReceipt(entries, validation, metadata = {}) {
-  const files = [...entries].sort((a, b) => a.path.localeCompare(b.path))
+  const files = [...entries].sort((a, b) => compareCodepoint(a.path, b.path))
   const identity = files.map(({ path, sourceSha256 }) => ({ path, sourceSha256 }))
   return {
     schemaVersion: 1,

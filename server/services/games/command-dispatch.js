@@ -19,6 +19,8 @@ const hostEvents = new Set([
   'game-word-cloud-start',
   'game-word-cloud-reveal',
   'game-word-cloud-clear',
+  'game-word-cloud-approve',
+  'game-word-cloud-reject',
   'game-matching-start',
   'game-matching-reveal',
   'game-fourcorners-start',
@@ -100,6 +102,10 @@ function hostCommand(room, event, payload) {
   if (room.engagement) {
     if (event.endsWith('-start')) return engagement.start(room)
     if (event.endsWith('-clear')) return engagement.apply(room, 'clear')
+    if (event === 'game-word-cloud-approve')
+      return engagement.apply(room, 'approve', { text: payload?.text })
+    if (event === 'game-word-cloud-reject')
+      return engagement.apply(room, 'reject', { text: payload?.text })
     return engagement.apply(room, 'reveal')
   }
   if (room.gameType === 'jeopardy') return jeopardy.command(room, event, payload)

@@ -9,10 +9,13 @@ replaced with objects and output destinations selected for the actual task.
 1. Turn the user's topic into a coherent narrative in the requested language.
    Resolve material unknowns such as audience and delivery format from the request;
    do not invent research, citations, or speaker claims.
-2. Call `authoring_reference` for element defaults, themes, transitions, and tokens.
-   Distinguish Reveal theme IDs from design-preset tokens. Discover outline layouts
-   in creation help. Use base 960×540 coordinates unless deliberately customizing
-   the presentation `resolution`.
+2. Call `authoring_reference` for element defaults, themes, transitions, and tokens,
+   as well as `interactiveVisualPresets` (`ray-optics`, `image-compare`,
+   `music-notation`, `gantt-mermaid`) and `chartOptions` (including extended flags
+   `horizontal`, `stacked`, `stacked100`, `waterfall`, and `areaFill`). Distinguish
+   Reveal theme IDs from design-preset tokens. Discover outline layouts in creation
+   help. Use base 960×540 coordinates unless deliberately customizing the
+   presentation `resolution`.
 3. Prefer `create_presentation` with `outline` for ordinary prose. Each outline
    entry accepts `title`, `bulletPoints`, `notes`, and `layout`. The tool escapes
    outline text; do not rely on HTML embedded in bullet points for styling.
@@ -22,9 +25,10 @@ replaced with objects and output destinations selected for the actual task.
    promise to preserve every Markdown construct. To use a `.md` file, read it
    through authorized file access and pass its text as `markdown`; do not send it
    to the file-import tool.
-5. Read the result with `get_presentation`, render requested slides with
-   `preview_slide` to PNG paths, and inspect those images. Fix clipping, contrast,
-   missing media, and content mistakes through the edit workflow below.
+5. Read the result with `get_presentation`, run `check_deck`, render requested
+   slides with `preview_slide` or `preview_deck` to PNG paths, and inspect those
+   images. Fix clipping, contrast, missing media, and content mistakes through the
+   edit workflow below.
 6. Re-read the deck after edits, then use `export_presentation` with `format:html`
    and the chosen output path. Report any asset/dependency warnings rather than
    calling an ordinary HTML export a guaranteed self-contained offline artifact.
@@ -57,7 +61,8 @@ npm run navslides -- get_presentation --presentation-id DECK_ID --detailed
 The default read is a summary with top-level slide IDs and element IDs/types. Use
 `detailed:true` when full content, styling, positions, or child-slide IDs are needed.
 Raw `slides` accept `id`, `elements`, and `notes`; obtain element properties from
-`authoring_reference` rather than inventing a different slide model.
+`authoring_reference` (including `interactiveVisualPresets` and `chartOptions`)
+rather than inventing a different slide model.
 
 ## Edit an existing deck
 
@@ -82,9 +87,9 @@ Raw `slides` accept `id`, `elements`, and `notes`; obtain element properties fro
    for package-backed decks. On conflict, re-read and reconcile instead of blindly
    repeating edits. Other decks are last-writer-wins: warn against editing the
    same deck concurrently with editor autosave, and coordinate the handoff first.
-6. Re-read and inspect fresh PNG previews of affected slides. If the requested
-   change is absent or unrelated content was lost, correct the authorized edit
-   and verify again before exporting or reporting completion.
+6. Re-read, run `check_deck`, and inspect fresh PNG previews of affected slides.
+   If the requested change is absent or unrelated content was lost, correct the
+   authorized edit and verify again before exporting or reporting completion.
 
 Use `update_presentation` with `patch` for an intentional metadata change or
 explicitly requested raw-content replacement. Obtain user authorization before
@@ -102,3 +107,34 @@ for ordinary edits so unrelated content is not silently discarded.
   `presentationId`. Set the element's `src` to the exact API URL returned by the
   upload; do not invent an uploads path or use the original local filesystem path.
   Re-read and preview the slide to verify the media actually resolves.
+
+## Check layout and translate a deck
+
+- Call `check_deck` with either `presentationId` or an inline `deck` object
+  (not both) and optional `lang` (omit to inspect the base language and all
+  configured target languages). It checks slide `bounds_overflow`, non-backdrop
+  `element_overlap`, `small_font`, `excessive_words`, `missing_alt` on images,
+  `missing_notes`, translation gaps (`missing_translation`, `stale_translation`),
+  and CJK-aware line-wrap `text_overflow` across base and localized text.
+  `check_deck` is a read-only heuristic check; it complements rather than replaces
+  actual PNG visual inspection.
+- Call `list_languages` (`presentationId`) to inspect `lang`, configured
+  `languages`, `shareLang`, and per-language status counts (`total`, `missing`,
+  `current`, `stale`, `draft`).
+- Call `get_translatable` with `presentationId`, `lang`, and optional `status`
+  (`missing`, `stale`, `current`, `draft`) to extract deck-, slide-, and
+  element-level segments (including vertical child slides) with `scope`,
+  `slideId`, `elementId`, `pathKey`, `source`, and `status`.
+- Call `set_translations` with `presentationId`, target `lang` (omit only when
+  `translations` is keyed by language tags), and `translations` (keyed segment map,
+  segment item array, or `{ [lang]: entries }`), plus optional `languages` (complete
+  target language list — unlisted targets are removed), `shareLang` (`null` or `""`
+  clears it), `draft`, `expectedGeneration` (for package-backed decks), and
+  `dryRun:true` to preview status counts without saving. Rejections occur if a
+  target `lang` equals the base language or `shareLang` is not configured on the
+  deck.
+- After applying translations, run `check_deck` and `preview_deck` (passing
+  `presentationId`, an existing workspace `dir`, optional `lang`, `slides`,
+  `includeChildren`, and `overwrite`) to render localized multi-slide PNGs and
+  verify CJK or translated text visually. `preview_deck` writes files into
+  `NAVSLIDES_WORKSPACE` and is blocked in read-only mode.

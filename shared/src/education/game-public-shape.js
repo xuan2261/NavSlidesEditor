@@ -9,7 +9,8 @@ const PUBLIC_DISPLAY_FIELDS = Object.fromEntries(
     'trivia-champ': 'title buzzPoints',
     scattergories: 'title timePerRound letterMode letter scoring',
     poll: 'title prompt showResults allowVoteChange timerDuration',
-    'word-cloud': 'title prompt maxPhraseLength maxSubmissionsPerPlayer displayLimit timerDuration',
+    'word-cloud':
+      'title prompt maxPhraseLength maxSubmissionsPerPlayer displayLimit timerDuration moderationRequired',
     matching: 'title prompt timerDuration',
     quiz: 'title attemptLimit shuffleQuestions feedbackMode showScore',
     'lucky-wheel': 'title weighted removeAfterPick animationDuration showConfetti',

@@ -143,17 +143,20 @@ describe('complete authored game settings', () => {
 
   it('edits every word cloud bound and rejects values outside the server bounds', () => {
     render(<Harness Component={ResponsesAuthoring} gameType="word-cloud" />)
+    expect(state().config.moderationRequired).toBe(false)
     change('Prompt', 'Ideas')
     change('Maximum phrase length', '40')
     change('Maximum submissions per player', '5')
     change('Display limit', '50')
     change('Timer duration in seconds', '100')
+    click('Require moderation before display')
     expect(state().config).toMatchObject({
       prompt: 'Ideas',
       maxPhraseLength: 40,
       maxSubmissionsPerPlayer: 5,
       displayLimit: 50,
       timerDuration: 100,
+      moderationRequired: true,
     })
     change('Maximum submissions per player', '6')
     expect(state().config.maxSubmissionsPerPlayer).toBe(5)

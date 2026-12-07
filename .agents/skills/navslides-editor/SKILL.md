@@ -1,9 +1,9 @@
 ---
 name: navslides-editor
 description: "Create, edit, preview, import, export, and share presentations in the local NavSlides Editor through its MCP tools or CLI. Use for NavSlides authoring requests, including 'tạo slide', 'chỉnh slide', and 'thuyết trình'. Not for generic coding, standalone PowerPoint generation, or unrelated presentation apps."
-compatibility: "Requires this NavSlides Editor checkout, its root npm dependencies, Node.js as specified by package.json, and the running local Electron or Express application."
+compatibility: 'Requires this NavSlides Editor checkout, its root npm dependencies, Node.js as specified by package.json, and the running local Electron or Express application.'
 metadata:
-  version: "1.0.0"
+  version: '1.0.0'
 ---
 
 # NavSlides Editor
@@ -16,10 +16,11 @@ an accepted tool call alone is not a completed presentation.
 
 - For installation, consumer registration, or a connection error, read
   [connection.md](references/connection.md).
-- For a new outline/Markdown deck, template reuse, targeted edits, or media,
-  read [authoring.md](references/authoring.md).
-- For PPTX/project imports, export choices, or share-link access, read
-  [exchange.md](references/exchange.md).
+- For a new outline/Markdown deck, template reuse, targeted edits, media, layout
+  checks (`check_deck`), or multilingual translation (`list_languages`,
+  `get_translatable`, `set_translations`), read [authoring.md](references/authoring.md).
+- For PPTX/project imports, export choices, multi-slide/localized previews
+  (`preview_deck`), or share-link access, read [exchange.md](references/exchange.md).
 - For generic PPTX creation, PDF conversion, app implementation, credentials,
   cloud sync, or live games, use the appropriate separate workflow; these are
   not presentation-authoring features of this integration.
@@ -83,17 +84,24 @@ unresolved blockers rather than claiming success.
 ## Verify and deliver
 
 1. Re-read the saved deck and check the requested structure, text, notes, and media.
-2. Generate PNG previews and inspect affected slides for the requested visual
+2. Run `check_deck` across base and target languages (or a selected `lang`) to
+   catch bounds/CJK-aware text overflow, overlaps, missing notes/alt text, or
+   translation gaps. `check_deck` is a heuristic check that complements rather than
+   replaces visual inspection; fix authorized layout or translation defects first.
+3. Generate PNG previews (`preview_slide` or `preview_deck`, with optional `lang`
+   for localized slides) and inspect affected slides for the requested visual
    outcome. Correct visible mismatches or unintended content loss within the
-   authorized task, then re-read and preview again. If previews cannot be
-   observed, state that limit; read-only inspection cannot write preview files.
-3. Produce the requested export, inspect its reported mode and warnings, and
+   authorized task, then re-read, re-check, and preview again. If previews cannot
+   be observed, state that limit; read-only inspection cannot write preview files
+   (though `check_deck`, `list_languages`, and `get_translatable` remain available).
+4. Produce the requested export, inspect its reported mode and warnings, and
    retain the actual output paths. Do not substitute the original PPTX for edits
    or promise pixel-perfect fidelity.
-4. Return the presentation ID/title, non-sensitive editor and present URLs,
-   verified output paths, export mode/warnings, and checks actually observed.
-   Identify any unavailable consumer registration, skill routing, network-share,
-   or visual check separately. Do not report intended checks as executed.
+5. Return the presentation ID/title, non-sensitive editor and present URLs,
+   language status (`lang`, `languages`, `shareLang` when multilingual), verified
+   output paths, export mode/warnings, and checks actually observed. Identify any
+   unavailable consumer registration, skill routing, network-share, or visual
+   check separately. Do not report intended checks as executed.
 
 For integration architecture and executable ownership, read
 `./docs/agent-integration.md` from the repository root.

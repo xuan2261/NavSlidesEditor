@@ -16,6 +16,7 @@ import TemplateGallery from './dashboard/TemplateGallery'
 import TemplatePreview from './dashboard/TemplatePreview'
 import { useUIStore } from '../stores/ui-store'
 import { resolveUrlEntry } from '../utils/url-safety'
+import { presentInWindow } from '../utils/generateHTML'
 
 const imageUrlPromptPopoverStyle = {
   position: 'fixed',
@@ -54,6 +55,8 @@ export default function EditorModalsSecondary({
   onCreatePresentation,
   onAICopywriterApply,
   onApplyTranslations,
+  onExportHtmlLang,
+  onPresentLang,
 }) {
   const showAICopywriter = useUIStore((s) => s.showAICopywriter)
   const setShowAICopywriter = useUIStore((s) => s.setShowAICopywriter)
@@ -61,6 +64,7 @@ export default function EditorModalsSecondary({
   const setShowAIGenerator = useUIStore((s) => s.setShowAIGenerator)
   const showAITranslate = useUIStore((s) => s.showAITranslate)
   const setShowAITranslate = useUIStore((s) => s.setShowAITranslate)
+  const exportHtmlHandler = useUIStore((s) => s.exportHtmlHandler)
   const showLiveModal = useUIStore((s) => s.showLiveModal)
   const setShowLiveModal = useUIStore((s) => s.setShowLiveModal)
   const showTemplateModal = useUIStore((s) => s.showTemplateModal)
@@ -110,8 +114,15 @@ export default function EditorModalsSecondary({
 
       {showAITranslate && (
         <AITranslateModal
+          presentation={presentation}
+          onUpdatePresentation={setPresentation}
           slides={presentation?.slides}
           onApplyTranslations={onApplyTranslations}
+          onExportHtmlLang={onExportHtmlLang || exportHtmlHandler}
+          onPresentLang={
+            onPresentLang ||
+            (presentation ? (lang) => presentInWindow(presentation, { lang }) : undefined)
+          }
           onClose={() => setShowAITranslate(false)}
         />
       )}
@@ -144,10 +155,7 @@ export default function EditorModalsSecondary({
       )}
 
       {showMediaLibrary && (
-        <MediaLibraryModal
-          onClose={() => setShowMediaLibrary(false)}
-          onInsert={onInsertMedia}
-        />
+        <MediaLibraryModal onClose={() => setShowMediaLibrary(false)} onInsert={onInsertMedia} />
       )}
 
       <CommandPalette
@@ -240,7 +248,8 @@ export default function EditorModalsSecondary({
             }))
             setPresentation((prev) => {
               const currentSlides = [...prev.slides]
-              const insertIndex = position === 'after' ? currentSlideIndex + 1 : currentSlides.length
+              const insertIndex =
+                position === 'after' ? currentSlideIndex + 1 : currentSlides.length
               currentSlides.splice(insertIndex, 0, ...newSlides)
               return { ...prev, slides: currentSlides }
             })

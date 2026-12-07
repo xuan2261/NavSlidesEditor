@@ -298,44 +298,53 @@ export function useExportActions(
     presentation,
   ])
 
-  const onExportHTML = useCallback(async () => {
-    const signal = startOutput()
-    let exportToken = null
-    try {
-      const snapshot = presentation?.pptxSemantic ? await savedOutputSnapshot(signal) : presentation
-      if (presentation?.pptxSemantic && typeof beginExport === 'function') {
-        exportToken = beginExport()
-        if (exportToken === null) throw new Error('An export is already in progress')
+  const onExportHTML = useCallback(
+    async (targetLang) => {
+      const resolvedLang =
+        typeof targetLang === 'string' && targetLang.trim() ? targetLang.trim() : undefined
+      const signal = startOutput()
+      let exportToken = null
+      try {
+        const snapshot = presentation?.pptxSemantic
+          ? await savedOutputSnapshot(signal)
+          : presentation
+        if (presentation?.pptxSemantic && typeof beginExport === 'function') {
+          exportToken = beginExport()
+          if (exportToken === null) throw new Error('An export is already in progress')
+        }
+        const semanticOutputResources = snapshot?.pptxSemantic
+          ? await prepareSemanticOutputResources(snapshot, { signal })
+          : null
+        if (signal.aborted) return
+        const html = generateRevealHTML(snapshot, {
+          portable: true,
+          ...(resolvedLang ? { lang: resolvedLang } : {}),
+          ...(semanticOutputResources ? { semanticOutputResources } : {}),
+        })
+        const offline = await generateOfflineHTML(html, {
+          generatedDocument: true,
+          strictRequiredAssets: true,
+          baseUrl: window.location.href,
+        })
+        if (signal.aborted) return
+        if (snapshot?.pptxSemantic) await validateSemanticOutputHTML(offline, { signal })
+        if (signal.aborted) return
+        const langSuffix = resolvedLang ? `_${resolvedLang.replace(/[^a-z0-9-]/gi, '_')}` : ''
+        downloadBlob(
+          new Blob([offline], { type: 'text/html' }),
+          `${(snapshot.title || 'presentation').replace(/[^a-z0-9]/gi, '_')}${langSuffix}.html`
+        )
+      } catch (err) {
+        if (!signal.aborted) {
+          console.error('HTML export failed:', err)
+          showError('HTML export failed: ' + err.message)
+        }
+      } finally {
+        if (exportToken !== null && typeof endExport === 'function') endExport(exportToken)
       }
-      const semanticOutputResources = snapshot?.pptxSemantic
-        ? await prepareSemanticOutputResources(snapshot, { signal })
-        : null
-      if (signal.aborted) return
-      const html = generateRevealHTML(snapshot, {
-        portable: true,
-        ...(semanticOutputResources ? { semanticOutputResources } : {}),
-      })
-      const offline = await generateOfflineHTML(html, {
-        generatedDocument: true,
-        strictRequiredAssets: true,
-        baseUrl: window.location.href,
-      })
-      if (signal.aborted) return
-      if (snapshot?.pptxSemantic) await validateSemanticOutputHTML(offline, { signal })
-      if (signal.aborted) return
-      downloadBlob(
-        new Blob([offline], { type: 'text/html' }),
-        `${(snapshot.title || 'presentation').replace(/[^a-z0-9]/gi, '_')}.html`
-      )
-    } catch (err) {
-      if (!signal.aborted) {
-        console.error('HTML export failed:', err)
-        showError('HTML export failed: ' + err.message)
-      }
-    } finally {
-      if (exportToken !== null && typeof endExport === 'function') endExport(exportToken)
-    }
-  }, [presentation, startOutput, savedOutputSnapshot, beginExport, endExport])
+    },
+    [presentation, startOutput, savedOutputSnapshot, beginExport, endExport]
+  )
 
   const onExportProject = useCallback(async () => {
     const signal = startOutput()

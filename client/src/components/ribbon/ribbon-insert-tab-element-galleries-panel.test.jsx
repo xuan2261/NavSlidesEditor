@@ -63,6 +63,31 @@ describe('Insert Advanced direct action contract', () => {
     expect(document.activeElement).toBe(launcher)
     expect(screen.queryByRole('button', { name: 'Name Picker' })).toBeNull()
   })
+
+  it('exposes interactive visual presets in More advanced insert options and inserts built embeds', () => {
+    const onAddStemSimulation = vi.fn()
+    render(<InsertTabContent onAddStemSimulation={onAddStemSimulation} pluginTypes={[]} />)
+
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'More advanced insert options' }))
+
+    for (const label of [
+      'Ray Optics Workbench',
+      'Image Deep-Zoom & Compare',
+      'Music Notation (ABC)',
+      'Research Timeline (Gantt)',
+    ]) {
+      expect(screen.getByRole('menuitem', { name: label })).toBeTruthy()
+    }
+
+    fireEvent.mouseDown(screen.getByRole('menuitem', { name: 'Ray Optics Workbench' }))
+    expect(onAddStemSimulation).toHaveBeenCalledTimes(1)
+    expect(onAddStemSimulation.mock.calls[0][0]).toMatchObject({
+      type: 'html',
+      embedKind: 'ray-optics',
+      width: 640,
+      height: 380,
+    })
+  })
 })
 
 describe('Shape gallery preview icons', () => {
@@ -82,7 +107,10 @@ describe('Shape gallery preview icons', () => {
     const starBtn = popup.querySelector('button[aria-label="Star"]')
 
     expect(circleBtn?.querySelector('ellipse'), 'Circle preview must render <ellipse>').toBeTruthy()
-    expect(triangleBtn?.querySelector('polygon'), 'Triangle preview must render <polygon>').toBeTruthy()
+    expect(
+      triangleBtn?.querySelector('polygon'),
+      'Triangle preview must render <polygon>'
+    ).toBeTruthy()
     expect(lineBtn?.querySelector('line'), 'Line preview must render <line>').toBeTruthy()
     expect(starBtn?.querySelector('polygon'), 'Star preview must render <polygon>').toBeTruthy()
   })
@@ -101,7 +129,10 @@ describe('Shape gallery preview icons', () => {
       return child
     })
     const unique = new Set(primitives.filter(Boolean))
-    expect(unique.size, `expected multiple distinct primitives, got ${[...unique]}`).toBeGreaterThan(2)
+    expect(
+      unique.size,
+      `expected multiple distinct primitives, got ${[...unique]}`
+    ).toBeGreaterThan(2)
   })
 })
 
@@ -133,7 +164,9 @@ describe('Technical symbol packs gallery', () => {
     expect(popup).toBeTruthy()
 
     for (const label of ['UML', 'Network', 'Circuit', 'Cloud']) {
-      expect(Array.from(popup.querySelectorAll('div')).some((node) => node.textContent === label)).toBe(true)
+      expect(
+        Array.from(popup.querySelectorAll('div')).some((node) => node.textContent === label)
+      ).toBe(true)
     }
   })
 
@@ -175,38 +208,54 @@ describe('Table size picker ergonomics', () => {
 describe('Insert upload error handling', () => {
   it('shows a recoverable error when picture upload rejects', async () => {
     let openedInput
-    const inputClick = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function () {
-      openedInput = this
-    })
+    const inputClick = vi
+      .spyOn(HTMLInputElement.prototype, 'click')
+      .mockImplementation(function () {
+        openedInput = this
+      })
     const onAddImageUpload = vi.fn().mockRejectedValue(new Error('network down'))
     render(<InsertTabContent pluginTypes={[]} onAddImageUpload={onAddImageUpload} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Picture' }))
     const input = openedInput
     expect(input).toBeTruthy()
-    fireEvent.change(input, { target: { files: [new File(['image'], 'slide.png', { type: 'image/png' })] } })
+    fireEvent.change(input, {
+      target: { files: [new File(['image'], 'slide.png', { type: 'image/png' })] },
+    })
 
-    await waitFor(() => expect(screen.getByText('Upload failed. Check your connection.')).toBeTruthy())
+    await waitFor(() =>
+      expect(screen.getByText('Upload failed. Check your connection.')).toBeTruthy()
+    )
     expect(onAddImageUpload).toHaveBeenCalledTimes(1)
     inputClick.mockRestore()
   })
 
   it('preserves picture cancellation feedback when the target slide changes', async () => {
     let openedInput
-    const inputClick = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function () {
-      openedInput = this
-    })
-    const onAddImageUpload = vi.fn().mockRejectedValue(
-      new Error('Upload canceled because the active slide changed')
+    const inputClick = vi
+      .spyOn(HTMLInputElement.prototype, 'click')
+      .mockImplementation(function () {
+        openedInput = this
+      })
+    const onAddImageUpload = vi
+      .fn()
+      .mockRejectedValue(new Error('Upload canceled because the active slide changed'))
+    render(
+      <InsertTabContent
+        pluginTypes={[]}
+        activeSlideId="slide-a"
+        onAddImageUpload={onAddImageUpload}
+      />
     )
-    render(<InsertTabContent pluginTypes={[]} activeSlideId="slide-a" onAddImageUpload={onAddImageUpload} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Picture' }))
     fireEvent.change(openedInput, {
       target: { files: [new File(['image'], 'slide.png', { type: 'image/png' })] },
     })
 
-    await waitFor(() => expect(screen.getByText('Upload canceled because the active slide changed')).toBeTruthy())
+    await waitFor(() =>
+      expect(screen.getByText('Upload canceled because the active slide changed')).toBeTruthy()
+    )
     inputClick.mockRestore()
   })
 
@@ -216,9 +265,11 @@ describe('Insert upload error handling', () => {
     const uploadPromise = new Promise((resolve) => {
       resolveUpload = resolve
     })
-    const inputClick = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function () {
-      openedInput = this
-    })
+    const inputClick = vi
+      .spyOn(HTMLInputElement.prototype, 'click')
+      .mockImplementation(function () {
+        openedInput = this
+      })
     const uploadSpy = vi.spyOn(api, 'uploadFile').mockReturnValue(uploadPromise)
     const onAddAudio = vi.fn()
     const props = { pluginTypes: [], activeSlideId: 'slide-a', onAddAudio }
@@ -234,7 +285,9 @@ describe('Insert upload error handling', () => {
       resolveUpload({ url: '/track.mp3' })
     })
 
-    await waitFor(() => expect(screen.getByText('Upload canceled because the active slide changed')).toBeTruthy())
+    await waitFor(() =>
+      expect(screen.getByText('Upload canceled because the active slide changed')).toBeTruthy()
+    )
     expect(onAddAudio).not.toHaveBeenCalled()
     uploadSpy.mockRestore()
     inputClick.mockRestore()
@@ -246,9 +299,11 @@ describe('Insert upload error handling', () => {
     const textPromise = new Promise((resolve) => {
       resolveText = resolve
     })
-    const inputClick = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function () {
-      openedInput = this
-    })
+    const inputClick = vi
+      .spyOn(HTMLInputElement.prototype, 'click')
+      .mockImplementation(function () {
+        openedInput = this
+      })
     const onAddSvg = vi.fn()
     const props = { pluginTypes: [], activeSlideId: 'slide-a', onAddSvg }
     const { rerender } = render(<InsertTabContent {...props} />)
@@ -263,7 +318,9 @@ describe('Insert upload error handling', () => {
       resolveText('<svg />')
     })
 
-    await waitFor(() => expect(screen.getByText('Upload canceled because the active slide changed')).toBeTruthy())
+    await waitFor(() =>
+      expect(screen.getByText('Upload canceled because the active slide changed')).toBeTruthy()
+    )
     expect(onAddSvg).not.toHaveBeenCalled()
     inputClick.mockRestore()
   })

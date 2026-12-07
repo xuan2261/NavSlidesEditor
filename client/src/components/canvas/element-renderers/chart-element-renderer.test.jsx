@@ -63,4 +63,46 @@ describe('chart element renderer', () => {
     expect(srcDoc).toContain("default-src 'none'")
     expect(srcDoc).toContain("connect-src 'none'")
   })
+
+  it('renders waterfall, horizontal, and 100% stacked bar chart configurations', () => {
+    const wf = render(
+      <ChartRenderer
+        element={{
+          chartType: 'bar',
+          waterfall: true,
+          chartData: {
+            labels: ['Start', 'Add', 'Net Total'],
+            datasets: [{ label: 'Cash', data: [100, 40, 140] }],
+          },
+        }}
+      />
+    )
+    const wfSrc = wf.container.querySelector('iframe').getAttribute('srcdoc')
+    expect(wfSrc).toContain('type:"bar"')
+    expect(wfSrc).toContain('[[0,100],[100,140],[0,140]]')
+
+    const horiz = render(
+      <ChartRenderer
+        element={{
+          chartType: 'bar',
+          horizontal: true,
+          stacked100: true,
+          axisTitles: { category: 'Team', value: 'Share' },
+          chartData: {
+            labels: ['A'],
+            datasets: [
+              { label: 'Yes', data: [25] },
+              { label: 'No', data: [75] },
+            ],
+          },
+        }}
+      />
+    )
+    const horizSrc = horiz.container.querySelector('iframe').getAttribute('srcdoc')
+    expect(horizSrc).toContain('"indexAxis":"y"')
+    expect(horizSrc).toContain('"max":100')
+    expect(horizSrc).toContain('"stacked":true')
+    expect(horizSrc).toContain('"data":[25]')
+    expect(horizSrc).toContain('"data":[75]')
+  })
 })

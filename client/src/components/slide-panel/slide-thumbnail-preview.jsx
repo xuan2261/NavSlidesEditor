@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   DEFAULT_TOKENS,
   mergeTokens,
@@ -155,6 +155,7 @@ function StaticMarkdown({ element }) {
 }
 
 function SafeElement({ element, tokens, outputPixelScale }) {
+  const thumbScopeId = useId()
   if (element.type === 'latex' && element.ommlDocument)
     return (
       <NativeOmmlRenderer
@@ -171,7 +172,16 @@ function SafeElement({ element, tokens, outputPixelScale }) {
         : element.type === 'svg'
           ? { ...element, content: sanitizeThumbnailSvg(element.content) }
           : element
-    return <Renderer element={safeElement} isEditing={false} outputPixelScale={outputPixelScale} />
+    return (
+      <Renderer
+        element={safeElement}
+        isEditing={false}
+        outputPixelScale={outputPixelScale}
+        {...(element.type === 'svg'
+          ? { idPrefix: `thumb-${thumbScopeId}-${element.id || 'svg'}` }
+          : {})}
+      />
+    )
   }
   if (element.type === 'markdown') return <StaticMarkdown element={element} />
   if (element.type === 'icon') return <StaticIcon element={element} />

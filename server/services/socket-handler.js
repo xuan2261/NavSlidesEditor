@@ -2,12 +2,21 @@ const logger = require('./logger')
 const { findPresentationById, findServeablePresentation } = require('./presentation-finder')
 const { readAuthoritativePresentation } = require('./package-backed-presentation-read')
 const liveRoomsService = require('./live-rooms')
-const { generateRevealHTML, getSlideNotes, normalizePresentationNotes } = require('revealjs-shared')
+const {
+  generateRevealHTML,
+  getSlideNotes,
+  normalizePresentationNotes,
+  cleanLang,
+  deckLanguages,
+  localizeDeck,
+} = require('revealjs-shared')
 const crypto = require('crypto')
 const { armTimerEnd, timerSnapshot, setupTimerHandlers } = require('./live-timer-handlers.js')
 const { getServingBaseUrl } = require('../utils/serving-origin')
-const { prepareSemanticOutputResources, assertSemanticOutputArtifact } =
-  require('./pptx-import/semantic-output-resources')
+const {
+  prepareSemanticOutputResources,
+  assertSemanticOutputArtifact,
+} = require('./pptx-import/semantic-output-resources')
 
 function getTextFromHtml(html) {
   return String(html || '')
@@ -42,7 +51,10 @@ function getSlideTitle(slide, fallback) {
   return title || fallback
 }
 
-function buildPresentationMeta(presentation, { includeSpeakerNotes = true } = {}) {
+function buildPresentationMeta(
+  presentation,
+  { includeSpeakerNotes = true, availableLanguages } = {}
+) {
   const normalized = normalizePresentationNotes(presentation)
   const slides = []
 
@@ -70,6 +82,9 @@ function buildPresentationMeta(presentation, { includeSpeakerNotes = true } = {}
     presentationId: normalized.id,
     title: normalized.title || 'Untitled Presentation',
     slideCount: (normalized.slides || []).length,
+    availableLanguages: Array.isArray(availableLanguages)
+      ? availableLanguages
+      : deckLanguages(normalized),
     slides,
   }
 }
@@ -96,31 +111,78 @@ function getSocketBaseUrl(socket) {
   return getServingBaseUrl(socket.request)
 }
 
-function emitPresentationPayload(socket, presentation, role, presentationGeneration, semanticOutputResources) {
+function buildLocalizedDeck(presentation, lang, { keepSourceNotes = false, localize = true } = {}) {
   const normalized = normalizePresentationNotes(presentation)
+  const availableLanguages = deckLanguages(normalized)
+  const cleanRequested = cleanLang(lang)
+  const targetLang =
+    cleanRequested && availableLanguages.includes(cleanRequested) ? cleanRequested : null
+  const deck =
+    localize && targetLang ? localizeDeck(normalized, targetLang, { keepSourceNotes }) : normalized
+  return { normalized, deck, targetLang, availableLanguages }
+}
+
+function buildPresentationDataHtml(
+  socket,
+  normalizedPresentation,
+  { lang = null, includeSpeakerNotes, keepSourceNotes, semanticOutputResources }
+) {
+  return assertSemanticOutputArtifact(
+    generateRevealHTML(normalizedPresentation, {
+      baseUrl: getSocketBaseUrl(socket),
+      lang,
+      includeSpeakerNotes,
+      keepSourceNotes,
+      includeLanguageSwitcher: false,
+      educationView: 'audience',
+      semanticOutputResources,
+    }),
+    semanticOutputResources
+  )
+}
+
+function emitPresentationPayload(
+  socket,
+  presentation,
+  role,
+  presentationGeneration,
+  semanticOutputResources,
+  lang = null
+) {
   const includeNotes = role === 'presenter' || role === 'speaker'
+  const { normalized, deck, targetLang, availableLanguages } = buildLocalizedDeck(
+    presentation,
+    lang,
+    {
+      keepSourceNotes: includeNotes,
+    }
+  )
   if (role !== 'remote') {
     socket.emit('presentation-data', {
       presentationId: normalized.id,
       presentationGeneration,
-      html: assertSemanticOutputArtifact(generateRevealHTML(normalized, {
-        baseUrl: getSocketBaseUrl(socket),
+      html: buildPresentationDataHtml(socket, normalized, {
+        lang: targetLang,
         includeSpeakerNotes: includeNotes,
-        educationView: 'audience',
+        keepSourceNotes: includeNotes,
         semanticOutputResources,
-      }), semanticOutputResources),
+      }),
     })
   }
   socket.emit(
     'presentation-meta',
-    buildPresentationMeta(normalized, { includeSpeakerNotes: includeNotes })
+    buildPresentationMeta(deck, {
+      includeSpeakerNotes: includeNotes,
+      availableLanguages,
+    })
   )
 }
 
 function setupSocketHandlers(io, dependencies = {}) {
   const liveRooms = dependencies.liveRoomsService || liveRoomsService
   const findById = dependencies.findPresentationById || findLivePresentationById
-  const prepareResources = dependencies.prepareSemanticOutputResources || prepareSemanticOutputResources
+  const prepareResources =
+    dependencies.prepareSemanticOutputResources || prepareSemanticOutputResources
   const connectedSockets = new Map()
 
   function isCurrentRecipient(recipient, roomId, role) {
@@ -169,14 +231,21 @@ function setupSocketHandlers(io, dependencies = {}) {
           current.presenterId !== presenterId
         )
           return
-        emitPresentationPayload(recipient, presentation, memberRole, generation, semanticOutputResources)
+        emitPresentationPayload(
+          recipient,
+          presentation,
+          memberRole,
+          generation,
+          semanticOutputResources,
+          recipient.data?.lang || null
+        )
         recipient.emit('sync-state', roomState.state)
       }
     }
 
     onPayload(
       'join-room',
-      async ({ roomId, role, presentationId, presenterToken, capability } = {}) => {
+      async ({ roomId, role, presentationId, presenterToken, capability, lang } = {}) => {
         const roomBeforeJoin = liveRooms.getRoomState(roomId)
         const presenterWasDisconnected =
           role === 'presenter' &&
@@ -204,6 +273,8 @@ function setupSocketHandlers(io, dependencies = {}) {
 
         socket.data.roomId = roomId
         socket.data.role = role
+        socket.data.lang = cleanLang(lang) || null
+        socket.data.langVersion = (socket.data.langVersion || 0) + 1
         if (presenterWasDisconnected) {
           io.to(roomId).emit('presenter-reconnected')
         }
@@ -231,7 +302,13 @@ function setupSocketHandlers(io, dependencies = {}) {
               roomState.presentationGeneration === presenterLoadGeneration
             ) {
               roomState.presentationId = presentationId
-              await emitRoomPresentation(roomId, pres, roomState, presenterLoadGeneration, socket.id)
+              await emitRoomPresentation(
+                roomId,
+                pres,
+                roomState,
+                presenterLoadGeneration,
+                socket.id
+              )
             }
           } catch (err) {
             logger.error('Failed to load presentation for live room', err)
@@ -275,8 +352,10 @@ function setupSocketHandlers(io, dependencies = {}) {
             if (expectedPresentationId) {
               try {
                 const pres = await findById(expectedPresentationId)
-                const semanticOutputResources = pres && payloadRole !== 'remote'
-                  ? await prepareResources(pres, { signal: outputController.signal }) : null
+                const semanticOutputResources =
+                  pres && payloadRole !== 'remote'
+                    ? await prepareResources(pres, { signal: outputController.signal })
+                    : null
                 const current = liveRooms.getRoomState(roomId)
                 if (
                   pres &&
@@ -287,7 +366,14 @@ function setupSocketHandlers(io, dependencies = {}) {
                   !outputController.signal.aborted &&
                   isCurrentRecipient(socket, roomId, payloadRole)
                 ) {
-                  emitPresentationPayload(socket, pres, payloadRole, expectedGeneration, semanticOutputResources)
+                  emitPresentationPayload(
+                    socket,
+                    pres,
+                    payloadRole,
+                    expectedGeneration,
+                    semanticOutputResources,
+                    socket.data.lang || null
+                  )
                 }
               } catch {
                 /* ignore */
@@ -320,6 +406,56 @@ function setupSocketHandlers(io, dependencies = {}) {
         }
       }
     )
+
+    onPayload('set-viewer-lang', async ({ lang } = {}) => {
+      const roomId = liveRooms.getRoomForSocket(socket.id)
+      if (!roomId || !isCurrentRecipient(socket, roomId, 'viewer')) return
+      const nextLang = cleanLang(lang) || null
+      socket.data.lang = nextLang
+      const langVersion = (socket.data.langVersion = (socket.data.langVersion || 0) + 1)
+
+      const state = liveRooms.getRoomState(roomId)
+      if (!state?.presentationId) return
+      const expectedPresentationId = state.presentationId
+      const expectedGeneration = state.presentationGeneration
+      const expectedPresenterId = state.presenterId
+
+      try {
+        const pres = await findById(expectedPresentationId)
+        const semanticOutputResources = pres
+          ? await prepareResources(pres, { signal: outputController.signal })
+          : null
+        const current = liveRooms.getRoomState(roomId)
+        if (
+          !pres ||
+          current !== state ||
+          current.presentationGeneration !== expectedGeneration ||
+          current.presentationId !== expectedPresentationId ||
+          current.presenterId !== expectedPresenterId ||
+          outputController.signal.aborted ||
+          socket.data.langVersion !== langVersion ||
+          !isCurrentRecipient(socket, roomId, 'viewer')
+        ) {
+          return
+        }
+        const { normalized, targetLang } = buildLocalizedDeck(pres, nextLang, {
+          keepSourceNotes: false,
+          localize: false,
+        })
+        socket.emit('presentation-data', {
+          presentationId: normalized.id,
+          presentationGeneration: expectedGeneration,
+          html: buildPresentationDataHtml(socket, normalized, {
+            lang: targetLang,
+            includeSpeakerNotes: false,
+            keepSourceNotes: false,
+            semanticOutputResources,
+          }),
+        })
+      } catch {
+        /* ignore */
+      }
+    })
 
     // Presenter navigates
     onPayload('navigate', ({ slideIndex, verticalIndex = 0, fragmentIndex = 0 } = {}) => {

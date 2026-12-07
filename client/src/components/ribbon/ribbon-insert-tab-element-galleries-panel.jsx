@@ -33,6 +33,8 @@ import {
   Package,
   Link,
   Library,
+  Eye,
+  CalendarRange,
 } from 'lucide-react'
 import * as shared from 'revealjs-shared'
 import RibbonSection from './ribbon-section'
@@ -49,7 +51,14 @@ import StemSimulationPresetModal from '../stem-simulation-preset-modal'
 import BlockLibraryDialog from '../education/block-library-dialog'
 import { getTechnicalSymbolPacks } from '../../data/technical-symbol-packs'
 
-const { SHAPES = [], shapeSvgString = () => '' } = shared
+const { SHAPES = [], shapeSvgString = () => '', INTERACTIVE_VISUAL_PRESET_CATALOG = [] } = shared
+
+const INTERACTIVE_PRESET_ICONS = {
+  'ray-optics': Eye,
+  'image-compare': ImageIcon,
+  'music-notation': Music,
+  'gantt-mermaid': CalendarRange,
+}
 
 const SHAPE_GROUPS = {
   Geometric: ['rect', 'rounded-rect', 'circle', 'triangle', 'diamond', 'hexagon', 'pentagon'],
@@ -365,6 +374,7 @@ export default function InsertTabContent({
   onAddHtml,
   onAddMermaid,
   onAddStemSimulation,
+  onInsertEmbedHtml,
   onInsertEducationPreset,
   onLibraryVisibilityChange,
   onAddSvg,
@@ -395,6 +405,15 @@ export default function InsertTabContent({
   const tableTriggerRef = useRef(null)
   const technicalSymbolTriggerRef = useRef(null)
   const advancedLauncherRef = useRef(null)
+
+  const handleInsertVisualPreset = (preset) => {
+    const built = typeof preset?.build === 'function' ? preset.build() : preset
+    if (!built) return
+    if (onInsertEmbedHtml) onInsertEmbedHtml(built)
+    else if (onAddStemSimulation) onAddStemSimulation(built)
+    else if (built.embedKind === 'mermaid' && onAddMermaid) onAddMermaid(built)
+    else onAddHtml?.(built)
+  }
 
   const openBlockLibrary = () => {
     setShowBlockLibrary(true)
@@ -945,6 +964,12 @@ export default function InsertTabContent({
                 label: 'Games...',
                 onAction: () => setShowGameGallery(true),
               },
+              ...INTERACTIVE_VISUAL_PRESET_CATALOG.map((preset) => ({
+                id: `visual-preset-${preset.id}`,
+                icon: INTERACTIVE_PRESET_ICONS[preset.id] || Package,
+                label: preset.label,
+                onAction: () => handleInsertVisualPreset(preset),
+              })),
               ...pluginTypes.map((plugin) => ({
                 id: plugin.fullType,
                 icon: Package,
@@ -952,7 +977,7 @@ export default function InsertTabContent({
                 onAction: () => onAddPluginElement?.(plugin.fullType),
               })),
             ]}
-            menuClassName="w-[260px] min-w-[260px]"
+            menuClassName="w-[320px] min-w-[320px]"
             itemsClassName="grid grid-cols-2 gap-1"
           />
         </div>

@@ -61,10 +61,16 @@ an overwrite was authorized and `overwrite:true` is explicitly supplied.
 
 Preview is separate from export. Call `preview_slide` with `presentationId`,
 a positive **1-based** `slide`, an optional 1-based `child` ordinal (1 is the first
-child; omit it for the parent), and a PNG `path` in an existing directory. Inspect
-the image rather than treating file creation as proof of a visually correct slide.
-If Chromium is unavailable, report the tool's setup hint and visual-verification
-limitation; do not invent a screenshot.
+child; omit it for the parent), optional BCP-47 `lang`, and a PNG `path` in an
+existing directory. For multi-slide capture, call `preview_deck` with
+`presentationId`, an existing workspace `dir`, optional `lang` (which must be
+the deck's base language or a configured target language), optional 1-based
+`slides` filter, `includeChildren` (default `true`), and `overwrite` (default
+`false`); it writes `slide-NN.png` / `slide-NN.<lang>.png` (and `slide-NN-CC...`
+for vertical children) and attaches PNG blocks (up to 20 per MCP call). Inspect
+the images rather than treating file creation as proof of visually correct
+slides. If Chromium is unavailable, report the tool's setup hint and
+visual-verification limitation; do not invent a screenshot.
 Preview permits only same-origin local assets. If external content is blocked,
 report the network limitation and use an approved local asset; do not bypass the
 preview guard or present a partial image as successful verification.
@@ -77,6 +83,11 @@ preview guard or present a partial image as successful verification.
 2. Use `create_share` only when publishing a link is part of the user request.
    Set the requested expiration (`expiresInDays`) and password through private
    input, not reusable examples or logs. Never persist the password in docs.
+   On shared `/share/:token` links, language resolves in order: explicit
+   `?lang=` query parameter, `presentation.shareLang` (configured via
+   `set_translations` or `update_presentation`), `Accept-Language` matched
+   against configured deck `languages`, then base `deck.lang`; speaker notes are
+   excluded on shared views.
 3. Verify the returned share record and explain its expiry/protection without
    claiming a public-network availability test you did not perform. Deliver an
    access-bearing link only through an explicitly approved private destination.

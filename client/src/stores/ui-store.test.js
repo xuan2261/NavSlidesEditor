@@ -165,4 +165,29 @@ describe('ui-store', () => {
       expect(useUIStore.getState().userZoomMode).toBe(false)
     })
   })
+
+  describe('multilingual edit language and exportHtmlHandler', () => {
+    beforeEach(() => {
+      useUIStore.setState({ activeEditLanguage: null, exportHtmlHandler: null })
+    })
+
+    it('defaults activeEditLanguage to null and updates/resets via setActiveEditLanguage', () => {
+      expect(useUIStore.getState().activeEditLanguage).toBeNull()
+      useUIStore.getState().setActiveEditLanguage('vi')
+      expect(useUIStore.getState().activeEditLanguage).toBe('vi')
+      useUIStore.getState().setActiveEditLanguage('')
+      expect(useUIStore.getState().activeEditLanguage).toBeNull()
+      useUIStore.getState().setActiveEditLanguage('fr')
+      useUIStore.getState().setActiveEditLanguage(null)
+      expect(useUIStore.getState().activeEditLanguage).toBeNull()
+    })
+
+    it('stores exportHtmlHandler without invoking it on registration', () => {
+      const handler = () => 'exported'
+      useUIStore.getState().setExportHtmlHandler(handler)
+      expect(useUIStore.getState().exportHtmlHandler).toBe(handler)
+      useUIStore.getState().setExportHtmlHandler(null)
+      expect(useUIStore.getState().exportHtmlHandler).toBeNull()
+    })
+  })
 })

@@ -67,3 +67,147 @@ describe('Share API', () => {
     expect(res.body.shares.length).toBeGreaterThanOrEqual(2)
   })
 })
+
+describe('App Health, Vendor 404 Fallback, and Multilingual Share View', () => {
+  let app
+
+  beforeAll(async () => {
+    storage.initDataFiles()
+    const mod = await import('../index.js')
+    app = mod.app || mod.default?.app
+  })
+
+  it('serves GET /api/health without readiness or auth barriers', async () => {
+    const res = await request(app).get('/api/health')
+    expect(res.status).toBe(200)
+    expect(res.headers['cache-control']).toBe('no-store')
+    expect(res.body).toMatchObject({
+      ok: true,
+      status: 'ok',
+      version: expect.any(String),
+    })
+    expect(typeof res.body.uptime).toBe('number')
+    expect(res.body.uptime).toBeGreaterThanOrEqual(0)
+  })
+
+  it('returns 404 JSON for missing /vendor assets instead of falling through', async () => {
+    const missing = await request(app).get('/vendor/missing-lib/does-not-exist.js')
+    expect(missing.status).toBe(404)
+    expect(missing.headers['content-type']).toContain('application/json')
+    expect(missing.body).toEqual({ error: 'Vendor asset not found' })
+
+    const valid = await request(app).get('/vendor/katex/dist/katex.min.js')
+    expect(valid.status).toBe(200)
+  })
+
+  it('negotiates share language via ?lang, shareLang, Accept-Language, and base lang with notes excluded', async () => {
+    const deckPinnedId = `share-i18n-pinned-${Date.now()}`
+    const deckAutoId = `share-i18n-auto-${Date.now()}`
+    const pinnedToken = `tok-pinned-${Date.now()}`
+    const autoToken = `tok-auto-${Date.now()}`
+
+    const { setTranslation } = await import('revealjs-shared')
+    const makeDeck = (id, shareLang) => {
+      let deck = {
+        id,
+        title: 'English Deck',
+        lang: 'en',
+        languages: ['vi', 'fr'],
+        ...(shareLang ? { shareLang } : {}),
+        slides: [
+          {
+            id: 's1',
+            notes: 'Secret English Speaker Note',
+            elements: [
+              {
+                id: 'e1',
+                type: 'text',
+                x: 20,
+                y: 20,
+                width: 300,
+                height: 80,
+                content: '<p>Hello World</p>',
+              },
+            ],
+          },
+        ],
+      }
+      deck = setTranslation(
+        deck,
+        'vi',
+        { scope: 'slide', slideId: 's1', path: ['notes'] },
+        'Secret Vietnamese Speaker Note'
+      )
+      deck = setTranslation(
+        deck,
+        'fr',
+        { scope: 'slide', slideId: 's1', path: ['notes'] },
+        'Secret French Speaker Note'
+      )
+      deck = setTranslation(
+        deck,
+        'vi',
+        { scope: 'element', slideId: 's1', elementId: 'e1', path: ['content'] },
+        '<p>Xin chao</p>'
+      )
+      deck = setTranslation(
+        deck,
+        'fr',
+        { scope: 'element', slideId: 's1', elementId: 'e1', path: ['content'] },
+        '<p>Bonjour</p>'
+      )
+      return deck
+    }
+
+    await storage.withPresentations((presentations) => {
+      presentations.push(makeDeck(deckPinnedId, 'fr'), makeDeck(deckAutoId, null))
+    })
+    await storage.withShareTokens((tokens) => {
+      tokens[pinnedToken] = { presentationId: deckPinnedId, views: 0 }
+      tokens[autoToken] = { presentationId: deckAutoId, views: 0 }
+    })
+
+    // 1. shareLang ('fr') beats Accept-Language when ?lang is absent
+    const pinnedRes = await request(app)
+      .get(`/share/${pinnedToken}`)
+      .set('Accept-Language', 'vi-VN,en;q=0.5')
+    expect(pinnedRes.status).toBe(200)
+    expect(pinnedRes.text).toContain('lang="fr"')
+    expect(pinnedRes.text).toContain('Bonjour')
+    expect(pinnedRes.text).not.toContain('Secret')
+    expect(pinnedRes.text).not.toContain('<aside class="notes">')
+    expect(pinnedRes.text).toContain('ns-lang-switcher')
+
+    // 2. ?lang overrides shareLang
+    const queryRes = await request(app)
+      .get(`/share/${pinnedToken}?lang=vi`)
+      .set('Accept-Language', 'fr-FR')
+    expect(queryRes.status).toBe(200)
+    expect(queryRes.text).toContain('lang="vi"')
+    expect(queryRes.text).toContain('Xin chao')
+    expect(queryRes.text).not.toContain('Secret')
+
+    // 3. ?lang=en overrides shareLang back to base language
+    const baseOverrideRes = await request(app).get(`/share/${pinnedToken}?lang=en`)
+    expect(baseOverrideRes.status).toBe(200)
+    expect(baseOverrideRes.text).toContain('lang="en"')
+    expect(baseOverrideRes.text).toContain('Hello World')
+
+    // 4. Without shareLang, Accept-Language negotiates with base-language fallback
+    const acceptRes = await request(app)
+      .get(`/share/${autoToken}`)
+      .set('Accept-Language', 'de-DE;q=0.3,vi-VN;q=0.9')
+    expect(acceptRes.status).toBe(200)
+    expect(acceptRes.text).toContain('lang="vi"')
+    expect(acceptRes.text).toContain('Xin chao')
+    expect(acceptRes.text).not.toContain('Secret')
+
+    // 5. Unmatched Accept-Language falls back to deck.lang ('en')
+    const fallbackRes = await request(app)
+      .get(`/share/${autoToken}`)
+      .set('Accept-Language', 'de-DE,es;q=0.8')
+    expect(fallbackRes.status).toBe(200)
+    expect(fallbackRes.text).toContain('lang="en"')
+    expect(fallbackRes.text).toContain('Hello World')
+  })
+})

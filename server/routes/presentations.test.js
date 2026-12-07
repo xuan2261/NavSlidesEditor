@@ -2379,4 +2379,71 @@ describe('Legacy fixture compatibility (I-002)', () => {
       await request(app).delete(`/api/presentations/${id}/permanent`)
     }
   })
+
+  it('localizes GET /:id/present via ?lang= and respects ?keepSourceNotes=true', async () => {
+    const { setTranslation } = require('revealjs-shared')
+    let payload = {
+      title: 'Present Multilingual Deck',
+      lang: 'en',
+      languages: ['vi'],
+      slides: [
+        {
+          id: 's1',
+          notes: 'Source English presenter note',
+          elements: [
+            {
+              id: 'e1',
+              type: 'text',
+              x: 20,
+              y: 20,
+              width: 300,
+              height: 80,
+              content: '<p>English Slide Body</p>',
+            },
+          ],
+        },
+      ],
+    }
+    payload = setTranslation(
+      payload,
+      'vi',
+      { scope: 'slide', slideId: 's1', path: ['notes'] },
+      'Ghi chu tieng Viet'
+    )
+    payload = setTranslation(
+      payload,
+      'vi',
+      { scope: 'element', slideId: 's1', elementId: 'e1', path: ['content'] },
+      '<p>Noi dung tieng Viet</p>'
+    )
+    const createRes = await request(app).post('/api/presentations').send(payload)
+    expect(createRes.status).toBe(201)
+    const id = createRes.body.id
+
+    try {
+      const translatedRes = await request(app).get(`/api/presentations/${id}/present?lang=vi`)
+      expect(translatedRes.status).toBe(200)
+      expect(translatedRes.text).toContain('lang="vi"')
+      expect(translatedRes.text).toContain('Noi dung tieng Viet')
+      expect(translatedRes.text).toContain('<aside class="notes">Ghi chu tieng Viet</aside>')
+
+      const keepNotesRes = await request(app).get(
+        `/api/presentations/${id}/present?lang=vi&keepSourceNotes=true`
+      )
+      expect(keepNotesRes.status).toBe(200)
+      expect(keepNotesRes.text).toContain('lang="vi"')
+      expect(keepNotesRes.text).toContain('Noi dung tieng Viet')
+      expect(keepNotesRes.text).toContain(
+        '<aside class="notes">Source English presenter note</aside>'
+      )
+      expect(keepNotesRes.text).not.toContain('Ghi chu tieng Viet')
+
+      const defaultRes = await request(app).get(`/api/presentations/${id}/present`)
+      expect(defaultRes.status).toBe(200)
+      expect(defaultRes.text).toContain('lang="en"')
+      expect(defaultRes.text).toContain('English Slide Body')
+    } finally {
+      await request(app).delete(`/api/presentations/${id}/permanent`)
+    }
+  })
 })

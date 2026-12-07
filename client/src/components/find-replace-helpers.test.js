@@ -136,4 +136,68 @@ describe('find replace helpers', () => {
     expect(next.data[0][0]).toBe('Hi Hello')
     expect(next.data[0][1]).toBe('Hello')
   })
+
+  it('collects and replaces matches across chart, timeline, image, and shape.textHtml', () => {
+    const slides = [
+      {
+        id: 's1',
+        elements: [
+          {
+            id: 'c1',
+            type: 'chart',
+            chartTitle: 'Foo Revenue',
+            chartData: {
+              labels: ['Foo Q1', 'Q2'],
+              datasets: [{ label: 'Foo Sales', data: [1, 2] }],
+            },
+          },
+          {
+            id: 'tl1',
+            type: 'timeline',
+            events: [{ id: 'ev1', date: '2025', title: 'Foo Launch', description: 'Foo details' }],
+            items: [
+              {
+                id: 'ev1',
+                date: '2025',
+                title: 'Foo Launch',
+                label: 'Foo Launch',
+                description: 'Foo details',
+              },
+            ],
+          },
+          {
+            id: 'img1',
+            type: 'image',
+            src: '/a.png',
+            alt: 'Foo diagram',
+            citationText: 'Foo Press',
+          },
+          {
+            id: 'sh1',
+            type: 'shape',
+            textHtml: '<p><strong>Foo</strong> label</p>',
+            text: 'Foo label',
+          },
+        ],
+      },
+    ]
+
+    const count = slides[0].elements.reduce(
+      (sum, el) => sum + collectElementSearchMatches(el, 'Foo', true).length,
+      0
+    )
+    expect(count).toBe(8)
+
+    const updated = replaceAllInSlides(slides, 'Foo', 'Bar', true)
+    const [chartEl, tlEl, imgEl, shapeEl] = updated[0].elements
+    expect(chartEl.chartTitle).toBe('Bar Revenue')
+    expect(chartEl.chartData.labels).toEqual(['Bar Q1', 'Q2'])
+    expect(chartEl.chartData.datasets[0].label).toBe('Bar Sales')
+    expect(tlEl.events[0]).toMatchObject({ title: 'Bar Launch', description: 'Bar details' })
+    expect(tlEl.items[0]).toMatchObject({ label: 'Bar Launch', description: 'Bar details' })
+    expect(imgEl.alt).toBe('Bar diagram')
+    expect(imgEl.citationText).toBe('Bar Press')
+    expect(shapeEl.textHtml).toBe('<p><strong>Bar</strong> label</p>')
+    expect(shapeEl.text).toBe('Bar label')
+  })
 })

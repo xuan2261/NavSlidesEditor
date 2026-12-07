@@ -27,6 +27,13 @@ const { resolveConnectorGeometry } = require('./connector-geometry.js')
 const { buildTicks, parseDatePos } = require('./timeline-utils.js')
 const { applySvgPaintOverrides } = require('./svg-paint-overrides.js')
 const { resolveChartAuthoringOptions } = require('./chart-authoring-options.js')
+const { injectEmbedRuntime } = require('./reveal-runtime-guards.js')
+const { hasLatexTabular, renderLatexTabularHtml } = require('./latex-table.js')
+const { scopeSvgIds } = require('./svg-unique-ids.js')
+const {
+  transformWaterfallDatasets,
+  normalizeStacked100Datasets,
+} = require('./chart-table-parser.js')
 let markedModule
 try {
   markedModule = require('marked')
@@ -379,7 +386,7 @@ function renderText(el, style, wrap, vis, opts) {
     ? ';overflow-wrap:anywhere;word-break:normal;white-space:pre-wrap'
     : ''
   const padding = el._pptxImportMeta ? importedTextInsetStyle(el) : 'padding:8px 12px;'
-  return `<div${wrap} style="${escapeHtml(`${textStyle}${vis}${padding}color:white${tc}${ff}${fs}${fit}`)}">${sanitizeRichTextHtml(el.content || '')}</div>`
+  return `<div${wrap} data-ns-text-content="true" style="${escapeHtml(`${textStyle}${vis}${padding}color:white${tc}${ff}${fs}${fit}`)}">${sanitizeRichTextHtml(el.content || '')}</div>`
 }
 
 function buildCitationHtml(el) {
@@ -517,13 +524,22 @@ function renderHtml(el, style, wrap, vis, opts) {
         dynamicResources: [],
       }
     : el.htmlDependencies
-  const content = isMermaid
+  const baseContent = isMermaid
     ? buildMermaidDocument(getMermaidSource(el), dependencies.resources[0].url)
     : `<style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden}</style>${el.content || ''}`
+  const shouldInjectEmbedRuntime = !opts.forPrint && !isMermaid && Boolean(el.htmlDependencies)
+  const content = shouldInjectEmbedRuntime
+    ? injectEmbedRuntime(baseContent, {
+        steps: Number(el.steps ?? el.htmlSteps ?? el.htmlConfig?.steps) || 0,
+        inDeck: true,
+        lang: opts.lang || '',
+      })
+    : baseContent
   const wrappedContent = buildSandboxFrameDocument(content, dependencies, { baseUrl })
   const declaration = dependencies
     ? ` data-html-dependencies="${escapeHtml(JSON.stringify(dependencies))}"`
     : ''
+  const embedAttr = shouldInjectEmbedRuntime ? ` data-html-embed="${escapeHtml(el.id || '')}"` : ''
 
   // PDF mode: use data-pdf-iframe with blob URL initialization.
   // Iframes with srcdoc break Chrome's CSS paged media engine layout, causing
@@ -534,7 +550,7 @@ function renderHtml(el, style, wrap, vis, opts) {
     return `<iframe${wrap} sandbox="${HTML_SANDBOX}" referrerpolicy="no-referrer"${declaration} data-pdf-iframe="${encodeURIComponent(wrappedContent)}" style="${escapeHtml(`${style}border:none;background:transparent;`)}" scrolling="no"></iframe>`
   }
 
-  return `<div${wrap} style="${escapeHtml(`${style}${vis}`)}"><iframe sandbox="${HTML_SANDBOX}" referrerpolicy="no-referrer"${declaration} srcdoc="${escapeSrcdoc(wrappedContent)}" style="width:100%;height:100%;border:none;background:transparent;" scrolling="no"></iframe></div>`
+  return `<div${wrap} style="${escapeHtml(`${style}${vis}`)}"><iframe sandbox="${HTML_SANDBOX}" referrerpolicy="no-referrer"${declaration}${embedAttr} srcdoc="${escapeSrcdoc(wrappedContent)}" style="width:100%;height:100%;border:none;background:transparent;" scrolling="no"></iframe></div>`
 }
 
 function renderMarkdown(el, style, wrap, vis, opts) {
@@ -546,7 +562,8 @@ function renderMarkdown(el, style, wrap, vis, opts) {
     return `<div data-ns-markdown style="${escapeHtml(`${style}${vis}padding:8px 12px;color:${mdColor};overflow:auto;font-size:calc(${fs}px * var(--font-zoom, 1));line-height:1.5;`)}">${html}</div>`
   }
   const bodyFs = mdFont || 18
-  const srcdoc = `<!doctype html><html><head><meta charset="utf-8"><style>*{margin:0;padding:0;box-sizing:border-box}html,body{background:transparent;color:${mdColor};font-family:-apple-system,sans-serif;font-size:calc(${bodyFs}px * var(--font-zoom, 1));line-height:1.6;padding:8px 12px;overflow:auto}h1,h2,h3,h4{margin:0 0 .4em}p{margin:0 0 .4em}ul,ol{padding-left:1.5em;margin:0 0 .4em}a{color:#60a5fa}pre{background:rgba(0,0,0,0.3);padding:10px 14px;border-radius:6px;overflow:auto;font-size:13px}code{font-family:'Fira Code',monospace}</style></head><body><div id="out">${html}</div></body></html>`
+  const rtlCss = opts.rtl ? 'direction:rtl;text-align:right;' : ''
+  const srcdoc = `<!doctype html><html><head><meta charset="utf-8"><style>*{margin:0;padding:0;box-sizing:border-box}html,body{background:transparent;color:${mdColor};font-family:-apple-system,sans-serif;font-size:calc(${bodyFs}px * var(--font-zoom, 1));line-height:1.6;padding:8px 12px;overflow:auto;${rtlCss}}h1,h2,h3,h4{margin:0 0 .4em}p{margin:0 0 .4em}ul,ol{padding-left:1.5em;margin:0 0 .4em}a{color:#60a5fa}pre{background:rgba(0,0,0,0.3);padding:10px 14px;border-radius:6px;overflow:auto;font-size:13px}code{font-family:'Fira Code',monospace}</style></head><body><div id="out">${html}</div></body></html>`
   return `<iframe${wrap} data-ns-generated-frame="true" sandbox="" referrerpolicy="no-referrer" srcdoc="${escapeSrcdoc(srcdoc)}" style="${escapeHtml(`${style}border:none;background:transparent;`)}" scrolling="no"></iframe>`
 }
 
@@ -582,27 +599,43 @@ const ALLOWED_CHART_TYPES = new Set([
 
 function renderChart(el, style, wrap, vis, opts) {
   const { chartType = 'bar', chartData = {} } = el
-  const isScatter = el._pptxChartMeta?.originalType === 'scatterChart'
-  const rawChartType = isScatter ? 'scatter' : chartType
+  const authoredOptions = resolveChartAuthoringOptions(el)
+  const isWaterfall = authoredOptions.waterfall
+  const isStacked100 = authoredOptions.stacked100
+  const stacked = authoredOptions.stacked
+  const isScatter = !isWaterfall && el._pptxChartMeta?.originalType === 'scatterChart'
+  const rawChartType = isWaterfall ? 'bar' : isScatter ? 'scatter' : chartType
   const safeChartType = ALLOWED_CHART_TYPES.has(rawChartType) ? rawChartType : 'bar'
   const runtimeChartType = safeChartType
-  const lineLike = chartType === 'line' || isScatter
-  const authoredOptions = resolveChartAuthoringOptions(el)
+  const isHorizontal =
+    authoredOptions.horizontal && !['pie', 'doughnut', 'polarArea', 'radar'].includes(safeChartType)
+  const lineLike = !isWaterfall && (safeChartType === 'line' || isScatter)
   const chartTitle = authoredOptions.title.text
   const legendFontSize = chartTitle ? 9 : 12
-  const importedLine = chartType === 'line' && Boolean(el._pptxChartMeta)
-  const areaFill = chartType === 'line' && el.areaFill === true
-  const stacked = el.stacked === true
+  const importedLine = !isWaterfall && safeChartType === 'line' && Boolean(el._pptxChartMeta)
+  const areaFill = !isWaterfall && safeChartType === 'line' && el.areaFill === true
   const chartPalette = resolveChartPalette(opts.slideBackground)
   const axisTextColor = safeCssColor(el.axisTextColor, chartPalette.text)
   const gridColor = safeCssColor(el.gridColor, chartPalette.grid)
   const legendTextColor = safeCssColor(el.legendTextColor, axisTextColor)
+  const rawLabels = chartData.labels || []
+  const rawDatasets = chartData.datasets || []
+  const waterfallData = isWaterfall
+    ? transformWaterfallDatasets(rawLabels, rawDatasets, el.waterfallOptions)
+    : null
+  const effectiveLabels = waterfallData ? waterfallData.labels : rawLabels
+  const effectiveDatasets = waterfallData
+    ? waterfallData.datasets
+    : isStacked100
+      ? normalizeStacked100Datasets(rawDatasets)
+      : rawDatasets
   const importedChart = Boolean(el._pptxChartMeta)
-  const suggestedYMax = importedChart
-    ? suggestedImportedAxisMax(chartData.datasets, 10, (dataset) => dataset.data)
-    : undefined
-  const suggestedXMax = isScatter
-    ? suggestedImportedAxisMax(chartData.datasets, 5, (dataset) => dataset.xValues)
+  const suggestedValueMax =
+    importedChart && !isStacked100 && !isWaterfall
+      ? suggestedImportedAxisMax(effectiveDatasets, 10, (dataset) => dataset.data)
+      : undefined
+  const suggestedCategoryMax = isScatter
+    ? suggestedImportedAxisMax(effectiveDatasets, 5, (dataset) => dataset.xValues)
     : undefined
   const legendLabels = {
     color: legendTextColor,
@@ -615,7 +648,7 @@ function renderChart(el, style, wrap, vis, opts) {
     title: { ...authoredOptions.title, color: axisTextColor },
     legend: { ...authoredOptions.legend, labels: legendLabels },
   }
-  const datasetsArr = (chartData.datasets || []).map((ds) => ({
+  const datasetsArr = effectiveDatasets.map((ds) => ({
     label: ds.label || '',
     data: isScatter
       ? (ds.data || []).map((y, index) => ({ x: ds.xValues?.[index] ?? index + 1, y }))
@@ -635,28 +668,29 @@ function renderChart(el, style, wrap, vis, opts) {
       pointLabels: { color: axisTextColor },
     },
   }
-  const cartesianScales = {
-    x: {
-      ...authoredOptions.categoryAxis,
-      ...(isScatter ? { type: 'linear', beginAtZero: true } : {}),
-      ...(suggestedXMax ? { suggestedMax: suggestedXMax } : {}),
-      ...(stacked ? { stacked: true } : {}),
-      ticks: { color: axisTextColor },
-      grid: { color: gridColor },
-    },
-    y: {
-      ...authoredOptions.valueAxis,
-      ...(stacked ? { stacked: true } : {}),
-      ...(isScatter || importedLine ? { beginAtZero: true } : {}),
-      ...(suggestedYMax ? { suggestedMax: suggestedYMax } : {}),
-      ticks: { color: axisTextColor },
-      grid: { color: gridColor },
-    },
+  const categoryScale = {
+    ...authoredOptions.categoryAxis,
+    ...(isScatter ? { type: 'linear', beginAtZero: true } : {}),
+    ...(suggestedCategoryMax ? { suggestedMax: suggestedCategoryMax } : {}),
+    ...(stacked ? { stacked: true } : {}),
+    ticks: { color: axisTextColor },
+    grid: { color: gridColor },
   }
+  const valueScale = {
+    ...authoredOptions.valueAxis,
+    ...(stacked ? { stacked: true } : {}),
+    ...(isScatter || importedLine ? { beginAtZero: true } : {}),
+    ...(suggestedValueMax ? { suggestedMax: suggestedValueMax } : {}),
+    ticks: { color: axisTextColor },
+    grid: { color: gridColor },
+  }
+  const cartesianScales = isHorizontal
+    ? { x: valueScale, y: categoryScale }
+    : { x: categoryScale, y: valueScale }
   const scalesConfig =
-    chartType === 'pie' || chartType === 'doughnut' || chartType === 'polarArea'
+    safeChartType === 'pie' || safeChartType === 'doughnut' || safeChartType === 'polarArea'
       ? {}
-      : chartType === 'radar'
+      : safeChartType === 'radar'
         ? radialScales
         : cartesianScales
 
@@ -664,11 +698,12 @@ function renderChart(el, style, wrap, vis, opts) {
     const canvasId = `chart-${el.id || Math.random().toString(36).slice(2, 8)}`
     const chartConfig = JSON.stringify({
       type: runtimeChartType,
-      data: { labels: chartData.labels || [], datasets: datasetsArr },
+      data: { labels: effectiveLabels, datasets: datasetsArr },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         animation: false,
+        ...(isHorizontal ? { indexAxis: 'y' } : {}),
         plugins: pluginsConfig,
         scales: scalesConfig,
       },
@@ -677,12 +712,13 @@ function renderChart(el, style, wrap, vis, opts) {
   }
 
   const serializedChartType = JSON.stringify(safeChartType).replace(/</g, '\\u003c')
-  const labels = JSON.stringify(chartData.labels || []).replace(/</g, '\\u003c')
+  const labels = JSON.stringify(effectiveLabels).replace(/</g, '\\u003c')
   const datasets = JSON.stringify(datasetsArr).replace(/</g, '\\u003c')
   const _origin = getAssetOrigin()
   const plugins = JSON.stringify(pluginsConfig).replace(/</g, '\\u003c')
   const scales = JSON.stringify(scalesConfig).replace(/</g, '\\u003c')
-  const chartSrc = `<!doctype html><html><head><meta charset="utf-8"><script src="${_origin}/vendor/chart.js/dist/chart.umd.js"></script><style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;background:transparent;overflow:hidden}</style></head><body><canvas id="c" style="width:100%;height:100%"></canvas><script>new Chart(document.getElementById('c'),{type:${serializedChartType},data:{labels:${labels},datasets:${datasets}},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:${plugins},scales:${scales}}})</script></body></html>`
+  const indexAxisPart = isHorizontal ? 'indexAxis:"y",' : ''
+  const chartSrc = `<!doctype html><html><head><meta charset="utf-8"><script src="${_origin}/vendor/chart.js/dist/chart.umd.js"></script><style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;background:transparent;overflow:hidden}</style></head><body><canvas id="c" style="width:100%;height:100%"></canvas><script>new Chart(document.getElementById('c'),{type:${serializedChartType},data:{labels:${labels},datasets:${datasets}},options:{responsive:true,maintainAspectRatio:false,animation:false,${indexAxisPart}plugins:${plugins},scales:${scales}}})</script></body></html>`
   return `<iframe${wrap} data-ns-generated-frame="true" sandbox="${HTML_SANDBOX}" referrerpolicy="no-referrer" srcdoc="${escapeSrcdoc(chartSrc)}" style="${escapeHtml(`${style}border:none;background:transparent;`)}" scrolling="no"></iframe>`
 }
 
@@ -726,6 +762,13 @@ function renderLatex(el, style, wrap, vis, opts) {
   if (hasFallbackImg && !looksLikeLatex) {
     const fallbackSrc = absoluteSrc(sanitizedFallbackSrc)
     return `<div${wrap} style="${escapeHtml(`${style}${vis}`)}"><img src="${escapeHtml(fallbackSrc)}" alt="Math equation" style="display:block;width:100%;height:100%;object-fit:contain;" /></div>`
+  }
+
+  if (!hasTikz && hasLatexTabular(content)) {
+    const tableHtml = renderLatexTabularHtml(content)
+    if (tableHtml) {
+      return `<div${wrap} style="${escapeHtml(`${style}${vis}display:flex;align-items:center;justify-content:center;overflow:auto;color:${textColor};font-size:calc(${fontSize}px * var(--font-zoom, 1));`)}">${tableHtml}</div>`
+    }
   }
 
   if (!hasTikz) {
@@ -954,7 +997,9 @@ function renderSvg(el, style, wrap, vis) {
     fillOverride: el.fillOverride,
     strokeOverride: el.strokeOverride,
   })
-  return `<div${wrap} style="${escapeHtml(`${style}${vis}display:flex;align-items:center;justify-content:center;`)}">${sanitizeSvgHtml(svgContent)}</div>`
+  const prefix = `svg-${hashId(el.id || 'svg')}`
+  const scoped = scopeSvgIds(sanitizeSvgHtml(svgContent), prefix)
+  return `<div${wrap} style="${escapeHtml(`${style}${vis}display:flex;align-items:center;justify-content:center;`)}">${scoped}</div>`
 }
 
 function renderQrcode(el, style, wrap, vis, opts) {

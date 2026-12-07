@@ -76,6 +76,50 @@
   flex-wrap: wrap;
   margin-top: auto;
 }
+.ns-word-cloud-approved {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4em;
+  margin: 0;
+}
+.ns-word-cloud-approved li {
+  padding: 0.25em 0.6em;
+  border-radius: 999px;
+  background: rgba(99, 102, 241, 0.25);
+  border: 1px solid rgba(165, 180, 252, 0.4);
+}
+.ns-word-cloud-queue {
+  width: 100%;
+  max-width: 32em;
+  border: 1px solid rgba(165, 180, 252, 0.35);
+  border-radius: 0.5em;
+  padding: 0.6em;
+  background: rgba(15, 23, 42, 0.6);
+  box-sizing: border-box;
+}
+.ns-word-cloud-queue-title {
+  font-size: 0.85em;
+  font-weight: 700;
+  margin-bottom: 0.4em;
+}
+.ns-word-cloud-queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  margin: 0;
+}
+.ns-word-cloud-queue-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+}
+.ns-word-cloud-queue-actions {
+  display: inline-flex;
+  gap: 0.4em;
+  flex-shrink: 0;
+}
 .ns-picker-visual {
   flex: 1;
   min-height: 80px;

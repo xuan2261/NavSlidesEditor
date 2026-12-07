@@ -1617,4 +1617,254 @@ describe('socket-handler', () => {
       ).toBe(true)
     })
   })
+
+  describe('multilingual live rooms and set-viewer-lang', () => {
+    const makeI18nDeck = () => {
+      const { setTranslation } = require('revealjs-shared')
+      let deck = {
+        id: 'i18n-live-deck',
+        title: 'English Live Title',
+        lang: 'en',
+        languages: ['vi', 'fr'],
+        slides: [
+          {
+            id: 's1',
+            notes: 'Source English Notes',
+            elements: [
+              {
+                id: 't1',
+                type: 'text',
+                content: '<p>Hello Live</p>',
+              },
+            ],
+          },
+        ],
+      }
+      deck = setTranslation(deck, 'vi', { scope: 'deck', path: ['title'] }, 'Tieu de Live')
+      deck = setTranslation(deck, 'fr', { scope: 'deck', path: ['title'] }, 'Titre En Direct')
+      deck = setTranslation(
+        deck,
+        'vi',
+        { scope: 'slide', slideId: 's1', path: ['notes'] },
+        'Ghi chu Tieng Viet'
+      )
+      deck = setTranslation(
+        deck,
+        'fr',
+        { scope: 'slide', slideId: 's1', path: ['notes'] },
+        'Notes En Francais'
+      )
+      deck = setTranslation(
+        deck,
+        'vi',
+        { scope: 'element', slideId: 's1', elementId: 't1', path: ['content'] },
+        '<p>Xin chao Live</p>'
+      )
+      deck = setTranslation(
+        deck,
+        'fr',
+        { scope: 'element', slideId: 's1', elementId: 't1', path: ['content'] },
+        '<p>Bonjour Live</p>'
+      )
+      return deck
+    }
+
+    it('includes availableLanguages in presentation-meta and keeps source notes for presenter/speaker when localized', async () => {
+      const deck = makeI18nDeck()
+      const io = new FakeIO()
+      setupSocketHandlers(io, {
+        liveRoomsService: liveRooms,
+        findPresentationById: async () => deck,
+      })
+      const capabilities = liveRooms.createLiveCapabilities()
+      liveRooms.registerRoom('LANG1', capabilities)
+
+      const presenter = io.connect('lang-presenter')
+      await presenter.trigger('join-room', {
+        roomId: 'LANG1',
+        role: 'presenter',
+        presentationId: deck.id,
+        presenterToken: capabilities.presenterToken,
+        lang: 'VI',
+      })
+
+      const presenterMeta = presenter.emitted.find((e) => e.event === 'presentation-meta')?.payload
+      expect(presenterMeta.availableLanguages).toEqual(['vi', 'fr'])
+      expect(presenterMeta.title).toBe('Tieu de Live')
+      expect(presenterMeta.slides[0].title).toBe('Xin chao Live')
+      expect(presenterMeta.slides[0].notes).toBe('Source English Notes')
+
+      const presenterHtml = presenter.emitted.find((e) => e.event === 'presentation-data')?.payload
+        ?.html
+      expect(presenterHtml).toContain('Xin chao Live')
+      expect(presenterHtml).toContain('<aside class="notes">Source English Notes</aside>')
+      expect(presenterHtml).not.toContain('ns-lang-switcher')
+
+      const speaker = io.connect('lang-speaker')
+      await speaker.trigger('join-room', {
+        roomId: 'LANG1',
+        role: 'speaker',
+        capability: capabilities.speakerToken,
+        lang: 'fr',
+      })
+
+      const speakerMeta = speaker.emitted.find((e) => e.event === 'presentation-meta')?.payload
+      expect(speakerMeta.availableLanguages).toEqual(['vi', 'fr'])
+      expect(speakerMeta.title).toBe('Titre En Direct')
+      expect(speakerMeta.slides[0].notes).toBe('Source English Notes')
+
+      const speakerHtml = speaker.emitted.find((e) => e.event === 'presentation-data')?.payload
+        ?.html
+      expect(speakerHtml).toContain('Bonjour Live')
+      expect(speakerHtml).toContain('<aside class="notes">Source English Notes</aside>')
+      expect(speakerHtml).not.toContain('ns-lang-switcher')
+    })
+
+    it('localizes viewers on join-room and re-emits localized presentation-data on set-viewer-lang without notes', async () => {
+      const deck = makeI18nDeck()
+      const io = new FakeIO()
+      setupSocketHandlers(io, {
+        liveRoomsService: liveRooms,
+        findPresentationById: async () => deck,
+      })
+      const capabilities = liveRooms.createLiveCapabilities()
+      liveRooms.registerRoom('LANG2', capabilities)
+
+      const earlyViewer = io.connect('early-viewer')
+      await earlyViewer.trigger('join-room', {
+        roomId: 'LANG2',
+        role: 'viewer',
+        lang: 'vi',
+      })
+
+      const presenter = io.connect('lang-presenter-2')
+      await presenter.trigger('join-room', {
+        roomId: 'LANG2',
+        role: 'presenter',
+        presentationId: deck.id,
+        presenterToken: capabilities.presenterToken,
+      })
+
+      const earlyMeta = earlyViewer.emitted.find((e) => e.event === 'presentation-meta')?.payload
+      expect(earlyMeta.availableLanguages).toEqual(['vi', 'fr'])
+      expect(earlyMeta.title).toBe('Tieu de Live')
+      expect(earlyMeta.slides[0].notes).toBeUndefined()
+
+      const earlyHtml = earlyViewer.emitted.find((e) => e.event === 'presentation-data')?.payload
+        ?.html
+      expect(earlyHtml).toContain('Xin chao Live')
+      expect(earlyHtml).not.toContain('Source English Notes')
+      expect(earlyHtml).not.toContain('Ghi chu Tieng Viet')
+      expect(earlyHtml).not.toContain('<aside class="notes">')
+      expect(earlyHtml).not.toContain('ns-lang-switcher')
+
+      // Switch viewer language via set-viewer-lang
+      earlyViewer.emitted.length = 0
+      await earlyViewer.trigger('set-viewer-lang', { lang: 'FR' })
+      expect(earlyViewer.emitted.map((e) => e.event)).toEqual(['presentation-data'])
+      const frHtml = earlyViewer.emitted[0].payload.html
+      expect(frHtml).toContain('Bonjour Live')
+      expect(frHtml).toContain('lang="fr"')
+      expect(frHtml).not.toContain('<aside class="notes">')
+      expect(frHtml).not.toContain('Notes En Francais')
+      expect(frHtml).not.toContain('Source English Notes')
+      expect(frHtml).not.toContain('ns-lang-switcher')
+
+      // Reset back to source language
+      earlyViewer.emitted.length = 0
+      await earlyViewer.trigger('set-viewer-lang', { lang: 'en' })
+      const enHtml = earlyViewer.emitted[0].payload.html
+      expect(enHtml).toContain('Hello Live')
+      expect(enHtml).toContain('lang="en"')
+      expect(enHtml).not.toContain('<aside class="notes">')
+      expect(enHtml).not.toContain('ns-lang-switcher')
+
+      // Non-viewer and unjoined sockets cannot trigger set-viewer-lang
+      presenter.emitted.length = 0
+      await presenter.trigger('set-viewer-lang', { lang: 'vi' })
+      expect(presenter.emitted).toEqual([])
+
+      const outsider = io.connect('outsider')
+      await outsider.trigger('set-viewer-lang', { lang: 'vi' })
+      expect(outsider.emitted).toEqual([])
+    })
+
+    it('drops stale async set-viewer-lang responses when viewer switches language again', async () => {
+      const deck = makeI18nDeck()
+      const io = new FakeIO()
+      let delayNext = false
+      let resolveFrench
+      const delayedFrench = new Promise((resolve) => {
+        resolveFrench = resolve
+      })
+      setupSocketHandlers(io, {
+        liveRoomsService: liveRooms,
+        findPresentationById: async () => {
+          if (delayNext) {
+            delayNext = false
+            return delayedFrench
+          }
+          return deck
+        },
+      })
+      const capabilities = liveRooms.createLiveCapabilities()
+      liveRooms.registerRoom('LANG3', capabilities)
+
+      const presenter = io.connect('lang-presenter-3')
+      await presenter.trigger('join-room', {
+        roomId: 'LANG3',
+        role: 'presenter',
+        presentationId: deck.id,
+        presenterToken: capabilities.presenterToken,
+      })
+
+      const viewer = io.connect('race-viewer')
+      await viewer.trigger('join-room', { roomId: 'LANG3', role: 'viewer' })
+      viewer.emitted.length = 0
+
+      delayNext = true
+      const frPending = viewer.trigger('set-viewer-lang', { lang: 'fr' })
+      await viewer.trigger('set-viewer-lang', { lang: 'vi' })
+      resolveFrench(deck)
+      await frPending
+
+      const payloads = viewer.emitted.filter((e) => e.event === 'presentation-data')
+      expect(payloads).toHaveLength(1)
+      expect(payloads[0].payload.html).toContain('Xin chao Live')
+    })
+
+    it('ignores unsupported set-viewer-lang tags and defaults omitted deck.lang to en', async () => {
+      const deckWithoutLang = {
+        id: 'no-lang-deck',
+        title: 'Untitled',
+        languages: ['vi'],
+        slides: [{ id: 's1', elements: [] }],
+      }
+      const io = new FakeIO()
+      setupSocketHandlers(io, {
+        liveRoomsService: liveRooms,
+        findPresentationById: async () => deckWithoutLang,
+      })
+      const capabilities = liveRooms.createLiveCapabilities()
+      liveRooms.registerRoom('LANG4', capabilities)
+
+      const presenter = io.connect('lang-presenter-4')
+      await presenter.trigger('join-room', {
+        roomId: 'LANG4',
+        role: 'presenter',
+        presentationId: deckWithoutLang.id,
+        presenterToken: capabilities.presenterToken,
+      })
+
+      const viewer = io.connect('lang-viewer-4')
+      await viewer.trigger('join-room', { roomId: 'LANG4', role: 'viewer' })
+      viewer.emitted.length = 0
+
+      await viewer.trigger('set-viewer-lang', { lang: 'xx-abc' })
+      const html = viewer.emitted.find((e) => e.event === 'presentation-data')?.payload?.html
+      expect(html).toContain('<html lang="en"')
+      expect(html).not.toContain('xx-abc')
+      expect(html).not.toContain('ns-lang-switcher')
+    })
+  })
 })

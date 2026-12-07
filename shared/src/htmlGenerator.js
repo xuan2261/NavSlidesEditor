@@ -58,6 +58,36 @@ const {
 const { installSemanticPrintReadiness } = require('./pptx-semantic-output-readiness.js')
 const { presentationSlideEntries, slideFieldContext } = require('./presentation-slide-order.js')
 const { presentationHasRunHyperlinks } = require('./pptx-run-hyperlink-render')
+const { cleanLang, isRtl } = require('./deck-lang.js')
+const { deckLanguages, localizeDeck } = require('./translations.js')
+const {
+  ADDRESS_GUARD_SCRIPT,
+  SCROLL_VIEW_FIX_PLUGIN,
+  HTML_EMBED_DECK_SCRIPT,
+  buildLanguageSwitcherHtml,
+} = require('./reveal-runtime-guards.js')
+const {
+  buildRtlContentCss,
+  presentationHasHtmlElements,
+  resolvePresentLang,
+} = require('./html-localize-helpers.js')
+
+function prepareDeckForOutput(sourcePresentation, options = {}) {
+  const requestedLang = cleanLang(options.lang)
+  const localized = requestedLang
+    ? localizeDeck(sourcePresentation, requestedLang, {
+        keepSourceNotes: options.keepSourceNotes === true,
+      })
+    : sourcePresentation
+  const activeLang =
+    cleanLang(localized?.lang) || requestedLang || cleanLang(sourcePresentation?.lang) || 'en'
+  return {
+    deck: localized,
+    activeLang,
+    rtl: isRtl(activeLang),
+    hasTargetLanguages: deckLanguages(sourcePresentation).length > 0,
+  }
+}
 
 function safeCodeTheme(value, fallback = 'monokai') {
   const theme = typeof value === 'string' ? value.trim() : ''
@@ -245,7 +275,13 @@ function buildActionRuntimeScript(presentation) {
     })();`
 }
 
-function generateRevealHTML(presentation, options = {}) {
+function generateRevealHTML(sourcePresentation, options = {}) {
+  const {
+    deck: presentation,
+    activeLang,
+    rtl,
+    hasTargetLanguages,
+  } = prepareDeckForOutput(sourcePresentation, options)
   const semanticOutputMounts = []
   const fieldContext = { date: new Date(), ...options.pptxFieldContext }
   const fieldSlideNumbers = new Map(
@@ -332,6 +368,13 @@ function generateRevealHTML(presentation, options = {}) {
       section.elements?.some((element) => element.type === 'video' || element.type === 'audio')
     )
   )
+  const hasHtmlElements = presentationHasHtmlElements(resolvedPresentation)
+  const languageSwitcherHtml =
+    !options.portable && options.includeLanguageSwitcher !== false && hasTargetLanguages
+      ? buildLanguageSwitcherHtml(sourcePresentation, activeLang, {
+          portable: Boolean(options.portable),
+        })
+      : ''
   const hasSourceTiming =
     Boolean(presentation.pptxSemantic) &&
     presentation.slides.some((slide) =>
@@ -340,7 +383,7 @@ function generateRevealHTML(presentation, options = {}) {
       )
     )
 
-  const slidesHtml = presentation.slides
+  const slidesHtml = (presentation.slides || [])
     .map((sourceSlide, slideIndex) => {
       const slide = resolveSlideForRender(sourceSlide, presentation)
       const effectiveSlideId = effectiveSlideIdentity(slide, slideIndex)
@@ -368,6 +411,8 @@ function generateRevealHTML(presentation, options = {}) {
         educationView,
         gameConfigs: gameConfigsBySlide.get(effectiveSlideId),
         slideBackground: getPresentChartBackground(slide, deckTokens, usesTokens),
+        lang: activeLang,
+        rtl,
       })
 
       // Page numbering: increment counter only for slides with showPageNumber !== false
@@ -443,6 +488,8 @@ function generateRevealHTML(presentation, options = {}) {
               educationView,
               gameConfigs: gameConfigsBySlide.get(childSlideId),
               slideBackground: getPresentChartBackground(child, deckTokens, usesTokens),
+              lang: activeLang,
+              rtl,
             })
             const childBgStyle = getSectionBackgroundStyle(child.background, usesTokens)
             return `    <section data-ns-effective-slide-id="${escapeHtml(childSlideId)}"${childAutoAnimate}${childTransitionAttrs}${childBg}${childIdxAttr} style="${escapeHtml(`padding:0;width:${resW}px;height:${resH}px;overflow:hidden;font-size:calc(16px * var(--font-zoom, 1));${getSlideTransitionStyle(child)}${childBgStyle}`)}">\n${childFxCanvas}${childElements}\n      ${childNotes}\n    </section>`
@@ -457,7 +504,7 @@ function generateRevealHTML(presentation, options = {}) {
 
   return boundSemanticOutputHTML(
     `<!doctype html>
-<html data-ns-education-view="${educationView}" data-ns-presentation-id="${escapeHtml(presentation.id || '')}" data-ns-content-revision="${escapeHtml(presentation.updatedAt || '')}">
+<html lang="${escapeHtml(activeLang)}" data-ns-education-view="${educationView}" data-ns-presentation-id="${escapeHtml(presentation.id || '')}" data-ns-content-revision="${escapeHtml(presentation.updatedAt || '')}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -493,7 +540,7 @@ ${transitionMetadataCss}    /* Neutralise theme typography overrides so presenta
     /* Neutralize Reveal image decoration; native games own their media bounds. */
     .reveal .slides section img { margin: 0 !important; border: none !important; background: none !important; box-shadow: none !important; }
     .reveal .slides section img:not([data-ns-game] img) { max-width: none !important; max-height: none !important; }
-    /* Footer ΓÇö explicit CSS rule with high specificity so reveal.js theme cannot override */
+${rtl ? `${buildRtlContentCss('.reveal .slides section')}\n` : ''}    /* Footer ΓÇö explicit CSS rule with high specificity so reveal.js theme cannot override */
     .reveal .slides section .reveal-footer,
     .reveal .slides section .reveal-footer * { font-family: ${footerFontFamily} !important; font-size: ${footerFontSize}px !important; color: ${footerColor} !important; }
 ${
@@ -514,8 +561,9 @@ ${slidesHtml}
     </div>
   </div>
   <script type="application/json" data-ns-interaction-variables>${runtimeMetadata.variablesJson}</script>
-  ${getPresenterToolsBody(presenterTools)}
-${hasActions ? '  <div id="ns-action-feedback" role="status" aria-live="polite"></div>\n' : ''}  <script src="${REVEAL_ASSET_PATHS.revealJs}"></script>
+  ${getPresenterToolsBody(presenterTools)}${languageSwitcherHtml ? `\n  ${languageSwitcherHtml}` : ''}
+${hasActions ? '  <div id="ns-action-feedback" role="status" aria-live="polite"></div>\n' : ''}  <script data-navslides-runtime="local">${ADDRESS_GUARD_SCRIPT}</script>
+  <script src="${REVEAL_ASSET_PATHS.revealJs}"></script>
   <script src="${REVEAL_ASSET_PATHS.notesJs}"></script>
   <script src="${REVEAL_ASSET_PATHS.highlightJs}"></script>
   <script src="/vendor/katex/dist/katex.min.js"></script>
@@ -559,6 +607,7 @@ ${
       },
       plugins: [ RevealNotes, RevealHighlight${getPresenterToolsPlugins(presenterTools)} ]${getPresenterToolsConfig(presenterTools) ? ',\n' + getPresenterToolsConfig(presenterTools) : ''}
     };
+    revealConfig.plugins.push(${SCROLL_VIEW_FIX_PLUGIN});
     ${Number.isFinite(Number(presentation.autoSlide)) && Number(presentation.autoSlide) > 0 ? `revealConfig.autoSlide = ${Number(presentation.autoSlide)};` : ''}
     ${Number(presentation.autoSlide) > 0 && presentation.autoSlideLoop ? `revealConfig.loop = true;` : ''}
     ${Number(presentation.autoSlide) > 0 && presentation.kioskMode ? `revealConfig.autoSlideStoppable = false;` : ''}
@@ -575,7 +624,7 @@ ${
       });
 ${options.portable ? '' : buildLivePresenterRuntime({ presentationId: presentation.id, hasGames: hasGameElements })}${hasActions ? buildActionRuntimeScript(resolvedPresentation) : ''}
     });
-    ${
+${hasHtmlElements ? `    ${HTML_EMBED_DECK_SCRIPT}\n` : ''}    ${
       presentation.pptxSemantic
         ? `window.__navslidesSemanticOutput.ready.then(function() {
       return Reveal.initialize(revealConfig);
@@ -667,7 +716,8 @@ function getBgPrintStyle(bg, deckTokens) {
   return 'background-color:#1e1e2e;'
 }
 
-function generatePrintHTML(presentation, options = {}) {
+function generatePrintHTML(sourcePresentation, options = {}) {
+  const { deck: presentation, activeLang, rtl } = prepareDeckForOutput(sourcePresentation, options)
   const semanticOutputMounts = []
   const fieldContext = { date: new Date(), ...options.pptxFieldContext }
   const autoPrint = options.autoPrint !== false
@@ -747,6 +797,8 @@ function generatePrintHTML(presentation, options = {}) {
         teacherReveal: options.teacherReveal === true,
         designTokens: slidePrintTokens,
         slideBackground: getPrintChartBackground(slide, printDeckTokens),
+        lang: activeLang,
+        rtl,
       })
 
       // Per-slide page numbering
@@ -807,7 +859,7 @@ function generatePrintHTML(presentation, options = {}) {
 
   return boundSemanticOutputHTML(
     `<!doctype html>
-<html>
+<html lang="${escapeHtml(activeLang)}">
 <head>
   <meta charset="utf-8">
   <meta name="navslides-reveal-version" content="${REVEAL_RUNTIME_VERSION}">
@@ -838,7 +890,7 @@ function generatePrintHTML(presentation, options = {}) {
     .slide-page [data-ns-markdown] pre { white-space: pre; overflow: auto; background: rgba(0,0,0,0.3); padding: 10px 14px; border-radius: 6px; font-size: 13px; }
     .slide-page [data-ns-markdown] code { font-family: 'Fira Code', monospace; }
     .slide-page img { margin: 0 !important; border: none !important; background: none !important; box-shadow: none !important; max-width: none !important; max-height: none !important; }
-    #print-bar {
+${rtl ? `${buildRtlContentCss('.slide-page')}\n` : ''}    #print-bar {
       position: fixed; top: 0; left: 0; right: 0; z-index: 9999;
       background: rgba(15,15,23,0.96); color: white; padding: 10px 20px;
       display: flex; align-items: center; justify-content: space-between;
@@ -935,21 +987,29 @@ ${semanticOutputBootstrap(presentation.pptxSemantic, options.semanticOutputResou
 }
 
 function exportPDF(presentation, options = {}) {
-  const html = generatePrintHTML(presentation, { teacherReveal: options.teacherReveal === true })
+  const html = generatePrintHTML(presentation, {
+    teacherReveal: options.teacherReveal === true,
+    ...(options.lang ? { lang: options.lang } : {}),
+    ...(options.keepSourceNotes ? { keepSourceNotes: true } : {}),
+  })
   const blob = new Blob([html], { type: 'text/html' })
   const url = URL.createObjectURL(blob)
   window.open(url, '_blank')
   setTimeout(() => URL.revokeObjectURL(url), 120000)
 }
 
-function presentInWindow(presentation, { startAt } = {}) {
+function presentInWindow(presentation, { startAt, lang } = {}) {
   const hash = startAt ? `#/${startAt.h}/${startAt.v}` : ''
+  const targetLang = resolvePresentLang(lang)
   if (presentation && presentation.id) {
     // Use server endpoint so vendor assets (reveal.js, katex, etc.) resolve correctly
-    window.open(`/api/presentations/${presentation.id}/present${hash}`, '_blank')
+    const query = targetLang ? `?lang=${encodeURIComponent(targetLang)}` : ''
+    window.open(`/api/presentations/${presentation.id}/present${query}${hash}`, '_blank')
   } else {
     // Fallback for cases without an ID (e.g. template preview)
-    const html = generateRevealHTML(presentation)
+    const html = targetLang
+      ? generateRevealHTML(presentation, { lang: targetLang })
+      : generateRevealHTML(presentation)
     const blob = new Blob([html], { type: 'text/html' })
     const url = URL.createObjectURL(blob)
     window.open(`${url}${hash}`, '_blank')

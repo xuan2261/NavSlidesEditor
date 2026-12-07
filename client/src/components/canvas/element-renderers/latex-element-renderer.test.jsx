@@ -41,4 +41,17 @@ describe('latex element renderer', () => {
     expect(html).toContain("default-src 'none'")
     expect(html).toContain("connect-src 'none'")
   })
+
+  it('renders LaTeX tabular preview with inline KaTeX cell typesetting and zero CDN URLs', () => {
+    const html = generateLatexIframeHtml(
+      '\\begin{table}\\caption{Scores}\\begin{tabular}{|l|r|}\\hline Name & $x^2$ \\\\ \\hline Alice & 10 \\\\ \\hline\\end{tabular}\\end{table}'
+    )
+
+    expect(html).toContain('ns-latex-table')
+    expect(html).toMatch(/<caption[^>]*>Scores<\/caption>/)
+    expect(html).toContain('data-math-latex="x^2"')
+    expect(html).toContain("document.querySelectorAll('span[data-math-latex]')")
+    expect(html).toContain('/vendor/katex/dist/katex.min.js')
+    expect(html).not.toContain('cdn.jsdelivr.net')
+  })
 })

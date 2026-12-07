@@ -209,4 +209,147 @@ describe('REST local provisioning authority', () => {
     expect((await f.mutate('random')).body.result).toMatchObject({ winner: 'A', winnerIndex: 0 })
     expect((await f.mutate('random')).body.result.winnerIndex).toBe(-1)
   })
+  it('exports live game results CSV for ownerless rooms and enforces hostCapability on owned rooms', async () => {
+    expect((await request(app).get('/api/games/missing/results.csv')).status).toBe(404)
+
+    const f = await provision('poll', {
+      options: [
+        { id: 'a', text: 'Alpha' },
+        { id: 'b', text: 'Beta' },
+      ],
+    })
+    const room = engine.getRoom('room')
+    room.players.get('learner').name = '=Malicious'
+    room.players.get('learner').score = 20
+    expect(engine.activateRoom('room', f.payload({}, f.actor)).accepted).toBe(true)
+    expect(
+      engine.submitPollVote(
+        'room',
+        'learner',
+        'a',
+        f.payload({ commandId: 'vote-csv-1' }, f.playerActor)
+      ).accepted
+    ).toBe(true)
+
+    const openRes = await request(app).get('/api/games/room/results.csv')
+    expect(openRes.status).toBe(200)
+    expect(openRes.headers['content-type']).toContain('text/csv')
+    expect(openRes.headers['content-disposition']).toBe('attachment; filename="results-room.csv"')
+    expect(openRes.headers['cache-control']).toBe('no-store')
+    expect(openRes.text.startsWith('\uFEFF')).toBe(true)
+    expect(openRes.text).toContain('room,poll,poll-option,Alpha,1,,\r\n')
+    expect(openRes.text).toContain("room,poll,player-score,'=Malicious,20,,learner\r\n")
+
+    const owner = { presentationId: 'deck', liveRoomCode: 'live', presentationGeneration: 1 }
+    engine.createRoom('owned-csv', 'word-cloud', { moderationRequired: true }, owner)
+    const cap = engine.peekHostCapability('owned-csv')
+    const peekSpy = vi.spyOn(engine, 'peekHostCapability')
+
+    expect((await request(app).get('/api/games/owned-csv/results.csv')).status).toBe(403)
+    expect(
+      (await request(app).get('/api/games/owned-csv/results.csv').set('x-host-capability', 'bad'))
+        .status
+    ).toBe(403)
+
+    const headerOk = await request(app)
+      .get('/api/games/owned-csv/results.csv')
+      .set('x-host-capability', cap)
+    expect(headerOk.status).toBe(200)
+    expect(peekSpy).not.toHaveBeenCalled()
+
+    // Remains valid after host joins and claims pending capability
+    expect(
+      engine.joinRoom('owned-csv', 'host', 'Host', {
+        role: 'host',
+        socketId: 'host-sock',
+        hostCapability: cap,
+      }).ok
+    ).toBe(true)
+    expect(engine.peekHostCapability('owned-csv')).toBeNull()
+    const queryOk = await request(app).get(`/api/games/owned-csv/results.csv?hostCapability=${cap}`)
+    expect(queryOk.status).toBe(200)
+  })
+
+  it('enforces hostCapability for CSV export on ownerless moderated word-cloud rooms', async () => {
+    const created = await request(app)
+      .post('/api/games')
+      .send({
+        gameId: 'ownerless-wc-mod',
+        gameType: 'word-cloud',
+        options: { moderationRequired: true },
+      })
+    expect(created.status).toBe(200)
+    const cap = created.body.hostCapability
+    expect(engine.getRoom('ownerless-wc-mod').owner).toBeNull()
+
+    const peekSpy = vi.spyOn(engine, 'peekHostCapability')
+    expect((await request(app).get('/api/games/ownerless-wc-mod/results.csv')).status).toBe(403)
+    expect(
+      (
+        await request(app)
+          .get('/api/games/ownerless-wc-mod/results.csv')
+          .set('x-host-capability', 'wrong-cap')
+      ).status
+    ).toBe(403)
+    expect(peekSpy).not.toHaveBeenCalled()
+
+    const hostJoin = await request(app).post('/api/games/ownerless-wc-mod/join').send({
+      socketId: 'host-sock',
+      playerId: 'host',
+      playerName: 'Host',
+      role: 'host',
+      hostCapability: cap,
+    })
+    expect(hostJoin.status).toBe(200)
+    const learnerJoin = await request(app).post('/api/games/ownerless-wc-mod/join').send({
+      socketId: 'learner-sock',
+      playerId: 'learner',
+      playerName: 'Learner',
+      role: 'player',
+    })
+    expect(learnerJoin.status).toBe(200)
+
+    const room = engine.getRoom('ownerless-wc-mod')
+    const hostEnv = {
+      gameId: 'ownerless-wc-mod',
+      roomInstanceId: room.roomInstanceId,
+      generation: room.generation,
+      roundId: room.roundId,
+    }
+    expect(
+      engine.activateRoom('ownerless-wc-mod', {
+        ...hostEnv,
+        playerId: 'host',
+        socketId: 'host-sock',
+        sessionToken: hostJoin.body.sessionToken,
+        hostCapability: cap,
+        commandId: 'wc-start-1',
+      }).accepted
+    ).toBe(true)
+    expect(
+      engine.submitWordCloudText('ownerless-wc-mod', 'learner', 'Secret Pending Phrase', {
+        ...hostEnv,
+        roundId: engine.getRoom('ownerless-wc-mod').roundId,
+        socketId: 'learner-sock',
+        sessionToken: learnerJoin.body.sessionToken,
+        commandId: 'wc-sub-1',
+      }).accepted
+    ).toBe(true)
+
+    expect(
+      engine.getPublicState('ownerless-wc-mod', 'learner').wordCloud.pendingEntries
+    ).toBeUndefined()
+    const unauthAfterClaim = await request(app).get('/api/games/ownerless-wc-mod/results.csv')
+    expect(unauthAfterClaim.status).toBe(403)
+    expect(unauthAfterClaim.text).not.toContain('secret pending phrase')
+
+    const authCsv = await request(app)
+      .get('/api/games/ownerless-wc-mod/results.csv')
+      .set('x-host-capability', cap)
+    expect(authCsv.status).toBe(200)
+    expect(authCsv.text).toContain(
+      'ownerless-wc-mod,word-cloud,word,secret pending phrase,1,pending,'
+    )
+    expect(peekSpy).not.toHaveBeenCalled()
+  })
 })

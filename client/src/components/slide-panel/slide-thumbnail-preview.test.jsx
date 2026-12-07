@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SlideThumbnailPreview } from './slide-thumbnail-preview'
+import { SvgElementRenderer } from '../canvas/element-renderers/svg-element-renderer'
 import { geometryProjectionFixture } from '../../../../tests/pptx-semantic/geometry-projection-fixture'
 import { PptxSourceFontContext } from '../../contexts/pptx-source-font-context'
 import { doc, run, options } from '../../../../tests/pptx-semantic/omml-rendering-fixtures'
@@ -263,8 +264,45 @@ describe('SlideThumbnailPreview', () => {
     expect(container.querySelector('svg linearGradient stop')?.getAttribute('stop-color')).toBe(
       '#ff0000'
     )
-    expect(container.querySelector('svg rect')?.getAttribute('fill')).toBe('url(#ink)')
+    const gradientId = container.querySelector('svg linearGradient')?.getAttribute('id')
+    expect(gradientId).toMatch(/^thumb-.*-svg-ink$/)
+    expect(gradientId).not.toBe('ink')
+    expect(container.querySelector('svg rect')?.getAttribute('fill')).toBe(`url(#${gradientId})`)
     expect(container.querySelector('svg image')?.getAttribute('href')).toBe(inlineImage)
     expect(screen.getByText('Vector')).toBeTruthy()
+  })
+
+  it('isolates SVG IDs between canvas renderer and multiple slide thumbnail previews sharing an element ID', () => {
+    const svgContent =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><defs><linearGradient id="ink"><stop offset="0%" stop-color="#0ea5e9"/></linearGradient></defs><rect width="40" height="40" fill="url(#ink)"/></svg>'
+    const svgElement = {
+      id: 'shared-svg',
+      type: 'svg',
+      x: 0,
+      y: 0,
+      width: 40,
+      height: 40,
+      content: svgContent,
+    }
+    const { container } = render(
+      <div>
+        <SvgElementRenderer element={svgElement} />
+        <SlideThumbnailPreview slide={{ elements: [svgElement] }} />
+        <SlideThumbnailPreview slide={{ elements: [svgElement] }} />
+      </div>
+    )
+    const gradients = [...container.querySelectorAll('svg linearGradient')]
+    const rects = [...container.querySelectorAll('svg rect')]
+    expect(gradients).toHaveLength(3)
+    expect(rects).toHaveLength(3)
+
+    const ids = gradients.map((node) => node.getAttribute('id'))
+    expect(new Set(ids).size).toBe(3)
+    expect(ids[0]).toBe('canvas-shared-svg-ink')
+    expect(ids[1]).toMatch(/^thumb-.*-shared-svg-ink$/)
+    expect(ids[2]).toMatch(/^thumb-.*-shared-svg-ink$/)
+    for (const [index, rect] of rects.entries()) {
+      expect(rect.getAttribute('fill')).toBe(`url(#${ids[index]})`)
+    }
   })
 })

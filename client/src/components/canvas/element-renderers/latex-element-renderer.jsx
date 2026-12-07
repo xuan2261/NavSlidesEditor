@@ -1,4 +1,4 @@
-import { normalizeLatexForRender } from 'revealjs-shared'
+import { hasLatexTabular, normalizeLatexForRender, renderLatexTabularHtml } from 'revealjs-shared'
 import NativeOmmlRenderer from '../../properties/native-omml-renderer'
 
 const KATEX_IFRAME_CSP =
@@ -28,6 +28,8 @@ function escapeScriptElementContent(value) {
 
 function generateLatexIframeHtml(content, options = {}) {
   const hasTikz = /\\begin\{tikzpicture\}/.test(content)
+  const tabularHtml = !hasTikz && hasLatexTabular(content) ? renderLatexTabularHtml(content) : ''
+  const isTabular = Boolean(tabularHtml)
   const renderContent = hasTikz ? content : normalizeLatexForRender(content)
   const fontSize = safeCssFontSize(options.fontSize) || 16
   const katexScale = safeCssFontSize(options.katexScale) || 1.4
@@ -41,6 +43,18 @@ function generateLatexIframeHtml(content, options = {}) {
   let bodyContent
   if (hasTikz) {
     bodyContent = `<script type="text/tikz" data-disable-cache="true">${escapeScriptElementContent(content)}</script>`
+  } else if (isTabular) {
+    bodyContent = `${tabularHtml}
+    <script>
+      document.querySelectorAll('span[data-math-latex]').forEach(function(el) {
+        try {
+          katex.render(el.getAttribute('data-math-latex'), el, {
+            displayMode: el.getAttribute('data-math-display') === 'true',
+            throwOnError: false
+          });
+        } catch(e) {}
+      });
+    </script>`
   } else {
     bodyContent = `<div id="math"></div>
     <script>
@@ -60,8 +74,11 @@ function generateLatexIframeHtml(content, options = {}) {
 ${tikzScript}
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: transparent; overflow: hidden; color: ${textColor}; font-size: ${fontSize}px; }
+  html, body { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: transparent; overflow: hidden; color: ${textColor}; font-size: ${fontSize}px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
   .katex { font-size: ${katexScale}em; color: inherit; }
+  .ns-latex-table { max-width: 100%; max-height: 100%; overflow: auto; }
+  .ns-latex-table table { border-collapse: collapse; color: inherit; font-size: inherit; }
+  .ns-latex-table .katex { font-size: 1em; }
   svg { max-width: 100%; max-height: 100%; }
 </style>
 </head><body>${bodyContent}</body></html>`

@@ -233,6 +233,7 @@ function createGameConnection({
   return {
     socket,
     playerId: persistence.playerId,
+    getHostCapability: () => (role === 'host' ? capability : null),
     getSnapshot: () => state,
     subscribe: (fn) => {
       subscribers.add(fn)
