@@ -1,12 +1,22 @@
 import { useEffect, useLayoutEffect, useState, useRef, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
 import { io } from 'socket.io-client'
+import { cleanLang } from 'revealjs-shared'
 import { useRevealPreviewFrame } from '../hooks/use-reveal-preview-frame'
 import { useAnnotationSync } from '../hooks/use-annotation-sync.js'
 import { useLiveTimerSync } from '../hooks/use-live-timer-sync.js'
 import { TimerContext } from '../contexts/timer-context-state-provider.jsx'
 import { BlackScreenOverlay } from '../components/black-screen-overlay.jsx'
 import { getShortcuts } from '../utils/default-keyboard-shortcut-definitions-registry.js'
+
+function readInitialLang() {
+  try {
+    const raw = new URLSearchParams(window.location.search).get('lang')
+    return cleanLang(raw) || ''
+  } catch {
+    return ''
+  }
+}
 
 function getAnnotationBucketKey(slideIndex, verticalIndex = 0) {
   return verticalIndex ? `${slideIndex}:${verticalIndex}` : String(slideIndex)
@@ -51,6 +61,8 @@ function LiveViewSession({ roomCode }) {
   const [overlayColor, setOverlayColor] = useState(null) // 'black' | 'white' | null
 
   const [isConnected, setIsConnected] = useState(false)
+  const [hasConnected, setHasConnected] = useState(false)
+  const [reconnectAttempt, setReconnectAttempt] = useState(0)
   const [presenterLeft, setPresenterLeft] = useState(false)
   const [presenterReconnecting, setPresenterReconnecting] = useState(false)
   const [roomEnded, setRoomEnded] = useState(false)
@@ -59,6 +71,9 @@ function LiveViewSession({ roomCode }) {
   const [cursorPos, setCursorPos] = useState(null)
   const [laserPos, setLaserPos] = useState(null)
   const [viewerCount, setViewerCount] = useState(0)
+  const [availableLanguages, setAvailableLanguages] = useState([])
+  const [selectedLang, setSelectedLang] = useState(() => readInitialLang())
+  const selectedLangRef = useRef(selectedLang)
   const [roomNotFound, setRoomNotFound] = useState(false)
   const [joinError, setJoinError] = useState('')
   const { iframeRef } = useRevealPreviewFrame(htmlContent, liveState)
@@ -141,7 +156,13 @@ function LiveViewSession({ roomCode }) {
     presenterStateRevisionRef.current += 1
     presenterLeftRef.current = false
 
-    const nextSocket = io({ path: '/ws', reconnection: true })
+    const nextSocket = io({
+      path: '/ws',
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 10000,
+    })
     socketRef.current = nextSocket // make available for timer/event bridge hooks immediately
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Socket setup intentionally publishes the external socket instance from its effect.
     setSocket(nextSocket)
@@ -151,9 +172,17 @@ function LiveViewSession({ roomCode }) {
       if (!isCurrentSocket()) return
       presenterStateRevisionRef.current += 1
     }
+    const handleReconnectAttempt = (attempt) => {
+      if (!isCurrentSocket()) return
+      setReconnectAttempt((prev) => (typeof attempt === 'number' ? attempt : prev + 1))
+    }
+
+    nextSocket.on('reconnect_attempt', handleReconnectAttempt)
+    nextSocket.io?.on?.('reconnect_attempt', handleReconnectAttempt)
 
     nextSocket.on('connect_error', (err) => {
       if (!isCurrentSocket()) return
+      setIsConnected(false)
       setJoinError(err.message || 'Connection failed')
     })
 
@@ -161,8 +190,14 @@ function LiveViewSession({ roomCode }) {
       if (!isCurrentSocket()) return
       invalidatePresenterPoll()
       setIsConnected(true)
+      setHasConnected(true)
+      setReconnectAttempt(0)
       setJoinError('')
-      nextSocket.emit('join-room', { roomId: roomCode, role: 'viewer' })
+      nextSocket.emit('join-room', {
+        roomId: roomCode,
+        role: 'viewer',
+        ...(selectedLangRef.current ? { lang: selectedLangRef.current } : {}),
+      })
     })
 
     nextSocket.on('disconnect', () => {
@@ -247,25 +282,56 @@ function LiveViewSession({ roomCode }) {
     nextSocket.on('presentation-data', (data) => {
       if (!isCurrentSocket() || !data.html) return
       invalidatePresenterPoll()
+      setRoomNotFound(false)
       setHtmlContent(data.html)
+    })
+
+    nextSocket.on('presentation-meta', (meta) => {
+      if (!isCurrentSocket()) return
+      const langs = Array.isArray(meta?.availableLanguages)
+        ? [
+            ...new Set(
+              meta.availableLanguages.filter((tag) => typeof tag === 'string' && tag.trim())
+            ),
+          ]
+        : []
+      setAvailableLanguages(langs)
     })
 
     // Check if the room exists
     const checkRoom = async () => {
+      const presenterStateRevision = presenterStateRevisionRef.current
       try {
         const roomRes = await fetch(`/api/live/room/${roomCode}`)
-        if (!roomRes.ok) throw new Error('Failed to check room')
+        if (roomRes.status === 404) {
+          if (!cancelled) setRoomNotFound(true)
+          return
+        }
+        if (!roomRes.ok) return
         const roomData = await roomRes.json()
-        if (!cancelled && !roomData.exists) setRoomNotFound(true)
+        if (cancelled) return
+        if (!roomData.exists) {
+          setRoomNotFound(true)
+          return
+        }
+        if (
+          presenterStateRevision === presenterStateRevisionRef.current &&
+          !presenterLeftRef.current
+        ) {
+          setPresenterReconnecting(
+            roomData.presenterConnected === true && roomData.hasPresenter === false
+          )
+        }
       } catch (err) {
+        // Preserve socket reconnection during transient gateway/network outages.
         console.error('Failed to check room', err)
-        if (!cancelled) setRoomNotFound(true)
       }
     }
     checkRoom()
 
     return () => {
       cancelled = true
+      nextSocket.io?.off?.('reconnect_attempt', handleReconnectAttempt)
       if (socketRef.current === nextSocket) socketRef.current = null
       setSocket((current) => (current === nextSocket ? null : current))
       nextSocket.disconnect()
@@ -434,33 +500,80 @@ function LiveViewSession({ roomCode }) {
     <TimerContext.Provider value={timerStatesRef}>
       <div className="w-screen h-screen relative bg-black overflow-hidden">
         {/* Connection status */}
-        {!isConnected && (
-          <div className="absolute top-3 left-3 z-[1000] bg-danger/90 text-white px-3.5 py-1.5 rounded-md text-[13px] font-medium">
-            Connecting to live session...
+        {!isConnected && !presenterLeft && !roomEnded && (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="live-connection-status"
+            className="absolute top-3 left-3 z-[1000] bg-danger/90 text-white px-3.5 py-1.5 rounded-md text-[13px] font-medium"
+          >
+            {hasConnected || reconnectAttempt > 0
+              ? reconnectAttempt > 0
+                ? `Reconnecting to live session (attempt ${reconnectAttempt})...`
+                : 'Reconnecting to live session...'
+              : 'Connecting to live session...'}
           </div>
         )}
 
         {presenterReconnecting && !presenterLeft && !roomEnded && (
-          <div className="absolute top-3 left-1/2 z-[1000] -translate-x-1/2 rounded-md bg-warning/90 px-3.5 py-1.5 text-[13px] font-medium text-white">
+          <div
+            role="status"
+            aria-live="polite"
+            className="absolute top-3 left-1/2 z-[1000] -translate-x-1/2 rounded-md bg-warning/90 px-3.5 py-1.5 text-[13px] font-medium text-white"
+          >
             Presenter reconnecting...
           </div>
         )}
 
-        {/* Waiting for presenter */}
-        {isConnected && !htmlContent && !presenterLeft && !presenterReconnecting && !roomEnded && (
-          <div className="absolute inset-0 z-[2000] flex items-center justify-center bg-black">
+        {/* Waiting for presenter / connection */}
+        {!htmlContent && !presenterLeft && !roomEnded && (
+          <div className="absolute inset-0 z-[500] flex items-center justify-center bg-black">
             <div className="text-center text-white font-sans">
               <div className="w-12 h-12 rounded-full border-[3px] border-primary-light border-t-primary animate-spin mx-auto mb-4" />
-              <h2 className="text-xl mb-2">Waiting for presenter...</h2>
+              <h2 className="text-xl mb-2">
+                {!isConnected
+                  ? hasConnected || reconnectAttempt > 0
+                    ? 'Waiting for gateway reconnection...'
+                    : 'Connecting to room...'
+                  : presenterReconnecting
+                    ? 'Waiting for presenter to reconnect...'
+                    : 'Waiting for presenter...'}
+              </h2>
               <p className="text-text-secondary text-sm">Room: {roomCode}</p>
+              {!isConnected && joinError && (
+                <p className="text-text-secondary text-xs mt-2">{joinError}</p>
+              )}
             </div>
           </div>
         )}
 
-        {/* Viewer count badge */}
-        {isConnected && !presenterLeft && htmlContent && (
-          <div className="absolute top-3 right-3 z-[1000] bg-primary/85 text-white px-3 py-1 rounded-full text-xs font-medium backdrop-blur-sm">
-            {viewerCount} viewer{viewerCount !== 1 ? 's' : ''}
+        {/* Viewer count badge & language switcher */}
+        {isConnected && !presenterLeft && !roomEnded && htmlContent && (
+          <div className="absolute top-3 right-3 z-[1000] flex items-center gap-2">
+            <div className="bg-primary/85 text-white px-3 py-1 rounded-full text-xs font-medium backdrop-blur-sm">
+              {viewerCount} viewer{viewerCount !== 1 ? 's' : ''}
+            </div>
+            {availableLanguages.length > 0 && (
+              <select
+                data-testid="live-viewer-lang-select"
+                aria-label="Presentation language"
+                value={availableLanguages.includes(selectedLang) ? selectedLang : ''}
+                onChange={(event) => {
+                  const nextLang = event.target.value
+                  selectedLangRef.current = nextLang
+                  setSelectedLang(nextLang)
+                  socketRef.current?.emit('set-viewer-lang', { lang: nextLang || null })
+                }}
+                className="ui-coarse-target min-h-6 cursor-pointer rounded-full border border-border-strong bg-surface-1/90 px-2.5 py-0.5 text-xs font-medium text-text-primary backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                <option value="">Default</option>
+                {availableLanguages.map((langTag) => (
+                  <option key={langTag} value={langTag}>
+                    {langTag}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
         )}
 

@@ -21,28 +21,31 @@ function renderActions() {
 }
 
 describe('ribbon Present menu', () => {
-  it.each(['Enter', ' ', 'ArrowDown'])('enters from the keyboard with %s and launches only the selected start position', async (key) => {
-    const { trigger, onPresent, onPresentCurrent } = renderActions()
-    trigger.focus()
-    if (key === 'ArrowDown') fireEvent.keyDown(trigger, { key })
-    else await userEvent.keyboard(key === 'Enter' ? '{Enter}' : ' ')
-    const beginning = screen.getByRole('menuitem', { name: 'From beginning (F5)' })
-    const current = screen.getByRole('menuitem', { name: 'From current slide (Shift+F5)' })
-    expect(trigger.getAttribute('aria-haspopup')).toBe('menu')
-    expect(trigger.getAttribute('aria-expanded')).toBe('true')
-    expect(document.activeElement).toBe(beginning)
-    expect(onPresent).not.toHaveBeenCalled()
-    expect(onPresentCurrent).not.toHaveBeenCalled()
+  it.each(['Enter', ' ', 'ArrowDown'])(
+    'enters from the keyboard with %s and launches only the selected start position',
+    async (key) => {
+      const { trigger, onPresent, onPresentCurrent } = renderActions()
+      trigger.focus()
+      if (key === 'ArrowDown') fireEvent.keyDown(trigger, { key })
+      else await userEvent.keyboard(key === 'Enter' ? '{Enter}' : ' ')
+      const beginning = screen.getByRole('menuitem', { name: 'From beginning (F5)' })
+      const current = screen.getByRole('menuitem', { name: 'From current slide (Shift+F5)' })
+      expect(trigger.getAttribute('aria-haspopup')).toBe('menu')
+      expect(trigger.getAttribute('aria-expanded')).toBe('true')
+      expect(document.activeElement).toBe(beginning)
+      expect(onPresent).not.toHaveBeenCalled()
+      expect(onPresentCurrent).not.toHaveBeenCalled()
 
-    fireEvent.keyDown(beginning, { key: 'ArrowDown' })
-    expect(document.activeElement).toBe(current)
-    await userEvent.keyboard('{Enter}')
-    expect(onPresentCurrent).toHaveBeenCalledTimes(1)
-    expect(onPresent).not.toHaveBeenCalled()
-    expect(screen.queryByRole('menu', { name: 'Present menu' })).toBeNull()
-    expect(document.activeElement).toBe(trigger)
-    expect(trigger.getAttribute('aria-expanded')).toBe('false')
-  })
+      fireEvent.keyDown(beginning, { key: 'ArrowDown' })
+      expect(document.activeElement).toBe(current)
+      await userEvent.keyboard('{Enter}')
+      expect(onPresentCurrent).toHaveBeenCalledTimes(1)
+      expect(onPresent).not.toHaveBeenCalled()
+      expect(screen.queryByRole('menu', { name: 'Present menu' })).toBeNull()
+      expect(document.activeElement).toBe(trigger)
+      expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    }
+  )
 
   it('supports last-item entry, wrapped navigation, Home and End, and Space selection', async () => {
     const { trigger, onPresent, onPresentCurrent } = renderActions()
@@ -105,5 +108,36 @@ describe('ribbon Present menu', () => {
     expect(onPresent).not.toHaveBeenCalled()
     act(() => beginning.click())
     expect(onPresent).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ribbon language switcher', () => {
+  it('omits EditLanguageSwitch when languages is missing or empty', () => {
+    const { rerender } = render(<RibbonHeaderBar />)
+    expect(screen.queryByLabelText('Editing language')).toBeNull()
+
+    rerender(<RibbonHeaderBar deckLang="en" languages={[]} />)
+    expect(screen.queryByLabelText('Editing language')).toBeNull()
+  })
+
+  it('renders EditLanguageSwitch when target languages exist and wires callbacks', () => {
+    const onChangeEditLanguage = vi.fn()
+    const onOpenTranslations = vi.fn()
+    render(
+      <RibbonHeaderBar
+        deckLang="en"
+        languages={['vi', 'fr']}
+        activeEditLanguage={null}
+        onChangeEditLanguage={onChangeEditLanguage}
+        onOpenTranslations={onOpenTranslations}
+      />
+    )
+    const select = screen.getByLabelText('Editing language')
+    expect(select).toBeTruthy()
+    fireEvent.change(select, { target: { value: 'vi' } })
+    expect(onChangeEditLanguage).toHaveBeenCalledWith('vi')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Manage...' }))
+    expect(onOpenTranslations).toHaveBeenCalledTimes(1)
   })
 })

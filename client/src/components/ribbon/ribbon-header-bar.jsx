@@ -6,6 +6,7 @@ import { Button } from '../ui'
 import FileDropdown from './ribbon-file-dropdown-menu'
 import RibbonFloatingOverlay from './ribbon-floating-overlay'
 import TabBar from './tab-bar-with-scroll-and-icons'
+import { EditLanguageSwitch } from '../editor-language-switcher'
 
 function RibbonActionDropdown({ label, icon: Icon, items }) {
   const [open, setOpen] = useState(false)
@@ -130,11 +131,20 @@ export default function RibbonHeaderBar({
   pptxBusy,
   onClearPptxConflict,
   onReloadPptxFidelity,
+  deckLang,
+  languages,
+  activeEditLanguage,
+  onChangeEditLanguage,
+  onOpenTranslations,
 }) {
   const activeTab = useUIStore((s) => s.activeTab)
   const setActiveTab = useUIStore((s) => s.setActiveTab)
   const formatContext = useUIStore((s) => s.formatContext)
   const lastNonContextualTab = useUIStore((s) => s.lastNonContextualTab)
+  const storeEditLang = useUIStore((s) => s.activeEditLanguage)
+  const storeSetEditLang = useUIStore((s) => s.setActiveEditLanguage)
+  const currentEditLang = activeEditLanguage !== undefined ? activeEditLanguage : storeEditLang
+  const handleChangeEditLang = onChangeEditLanguage || storeSetEditLang
 
   const effectiveTab = resolveRibbonActiveTab(activeTab, formatContext, lastNonContextualTab)
 
@@ -167,6 +177,15 @@ export default function RibbonHeaderBar({
         />
         <TabBar activeTab={effectiveTab} />
         <div className="ml-auto flex shrink-0 items-center gap-1 px-1">
+          {Array.isArray(languages) && languages.length > 0 && (
+            <EditLanguageSwitch
+              deckLang={deckLang}
+              languages={languages}
+              activeLang={currentEditLang}
+              onChangeLang={handleChangeEditLang}
+              onOpenManager={onOpenTranslations || onAITranslate}
+            />
+          )}
           <RibbonActionDropdown
             label="AI"
             icon={Bot}

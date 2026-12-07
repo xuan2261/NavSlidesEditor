@@ -90,6 +90,8 @@ beforeEach(() => {
     activeTab: 'home',
     formatContext: { hasSelection: false, elementType: null },
     showTransitionPreview: false,
+    activeEditLanguage: null,
+    showAITranslate: false,
   })
   globalThis.fetch = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }))
 })
@@ -162,5 +164,67 @@ describe('EditorPage present-wiring (dead presentation-scope removed)', () => {
 
     await press({ key: 'Escape' })
     await waitFor(() => expect(screen.queryByTestId('game-hud')).toBeNull())
+  })
+
+  it('switches edit language, previews localized canvas content, renders TranslationBanner, and passes lang to presentInWindow', async () => {
+    const { textHash } = await import('revealjs-shared')
+    h.seed = {
+      id: 'wire-deck',
+      title: 'Wire Deck',
+      lang: 'en',
+      languages: ['vi'],
+      theme: 'black',
+      slides: [
+        {
+          id: 's1',
+          background: '#101010',
+          elements: [
+            {
+              id: 't1',
+              type: 'text',
+              x: 40,
+              y: 40,
+              width: 300,
+              height: 100,
+              zIndex: 1,
+              content: '<p>English Hello</p>',
+              i18n: {
+                vi: {
+                  content: { t: '<p>Xin chào</p>', s: textHash('<p>English Hello</p>') },
+                },
+              },
+            },
+          ],
+        },
+      ],
+    }
+    renderPage()
+    await screen.findByDisplayValue('Wire Deck')
+
+    expect(screen.queryByRole('region', { name: 'Translation preview banner' })).toBeNull()
+    expect(screen.getByTestId('slide-element-t1').textContent).toContain('English Hello')
+
+    fireEvent.change(screen.getByLabelText('Editing language'), { target: { value: 'vi' } })
+
+    const banner = screen.getByRole('region', { name: 'Translation preview banner' })
+    expect(banner.textContent).toContain('Vietnamese (vi)')
+    expect(screen.getByTestId('slide-element-t1').textContent).toContain('Xin chào')
+
+    await press({ key: 'F5' })
+    expect(h.presentInWindow).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'wire-deck' }),
+      { lang: 'vi' }
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review table' }))
+    expect(screen.getByRole('dialog', { name: 'Multilingual Translations' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Close Multilingual Translations' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to source' }))
+    expect(screen.queryByRole('region', { name: 'Translation preview banner' })).toBeNull()
+    expect(screen.getByTestId('slide-element-t1').textContent).toContain('English Hello')
+
+    await press({ key: 'F5' })
+    expect(h.presentInWindow).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'wire-deck' }))
   })
 })

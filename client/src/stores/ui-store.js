@@ -86,8 +86,7 @@ export const useUIStore = create((set, get) => ({
 
   // Ribbon
   activeTab: initialRibbonTab,
-  lastNonContextualTab:
-    initialRibbonTab === 'format' ? DEFAULT_RIBBON_TAB : initialRibbonTab,
+  lastNonContextualTab: initialRibbonTab === 'format' ? DEFAULT_RIBBON_TAB : initialRibbonTab,
 
   // Format-tab context — bridges EditorPage selection to the ribbon TabBar
   // without prop-drilling selectedElement through RibbonHeaderBar.
@@ -111,23 +110,42 @@ export const useUIStore = create((set, get) => ({
   // Convenience setters for migrated editor flags. Accept a direct boolean OR
   // an updater fn (some call sites use setShowX((v) => !v)), matching the
   // useState API they replace.
-  setShowTemplateGallery: (v) => set((s) => ({ showTemplateGallery: typeof v === 'function' ? v(s.showTemplateGallery) : v })),
-  setShowMediaLibrary: (v) => set((s) => ({ showMediaLibrary: typeof v === 'function' ? v(s.showMediaLibrary) : v })),
-  setShowTransitionPreview: (v) => set((s) => ({ showTransitionPreview: typeof v === 'function' ? v(s.showTransitionPreview) : v })),
-  setShowAnimationPreview: (v) => set((s) => ({ showAnimationPreview: typeof v === 'function' ? v(s.showAnimationPreview) : v })),
-  setShowCssEditor: (v) => set((s) => ({ showCssEditor: typeof v === 'function' ? v(s.showCssEditor) : v })),
-  setShowAICopywriter: (v) => set((s) => ({ showAICopywriter: typeof v === 'function' ? v(s.showAICopywriter) : v })),
-  setShowAIGenerator: (v) => set((s) => ({ showAIGenerator: typeof v === 'function' ? v(s.showAIGenerator) : v })),
-  setShowAITranslate: (v) => set((s) => ({ showAITranslate: typeof v === 'function' ? v(s.showAITranslate) : v })),
-  setShowLiveModal: (v) => set((s) => ({ showLiveModal: typeof v === 'function' ? v(s.showLiveModal) : v })),
-  setShowAnalytics: (v) => set((s) => ({ showAnalytics: typeof v === 'function' ? v(s.showAnalytics) : v })),
-  setShowImageUrlPrompt: (v) => set((s) => ({ showImageUrlPrompt: typeof v === 'function' ? v(s.showImageUrlPrompt) : v })),
-  setShowCommandPalette: (v) => set((s) => ({ showCommandPalette: typeof v === 'function' ? v(s.showCommandPalette) : v })),
-  setShowKineticTextModal: (v) => set((s) => ({ showKineticTextModal: typeof v === 'function' ? v(s.showKineticTextModal) : v })),
-  setShowMathGridModal: (v) => set((s) => ({ showMathGridModal: typeof v === 'function' ? v(s.showMathGridModal) : v })),
-  setShowAnimeModal: (v) => set((s) => ({ showAnimeModal: typeof v === 'function' ? v(s.showAnimeModal) : v })),
-  setShowThreeModal: (v) => set((s) => ({ showThreeModal: typeof v === 'function' ? v(s.showThreeModal) : v })),
-  setShowFileBrowser: (v) => set((s) => ({ showFileBrowser: typeof v === 'function' ? v(s.showFileBrowser) : v })),
+  setShowTemplateGallery: (v) =>
+    set((s) => ({ showTemplateGallery: typeof v === 'function' ? v(s.showTemplateGallery) : v })),
+  setShowMediaLibrary: (v) =>
+    set((s) => ({ showMediaLibrary: typeof v === 'function' ? v(s.showMediaLibrary) : v })),
+  setShowTransitionPreview: (v) =>
+    set((s) => ({
+      showTransitionPreview: typeof v === 'function' ? v(s.showTransitionPreview) : v,
+    })),
+  setShowAnimationPreview: (v) =>
+    set((s) => ({ showAnimationPreview: typeof v === 'function' ? v(s.showAnimationPreview) : v })),
+  setShowCssEditor: (v) =>
+    set((s) => ({ showCssEditor: typeof v === 'function' ? v(s.showCssEditor) : v })),
+  setShowAICopywriter: (v) =>
+    set((s) => ({ showAICopywriter: typeof v === 'function' ? v(s.showAICopywriter) : v })),
+  setShowAIGenerator: (v) =>
+    set((s) => ({ showAIGenerator: typeof v === 'function' ? v(s.showAIGenerator) : v })),
+  setShowAITranslate: (v) =>
+    set((s) => ({ showAITranslate: typeof v === 'function' ? v(s.showAITranslate) : v })),
+  setShowLiveModal: (v) =>
+    set((s) => ({ showLiveModal: typeof v === 'function' ? v(s.showLiveModal) : v })),
+  setShowAnalytics: (v) =>
+    set((s) => ({ showAnalytics: typeof v === 'function' ? v(s.showAnalytics) : v })),
+  setShowImageUrlPrompt: (v) =>
+    set((s) => ({ showImageUrlPrompt: typeof v === 'function' ? v(s.showImageUrlPrompt) : v })),
+  setShowCommandPalette: (v) =>
+    set((s) => ({ showCommandPalette: typeof v === 'function' ? v(s.showCommandPalette) : v })),
+  setShowKineticTextModal: (v) =>
+    set((s) => ({ showKineticTextModal: typeof v === 'function' ? v(s.showKineticTextModal) : v })),
+  setShowMathGridModal: (v) =>
+    set((s) => ({ showMathGridModal: typeof v === 'function' ? v(s.showMathGridModal) : v })),
+  setShowAnimeModal: (v) =>
+    set((s) => ({ showAnimeModal: typeof v === 'function' ? v(s.showAnimeModal) : v })),
+  setShowThreeModal: (v) =>
+    set((s) => ({ showThreeModal: typeof v === 'function' ? v(s.showThreeModal) : v })),
+  setShowFileBrowser: (v) =>
+    set((s) => ({ showFileBrowser: typeof v === 'function' ? v(s.showFileBrowser) : v })),
 
   // Theme
   setTheme: (theme) => set({ theme }),
@@ -138,7 +156,8 @@ export const useUIStore = create((set, get) => ({
   setLeftPanelOpen: (isOpen) => set({ leftPanelOpen: isOpen }),
   setRightPanelOpen: (isOpen) => set({ rightPanelOpen: isOpen }),
   toggleDesignIdeas: () => set((s) => ({ showDesignIdeas: !s.showDesignIdeas })),
-  setShowDesignIdeas: (v) => set((s) => ({ showDesignIdeas: typeof v === 'function' ? v(s.showDesignIdeas) : v })),
+  setShowDesignIdeas: (v) =>
+    set((s) => ({ showDesignIdeas: typeof v === 'function' ? v(s.showDesignIdeas) : v })),
 
   // Ribbon
   setActiveTab: (requestedTab) => {
@@ -147,7 +166,11 @@ export const useUIStore = create((set, get) => ({
     if (tab === 'format' && !state.formatContext.hasSelection) {
       tab = resolveRibbonActiveTab(tab, state.formatContext, state.lastNonContextualTab)
     }
-    try { localStorage.setItem('navslides-ribbon-active-tab', tab) } catch { /* ignore */ }
+    try {
+      localStorage.setItem('navslides-ribbon-active-tab', tab)
+    } catch {
+      /* ignore */
+    }
     set({
       activeTab: tab,
       ...(tab === 'format' ? {} : { lastNonContextualTab: tab }),
@@ -162,7 +185,11 @@ export const useUIStore = create((set, get) => ({
     const formatContext = { hasSelection, elementType }
 
     if (hasSelection && !previous.formatContext.hasSelection) {
-      try { localStorage.setItem('navslides-ribbon-active-tab', 'format') } catch { /* ignore */ }
+      try {
+        localStorage.setItem('navslides-ribbon-active-tab', 'format')
+      } catch {
+        /* ignore */
+      }
       set({
         activeTab: 'format',
         formatContext,
@@ -178,7 +205,11 @@ export const useUIStore = create((set, get) => ({
         previous.lastNonContextualTab
       )
       if (fallback !== previous.activeTab) {
-        try { localStorage.setItem('navslides-ribbon-active-tab', fallback) } catch { /* ignore */ }
+        try {
+          localStorage.setItem('navslides-ribbon-active-tab', fallback)
+        } catch {
+          /* ignore */
+        }
       }
       set({
         activeTab: fallback,
@@ -192,14 +223,16 @@ export const useUIStore = create((set, get) => ({
   },
 
   // Zoom actions
-  setZoom: (v) => set((s) => ({
-    zoom: clampZoom(typeof v === 'function' ? v(s.zoom) : v),
-    userZoomMode: true,
-  })),
-  setAutoFitZoom: (v) => set((s) => ({
-    zoom: clampZoom(typeof v === 'function' ? v(s.zoom) : v),
-    userZoomMode: false,
-  })),
+  setZoom: (v) =>
+    set((s) => ({
+      zoom: clampZoom(typeof v === 'function' ? v(s.zoom) : v),
+      userZoomMode: true,
+    })),
+  setAutoFitZoom: (v) =>
+    set((s) => ({
+      zoom: clampZoom(typeof v === 'function' ? v(s.zoom) : v),
+      userZoomMode: false,
+    })),
   setUserZoomMode: (v) => set({ userZoomMode: !!v }),
   zoomIn: () => set((s) => ({ zoom: clampZoom(s.zoom + 0.1), userZoomMode: true })),
   zoomOut: () => set((s) => ({ zoom: clampZoom(s.zoom - 0.1), userZoomMode: true })),
@@ -210,4 +243,8 @@ export const useUIStore = create((set, get) => ({
   // Plain set on purpose: a function-updater idiom would call fn(state) here and
   // open the present window the moment EditorPage registers the handler.
   setPresentHandler: (fn) => set({ presentHandler: fn }),
+  activeEditLanguage: null,
+  setActiveEditLanguage: (lang) => set({ activeEditLanguage: lang || null }),
+  exportHtmlHandler: null,
+  setExportHtmlHandler: (fn) => set({ exportHtmlHandler: fn }),
 }))

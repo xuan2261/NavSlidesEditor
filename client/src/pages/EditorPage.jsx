@@ -40,7 +40,14 @@ import { useEditorLayoutController } from '../hooks/editor-controller/use-editor
 import LayoutManagerModal from '../components/LayoutManagerModal'
 import { getEditorCommandAvailability } from '../utils/editor-command-availability'
 import { resolveHistoryAuthoringSlide } from '../utils/history-authoring-slide'
-import { effectiveSlideIdentity, resolveEffectiveSlide } from 'revealjs-shared'
+import {
+  cleanLang,
+  deckLanguages,
+  effectiveSlideIdentity,
+  localizeDeck,
+  resolveEffectiveSlide,
+} from 'revealjs-shared'
+import { resolveActiveSlide } from '../utils/active-slide-mapper'
 export { getSelectionIdsForActiveSlideElement }
 export { getElementForActiveSlideEdit, getGameElementForActiveSlide } from './editor-page-helpers'
 export default function EditorPage({ presentationId, isTemplate = false, onGoHome }) {
@@ -91,6 +98,9 @@ export default function EditorPage({ presentationId, isTemplate = false, onGoHom
   const setFormatContext = useUIStore((s) => s.setFormatContext)
   const setSlidePosition = useUIStore((s) => s.setSlidePosition)
   const setPresentHandler = useUIStore((s) => s.setPresentHandler)
+  const activeEditLanguage = useUIStore((s) => s.activeEditLanguage)
+  const setActiveEditLanguage = useUIStore((s) => s.setActiveEditLanguage)
+  const setExportHtmlHandler = useUIStore((s) => s.setExportHtmlHandler)
   const zoomIn = useUIStore((s) => s.zoomIn)
   const zoomOut = useUIStore((s) => s.zoomOut)
   const fitZoom = useUIStore((s) => s.fitZoom)
@@ -475,6 +485,35 @@ export default function EditorPage({ presentationId, isTemplate = false, onGoHom
     (masterEdit?.fixedElements || activeSlide?.elements || []).find(
       (element) => element.id === selectedElementId
     ) || null
+  const targetLanguages = useMemo(() => deckLanguages(presentation), [presentation])
+  const cleanedEditLang = cleanLang(activeEditLanguage)
+  const effectiveEditLanguage =
+    cleanedEditLang && targetLanguages.includes(cleanedEditLang) ? cleanedEditLang : null
+  const localizedPresentation = useMemo(
+    () =>
+      effectiveEditLanguage ? localizeDeck(presentation, effectiveEditLanguage) : presentation,
+    [presentation, effectiveEditLanguage]
+  )
+  const previewCurrentSlide = localizedPresentation?.slides?.[currentSlideIndex]
+  const previewActiveSlide = useMemo(
+    () =>
+      effectiveEditLanguage
+        ? resolveActiveSlide(localizedPresentation?.slides, currentSlideIndex, verticalEdit)
+        : activeSlide,
+    [
+      effectiveEditLanguage,
+      localizedPresentation?.slides,
+      currentSlideIndex,
+      verticalEdit,
+      activeSlide,
+    ]
+  )
+  const previewAuthoringSlide = masterEdit ? authoringSlide : previewActiveSlide
+  const previewSelectedElement = effectiveEditLanguage
+    ? (masterEdit?.fixedElements || previewActiveSlide?.elements || []).find(
+        (element) => element.id === selectedElementId
+      ) || null
+    : selectedElement
 
   // Bridge selection into the ribbon so the Format tab can show/hide and relabel
   // itself. Depend on primitives (presence + type) rather than the recomputed
@@ -506,13 +545,19 @@ export default function EditorPage({ presentationId, isTemplate = false, onGoHom
   // Register the Present action for the StatusBar; re-register when the
   // presentation changes, and clear on unmount.
   useEffect(() => {
-    setPresentHandler(() => presentInWindow(presentation))
+    setPresentHandler(() =>
+      effectiveEditLanguage
+        ? presentInWindow(presentation, { lang: effectiveEditLanguage })
+        : presentInWindow(presentation)
+    )
     return () => setPresentHandler(null)
-  }, [presentation, setPresentHandler])
+  }, [presentation, effectiveEditLanguage, setPresentHandler])
 
   const startSlideshow = useCallback(() => {
-    if (presentation) presentInWindow(presentation)
-  }, [presentation])
+    if (!presentation) return
+    if (effectiveEditLanguage) presentInWindow(presentation, { lang: effectiveEditLanguage })
+    else presentInWindow(presentation)
+  }, [presentation, effectiveEditLanguage])
   const startSlideshowCurrent = useCallback(() => {
     if (presentation)
       presentInWindow(presentation, {
@@ -520,13 +565,18 @@ export default function EditorPage({ presentationId, isTemplate = false, onGoHom
           h: currentVerticalIndex?.parent ?? currentSlideIndex,
           v: currentVerticalIndex ? currentVerticalIndex.child + 1 : 0,
         },
+        ...(effectiveEditLanguage ? { lang: effectiveEditLanguage } : {}),
       })
-  }, [presentation, currentSlideIndex, currentVerticalIndex])
+  }, [presentation, currentSlideIndex, currentVerticalIndex, effectiveEditLanguage])
 
   // Reset slide position when leaving the editor so the cluster hides on Home.
   useEffect(() => {
     return () => setSlidePosition({ current: 0, total: 0 })
   }, [setSlidePosition])
+
+  useEffect(() => {
+    return () => setActiveEditLanguage(null)
+  }, [presentationId, setActiveEditLanguage])
 
   // ── Command layer (Phase 1: clipboard + keyboard unified via useKeyboard/useClipboard) ──
   const notifyInteractionWarnings = useCallback((warnings) => {
@@ -776,6 +826,11 @@ export default function EditorPage({ presentationId, isTemplate = false, onGoHom
     selectedElementId,
   })
 
+  useEffect(() => {
+    setExportHtmlHandler(onExportHTML)
+    return () => setExportHtmlHandler(null)
+  }, [onExportHTML, setExportHtmlHandler])
+
   useEditorKeyboardController({
     disabled: loading || Boolean(saveConflict) || Boolean(saveRecovery),
     handleManualSave,
@@ -878,6 +933,9 @@ export default function EditorPage({ presentationId, isTemplate = false, onGoHom
           setShowAICopywriter,
           setShowAIGenerator,
           setShowAITranslate,
+          targetLanguages,
+          activeEditLanguage: effectiveEditLanguage,
+          setActiveEditLanguage,
           pptxFidelity,
           fidelityError,
           pptxExportConflict,
@@ -899,24 +957,24 @@ export default function EditorPage({ presentationId, isTemplate = false, onGoHom
         compactOverlay={compactOverlay}
         setActiveWorkspaceOverlay={setActiveWorkspaceOverlay}
         c={{
-          presentation,
+          presentation: localizedPresentation,
           setPresentation,
           fontRevision: lastSavedAt,
-          currentSlide,
+          currentSlide: previewCurrentSlide,
           currentSlideIndex,
           navigateToSlide,
           setCurrentSlideIndex,
           verticalEdit,
           setVerticalEdit,
           currentVerticalIndex,
-          activeSlide,
+          activeSlide: previewActiveSlide,
           activeSlideRef,
           editingElementId,
-          authoringSlide,
+          authoringSlide: previewAuthoringSlide,
           availability,
           authoringSlideRef,
           setEditingElementId,
-          selectedElement,
+          selectedElement: previewSelectedElement,
           selectedElementId,
           selectedElementIds,
           setSelectedElementIds,
@@ -1079,6 +1137,8 @@ export default function EditorPage({ presentationId, isTemplate = false, onGoHom
           onCreatePresentation,
           onAICopywriterApply,
           onApplyTranslations,
+          onExportHtmlLang: onExportHTML,
+          onPresentLang: (lang) => presentInWindow(presentation, { lang }),
           insertMediaElement,
           saveConflict,
           clearSaveConflict,
