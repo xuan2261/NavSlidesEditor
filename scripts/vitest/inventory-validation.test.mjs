@@ -75,4 +75,53 @@ describe('Vitest inventory validation', () => {
     expect(validation.valid).toBe(false)
     expect(validation.omitted).toEqual(['server/example.test.js'])
   })
+
+  it('orders inventory receipt entries by UTF-16 codepoint order for mixed-case and underscore paths', () => {
+    const mixed = [
+      {
+        path: 'client/src/animation-preview-helpers.test.js',
+        lane: 'client-jsdom',
+        reason: 'client browser test',
+        environment: 'jsdom',
+        serialReason: null,
+        sourceSha256: 'd'.repeat(64),
+      },
+      {
+        path: 'client/src/__tests__/icon-policy-invariants.test.js',
+        lane: 'client-jsdom',
+        reason: 'client browser test',
+        environment: 'jsdom',
+        serialReason: null,
+        sourceSha256: 'b'.repeat(64),
+      },
+      {
+        path: 'client/src/App.suspense-fallback.test.jsx',
+        lane: 'client-jsdom',
+        reason: 'client browser test',
+        environment: 'jsdom',
+        serialReason: null,
+        sourceSha256: 'a'.repeat(64),
+      },
+      {
+        path: 'client/src/AnimationPreviewModal.test.jsx',
+        lane: 'client-jsdom',
+        reason: 'client browser test',
+        environment: 'jsdom',
+        serialReason: null,
+        sourceSha256: 'c'.repeat(64),
+      },
+    ]
+    const validation = validateLaneUnion(mixed, {
+      'client-jsdom': mixed.map((entry) => entry.path),
+      'node-parallel': [],
+      'node-serial': [],
+    })
+    const receipt = buildInventoryReceipt(mixed, validation)
+    expect(receipt.inventory.files.map((entry) => entry.path)).toEqual([
+      'client/src/AnimationPreviewModal.test.jsx',
+      'client/src/App.suspense-fallback.test.jsx',
+      'client/src/__tests__/icon-policy-invariants.test.js',
+      'client/src/animation-preview-helpers.test.js',
+    ])
+  })
 })
