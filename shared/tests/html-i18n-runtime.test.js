@@ -179,6 +179,42 @@ describe('htmlGenerator i18n, RTL scoping, and runtime guards', () => {
         'ns-lang-switcher'
       )
     ).toBeNull()
+
+    const bilingualDeck = {
+      id: 'bi',
+      title: 'Bi',
+      lang: 'en',
+      languages: ['vi'],
+      slides: [
+        {
+          id: 's1',
+          elements: [
+            {
+              id: 't1',
+              type: 'text',
+              x: 0,
+              y: 0,
+              width: 200,
+              height: 60,
+              content: '<p>Hello</p>',
+              i18n: { vi: { content: { t: '<p>Xin chao</p>', s: '00000000' } } },
+            },
+          ],
+        },
+      ],
+    }
+    const bilingualDoc = openDocument(generateRevealHTML(bilingualDeck, { lang: 'vi' }))
+    expect(
+      [...bilingualDoc.querySelectorAll('#ns-lang-menu [data-lang]')].map((b) =>
+        b.getAttribute('data-lang')
+      )
+    ).toEqual(['en', 'vi'])
+
+    const noSwitcherHtml = generateRevealHTML(deck, { lang: 'vi', includeLanguageSwitcher: false })
+    const noSwitcherDoc = openDocument(noSwitcherHtml)
+    expect(noSwitcherDoc.getElementById('ns-lang-switcher')).toBeNull()
+    expect(noSwitcherDoc.documentElement.getAttribute('lang')).toBe('vi')
+    expect(noSwitcherHtml).toContain('Xin chao')
   })
 
   it('emits runtime guards, marks inline scripts data-navslides-runtime="local", and gates embed deck script', () => {

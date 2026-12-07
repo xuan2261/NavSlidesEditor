@@ -370,7 +370,7 @@ function generateRevealHTML(sourcePresentation, options = {}) {
   )
   const hasHtmlElements = presentationHasHtmlElements(resolvedPresentation)
   const languageSwitcherHtml =
-    !options.portable && hasTargetLanguages
+    !options.portable && options.includeLanguageSwitcher !== false && hasTargetLanguages
       ? buildLanguageSwitcherHtml(sourcePresentation, activeLang, {
           portable: Boolean(options.portable),
         })

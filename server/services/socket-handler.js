@@ -111,24 +111,29 @@ function getSocketBaseUrl(socket) {
   return getServingBaseUrl(socket.request)
 }
 
-function buildLocalizedDeck(presentation, lang, { keepSourceNotes = false } = {}) {
+function buildLocalizedDeck(presentation, lang, { keepSourceNotes = false, localize = true } = {}) {
   const normalized = normalizePresentationNotes(presentation)
   const availableLanguages = deckLanguages(normalized)
-  const targetLang = cleanLang(lang)
-  const deck = targetLang ? localizeDeck(normalized, targetLang, { keepSourceNotes }) : normalized
-  return { deck, availableLanguages }
+  const cleanRequested = cleanLang(lang)
+  const targetLang =
+    cleanRequested && availableLanguages.includes(cleanRequested) ? cleanRequested : null
+  const deck =
+    localize && targetLang ? localizeDeck(normalized, targetLang, { keepSourceNotes }) : normalized
+  return { normalized, deck, targetLang, availableLanguages }
 }
 
 function buildPresentationDataHtml(
   socket,
-  deck,
-  { includeSpeakerNotes, keepSourceNotes, semanticOutputResources }
+  normalizedPresentation,
+  { lang = null, includeSpeakerNotes, keepSourceNotes, semanticOutputResources }
 ) {
   return assertSemanticOutputArtifact(
-    generateRevealHTML(deck, {
+    generateRevealHTML(normalizedPresentation, {
       baseUrl: getSocketBaseUrl(socket),
+      lang,
       includeSpeakerNotes,
       keepSourceNotes,
+      includeLanguageSwitcher: false,
       educationView: 'audience',
       semanticOutputResources,
     }),
@@ -145,14 +150,19 @@ function emitPresentationPayload(
   lang = null
 ) {
   const includeNotes = role === 'presenter' || role === 'speaker'
-  const { deck, availableLanguages } = buildLocalizedDeck(presentation, lang, {
-    keepSourceNotes: includeNotes,
-  })
+  const { normalized, deck, targetLang, availableLanguages } = buildLocalizedDeck(
+    presentation,
+    lang,
+    {
+      keepSourceNotes: includeNotes,
+    }
+  )
   if (role !== 'remote') {
     socket.emit('presentation-data', {
-      presentationId: deck.id,
+      presentationId: normalized.id,
       presentationGeneration,
-      html: buildPresentationDataHtml(socket, deck, {
+      html: buildPresentationDataHtml(socket, normalized, {
+        lang: targetLang,
         includeSpeakerNotes: includeNotes,
         keepSourceNotes: includeNotes,
         semanticOutputResources,
@@ -428,11 +438,15 @@ function setupSocketHandlers(io, dependencies = {}) {
         ) {
           return
         }
-        const { deck } = buildLocalizedDeck(pres, nextLang, { keepSourceNotes: false })
+        const { normalized, targetLang } = buildLocalizedDeck(pres, nextLang, {
+          keepSourceNotes: false,
+          localize: false,
+        })
         socket.emit('presentation-data', {
-          presentationId: deck.id,
+          presentationId: normalized.id,
           presentationGeneration: expectedGeneration,
-          html: buildPresentationDataHtml(socket, deck, {
+          html: buildPresentationDataHtml(socket, normalized, {
+            lang: targetLang,
             includeSpeakerNotes: false,
             keepSourceNotes: false,
             semanticOutputResources,

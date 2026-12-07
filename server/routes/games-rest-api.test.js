@@ -269,4 +269,87 @@ describe('REST local provisioning authority', () => {
     const queryOk = await request(app).get(`/api/games/owned-csv/results.csv?hostCapability=${cap}`)
     expect(queryOk.status).toBe(200)
   })
+
+  it('enforces hostCapability for CSV export on ownerless moderated word-cloud rooms', async () => {
+    const created = await request(app)
+      .post('/api/games')
+      .send({
+        gameId: 'ownerless-wc-mod',
+        gameType: 'word-cloud',
+        options: { moderationRequired: true },
+      })
+    expect(created.status).toBe(200)
+    const cap = created.body.hostCapability
+    expect(engine.getRoom('ownerless-wc-mod').owner).toBeNull()
+
+    const peekSpy = vi.spyOn(engine, 'peekHostCapability')
+    expect((await request(app).get('/api/games/ownerless-wc-mod/results.csv')).status).toBe(403)
+    expect(
+      (
+        await request(app)
+          .get('/api/games/ownerless-wc-mod/results.csv')
+          .set('x-host-capability', 'wrong-cap')
+      ).status
+    ).toBe(403)
+    expect(peekSpy).not.toHaveBeenCalled()
+
+    const hostJoin = await request(app).post('/api/games/ownerless-wc-mod/join').send({
+      socketId: 'host-sock',
+      playerId: 'host',
+      playerName: 'Host',
+      role: 'host',
+      hostCapability: cap,
+    })
+    expect(hostJoin.status).toBe(200)
+    const learnerJoin = await request(app).post('/api/games/ownerless-wc-mod/join').send({
+      socketId: 'learner-sock',
+      playerId: 'learner',
+      playerName: 'Learner',
+      role: 'player',
+    })
+    expect(learnerJoin.status).toBe(200)
+
+    const room = engine.getRoom('ownerless-wc-mod')
+    const hostEnv = {
+      gameId: 'ownerless-wc-mod',
+      roomInstanceId: room.roomInstanceId,
+      generation: room.generation,
+      roundId: room.roundId,
+    }
+    expect(
+      engine.activateRoom('ownerless-wc-mod', {
+        ...hostEnv,
+        playerId: 'host',
+        socketId: 'host-sock',
+        sessionToken: hostJoin.body.sessionToken,
+        hostCapability: cap,
+        commandId: 'wc-start-1',
+      }).accepted
+    ).toBe(true)
+    expect(
+      engine.submitWordCloudText('ownerless-wc-mod', 'learner', 'Secret Pending Phrase', {
+        ...hostEnv,
+        roundId: engine.getRoom('ownerless-wc-mod').roundId,
+        socketId: 'learner-sock',
+        sessionToken: learnerJoin.body.sessionToken,
+        commandId: 'wc-sub-1',
+      }).accepted
+    ).toBe(true)
+
+    expect(
+      engine.getPublicState('ownerless-wc-mod', 'learner').wordCloud.pendingEntries
+    ).toBeUndefined()
+    const unauthAfterClaim = await request(app).get('/api/games/ownerless-wc-mod/results.csv')
+    expect(unauthAfterClaim.status).toBe(403)
+    expect(unauthAfterClaim.text).not.toContain('secret pending phrase')
+
+    const authCsv = await request(app)
+      .get('/api/games/ownerless-wc-mod/results.csv')
+      .set('x-host-capability', cap)
+    expect(authCsv.status).toBe(200)
+    expect(authCsv.text).toContain(
+      'ownerless-wc-mod,word-cloud,word,secret pending phrase,1,pending,'
+    )
+    expect(peekSpy).not.toHaveBeenCalled()
+  })
 })

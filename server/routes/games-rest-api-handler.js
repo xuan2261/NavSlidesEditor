@@ -115,7 +115,7 @@ router.get('/:gameId/results.csv', (req, res) => {
   const { gameId } = req.params
   const room = engine.getRoom(gameId)
   if (!room) return res.status(404).json({ error: 'room-not-found' })
-  if (room.owner) {
+  if (room.owner || room.config?.moderationRequired === true) {
     const capability = req.get('x-host-capability') || req.query.hostCapability
     if (!engine.hasHostCapability(gameId, capability)) {
       return res.status(403).json({ error: 'host-only' })

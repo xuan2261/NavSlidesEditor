@@ -1698,6 +1698,7 @@ describe('socket-handler', () => {
         ?.html
       expect(presenterHtml).toContain('Xin chao Live')
       expect(presenterHtml).toContain('<aside class="notes">Source English Notes</aside>')
+      expect(presenterHtml).not.toContain('ns-lang-switcher')
 
       const speaker = io.connect('lang-speaker')
       await speaker.trigger('join-room', {
@@ -1716,6 +1717,7 @@ describe('socket-handler', () => {
         ?.html
       expect(speakerHtml).toContain('Bonjour Live')
       expect(speakerHtml).toContain('<aside class="notes">Source English Notes</aside>')
+      expect(speakerHtml).not.toContain('ns-lang-switcher')
     })
 
     it('localizes viewers on join-room and re-emits localized presentation-data on set-viewer-lang without notes', async () => {
@@ -1754,6 +1756,7 @@ describe('socket-handler', () => {
       expect(earlyHtml).not.toContain('Source English Notes')
       expect(earlyHtml).not.toContain('Ghi chu Tieng Viet')
       expect(earlyHtml).not.toContain('<aside class="notes">')
+      expect(earlyHtml).not.toContain('ns-lang-switcher')
 
       // Switch viewer language via set-viewer-lang
       earlyViewer.emitted.length = 0
@@ -1765,6 +1768,7 @@ describe('socket-handler', () => {
       expect(frHtml).not.toContain('<aside class="notes">')
       expect(frHtml).not.toContain('Notes En Francais')
       expect(frHtml).not.toContain('Source English Notes')
+      expect(frHtml).not.toContain('ns-lang-switcher')
 
       // Reset back to source language
       earlyViewer.emitted.length = 0
@@ -1773,6 +1777,7 @@ describe('socket-handler', () => {
       expect(enHtml).toContain('Hello Live')
       expect(enHtml).toContain('lang="en"')
       expect(enHtml).not.toContain('<aside class="notes">')
+      expect(enHtml).not.toContain('ns-lang-switcher')
 
       // Non-viewer and unjoined sockets cannot trigger set-viewer-lang
       presenter.emitted.length = 0
@@ -1826,6 +1831,40 @@ describe('socket-handler', () => {
       const payloads = viewer.emitted.filter((e) => e.event === 'presentation-data')
       expect(payloads).toHaveLength(1)
       expect(payloads[0].payload.html).toContain('Xin chao Live')
+    })
+
+    it('ignores unsupported set-viewer-lang tags and defaults omitted deck.lang to en', async () => {
+      const deckWithoutLang = {
+        id: 'no-lang-deck',
+        title: 'Untitled',
+        languages: ['vi'],
+        slides: [{ id: 's1', elements: [] }],
+      }
+      const io = new FakeIO()
+      setupSocketHandlers(io, {
+        liveRoomsService: liveRooms,
+        findPresentationById: async () => deckWithoutLang,
+      })
+      const capabilities = liveRooms.createLiveCapabilities()
+      liveRooms.registerRoom('LANG4', capabilities)
+
+      const presenter = io.connect('lang-presenter-4')
+      await presenter.trigger('join-room', {
+        roomId: 'LANG4',
+        role: 'presenter',
+        presentationId: deckWithoutLang.id,
+        presenterToken: capabilities.presenterToken,
+      })
+
+      const viewer = io.connect('lang-viewer-4')
+      await viewer.trigger('join-room', { roomId: 'LANG4', role: 'viewer' })
+      viewer.emitted.length = 0
+
+      await viewer.trigger('set-viewer-lang', { lang: 'xx-abc' })
+      const html = viewer.emitted.find((e) => e.event === 'presentation-data')?.payload?.html
+      expect(html).toContain('<html lang="en"')
+      expect(html).not.toContain('xx-abc')
+      expect(html).not.toContain('ns-lang-switcher')
     })
   })
 })
