@@ -34,6 +34,7 @@ const FIELD_RULES = {
     maxPhraseLength: [1, 40, true],
     maxSubmissionsPerPlayer: [1, 5, true],
     displayLimit: [1, 50, true],
+    moderationRequired: 'boolean',
   },
   matching: timers,
   quiz: {

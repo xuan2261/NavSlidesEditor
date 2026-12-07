@@ -108,14 +108,17 @@ function pollAggregate(room) {
     })),
   }
 }
-function cloudAggregate(room) {
+function cloudAggregate(room, { includePending = false } = {}) {
   const aggregate = cloud.wordCloudAggregate(room.config, room.engagement)
+  const { pendingEntries, ...publicAggregate } = aggregate
   return {
     prompt: room.config.prompt,
-    ...aggregate,
-    words: aggregate.entries,
+    ...publicAggregate,
+    ...(includePending === true && pendingEntries ? { pendingEntries } : {}),
+    words: publicAggregate.entries,
     maxPhraseLength: room.config.maxPhraseLength,
     maxSubmissionsPerPlayer: room.config.maxSubmissionsPerPlayer,
+    moderationRequired: room.config.moderationRequired === true,
   }
 }
 function matchingState(room, revealed = room.engagement.revealed) {

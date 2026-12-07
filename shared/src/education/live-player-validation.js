@@ -24,7 +24,13 @@ function validLiveSnapshot(data) {
   if (
     data.wordCloud != null &&
     (!text(data.wordCloud.prompt) ||
-      !rows(data.wordCloud.words, 50, (row) => text(row.text) && nonnegative(row.count)))
+      !rows(data.wordCloud.words, 50, (row) => row && text(row.text) && nonnegative(row.count)) ||
+      (data.wordCloud.pendingEntries !== undefined &&
+        !rows(
+          data.wordCloud.pendingEntries,
+          200,
+          (row) => row && text(row.text) && nonnegative(row.count)
+        )))
   )
     return false
   if (

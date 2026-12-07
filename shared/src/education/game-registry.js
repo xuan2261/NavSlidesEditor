@@ -59,7 +59,7 @@ const definitions = [
     'word-cloud',
     'Word Cloud',
     true,
-    'title prompt maxPhraseLength maxSubmissionsPerPlayer displayLimit timerDuration',
+    'title prompt maxPhraseLength maxSubmissionsPerPlayer displayLimit timerDuration moderationRequired',
     { timer: true },
   ],
   ['matching', 'Matching', true, 'title prompt pairs timerDuration', { pairs: true, timer: true }],

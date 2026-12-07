@@ -74,6 +74,11 @@ export default function ResponsesAuthoring({ config, onChange, gameType }) {
             integer
             onChange={(displayLimit) => onChange({ displayLimit })}
           />
+          <ToggleField
+            label="Require moderation before display"
+            value={config.moderationRequired === true}
+            onChange={(moderationRequired) => onChange({ moderationRequired })}
+          />
         </>
       )}
       {gameType === 'matching' && (

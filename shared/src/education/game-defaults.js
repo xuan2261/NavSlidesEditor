@@ -159,6 +159,7 @@ const factories = {
     maxSubmissionsPerPlayer: 5,
     displayLimit: 50,
     timerDuration: 30,
+    moderationRequired: false,
   }),
   matching: () => ({
     title: 'Matching',

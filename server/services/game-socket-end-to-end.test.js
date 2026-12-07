@@ -1262,4 +1262,94 @@ describe('game socket end-to-end', () => {
     expect(await restarted).not.toHaveProperty('answerKey')
     expect(GameEngine.getRoom('match-room')).toMatchObject({ status: 'active', cleanupKind: null })
   })
+
+  it('moderates word cloud entries over sockets without leaking pendingEntries to audience clients', async () => {
+    const host = connectClient()
+    await waitConnect(host)
+    await joinAndWait(host, {
+      gameId: 'cloud-mod-room',
+      playerName: 'Host',
+      playerId: 'p-host',
+      role: 'host',
+      gameType: 'word-cloud',
+      options: { prompt: 'Share safely', moderationRequired: true },
+    })
+
+    const player = connectClient()
+    await waitConnect(player)
+    await joinAndWait(player, {
+      gameId: 'cloud-mod-room',
+      playerName: 'Alice',
+      playerId: 'p-alice',
+      role: 'player',
+    })
+
+    const startedHost = once(host, 'game-word-cloud-started')
+    const startedPlayer = once(player, 'game-word-cloud-started')
+    host.emit('game-word-cloud-start', { gameId: 'cloud-mod-room' })
+    const [hostStarted, playerStarted] = await Promise.all([startedHost, startedPlayer])
+    expect(hostStarted.moderationRequired).toBe(true)
+    expect(playerStarted.moderationRequired).toBe(true)
+    expect(playerStarted).not.toHaveProperty('pendingEntries')
+
+    const collect = (sock, event) => {
+      const items = []
+      const fn = (data) => items.push(data)
+      sock.on(event, fn)
+      return { items, stop: () => sock.off(event, fn) }
+    }
+    const hostRounds = collect(host, 'game-round-state')
+    const playerRounds = collect(player, 'game-round-state')
+    const roomResults = collect(player, 'game-word-cloud-results')
+
+    const firstAccepted = once(player, 'game-word-cloud-submit-accepted')
+    player.emit('game-word-cloud-submit', { gameId: 'cloud-mod-room', text: 'Visible Idea' })
+    await firstAccepted
+
+    const secondAccepted = once(player, 'game-word-cloud-submit-accepted')
+    player.emit('game-word-cloud-submit', { gameId: 'cloud-mod-room', text: 'Hidden Idea' })
+    await secondAccepted
+
+    await vi.waitFor(() => {
+      expect(hostRounds.items.at(-1)?.wordCloud?.pendingEntries).toEqual([
+        { text: 'visible idea', count: 1, status: 'pending' },
+        { text: 'hidden idea', count: 1, status: 'pending' },
+      ])
+    })
+    expect(playerRounds.items.at(-1)?.wordCloud).not.toHaveProperty('pendingEntries')
+    expect(playerRounds.items.at(-1)?.wordCloud?.entries).toEqual([])
+    expect(roomResults.items.at(-1)).not.toHaveProperty('pendingEntries')
+    expect(roomResults.items.at(-1)?.entries).toEqual([])
+
+    const nonHostErr = once(player, 'game-error')
+    player.emit('game-word-cloud-approve', { gameId: 'cloud-mod-room', text: 'visible idea' })
+    expect((await nonHostErr).error).toBe('host-only')
+
+    const approvedResults = once(player, 'game-word-cloud-results')
+    host.emit('game-word-cloud-approve', { gameId: 'cloud-mod-room', text: 'visible idea' })
+    const afterApprove = await approvedResults
+    expect(afterApprove.entries).toEqual([{ text: 'visible idea', count: 1, status: 'approved' }])
+    expect(afterApprove).not.toHaveProperty('pendingEntries')
+
+    await vi.waitFor(() => {
+      expect(hostRounds.items.at(-1)?.wordCloud?.pendingEntries).toEqual([
+        { text: 'hidden idea', count: 1, status: 'pending' },
+      ])
+    })
+
+    const rejectedResults = once(player, 'game-word-cloud-results')
+    host.emit('game-word-cloud-reject', { gameId: 'cloud-mod-room', text: 'hidden idea' })
+    const afterReject = await rejectedResults
+    expect(afterReject.entries).toEqual([{ text: 'visible idea', count: 1, status: 'approved' }])
+    expect(afterReject).not.toHaveProperty('pendingEntries')
+
+    await vi.waitFor(() => {
+      expect(hostRounds.items.at(-1)?.wordCloud).not.toHaveProperty('pendingEntries')
+    })
+    expect(playerRounds.items.at(-1)?.wordCloud).not.toHaveProperty('pendingEntries')
+
+    hostRounds.stop()
+    playerRounds.stop()
+    roomResults.stop()
+  })
 })

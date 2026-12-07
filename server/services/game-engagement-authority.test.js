@@ -179,4 +179,60 @@ describe('preserved engagement authority', () => {
     expect(engine.getMatchingState('room')).toMatchObject({ submissions: 0 })
     expect(engine.getMatchingState('room')).not.toHaveProperty('answerKey')
   })
+
+  it('enforces word-cloud moderation privacy and host-only approve/reject commands', () => {
+    const f = fixture('word-cloud', { moderationRequired: true })
+    f.join()
+    f.command('game-word-cloud-start')
+
+    expect(f.command('game-word-cloud-submit', { text: 'Alpha' }, 'learner').accepted).toBe(true)
+    expect(f.command('game-word-cloud-submit', { text: 'Beta' }, 'learner').accepted).toBe(true)
+
+    const publicAggregate = engine.getWordCloudAggregate('room')
+    expect(publicAggregate.moderationRequired).toBe(true)
+    expect(publicAggregate.entries).toEqual([])
+    expect(publicAggregate.totalSubmissions).toBe(0)
+    expect(publicAggregate).not.toHaveProperty('pendingEntries')
+
+    const learnerState = engine.getPublicState('room', 'learner')
+    expect(learnerState.wordCloud.moderationRequired).toBe(true)
+    expect(learnerState.wordCloud.entries).toEqual([])
+    expect(learnerState.wordCloud).not.toHaveProperty('pendingEntries')
+
+    const anonymousState = engine.getPublicState('room')
+    expect(anonymousState.wordCloud).not.toHaveProperty('pendingEntries')
+
+    const hostState = engine.getPublicState('room', 'host')
+    expect(hostState.wordCloud.moderationRequired).toBe(true)
+    expect(hostState.wordCloud.pendingEntries).toEqual([
+      { text: 'alpha', count: 1, status: 'pending' },
+      { text: 'beta', count: 1, status: 'pending' },
+    ])
+
+    expect(f.command('game-word-cloud-approve', { text: 'alpha' }, 'learner').error).toBe(
+      'host-only'
+    )
+    expect(f.command('game-word-cloud-reject', { text: 'beta' }, 'learner').error).toBe('host-only')
+
+    expect(f.command('game-word-cloud-approve', { text: 'alpha' }).accepted).toBe(true)
+    expect(engine.getWordCloudAggregate('room').entries).toEqual([
+      { text: 'alpha', count: 1, status: 'approved' },
+    ])
+    expect(engine.getPublicState('room', 'learner').wordCloud.entries).toEqual([
+      { text: 'alpha', count: 1, status: 'approved' },
+    ])
+    expect(engine.getPublicState('room', 'learner').wordCloud).not.toHaveProperty('pendingEntries')
+    expect(engine.getPublicState('room', 'host').wordCloud.pendingEntries).toEqual([
+      { text: 'beta', count: 1, status: 'pending' },
+    ])
+
+    expect(f.command('game-word-cloud-reject', { text: 'beta' }).accepted).toBe(true)
+    expect(engine.getWordCloudAggregate('room').entries).toEqual([
+      { text: 'alpha', count: 1, status: 'approved' },
+    ])
+    expect(engine.getPublicState('room', 'host').wordCloud).not.toHaveProperty('pendingEntries')
+    expect(f.command('game-word-cloud-approve', { text: 'missing' }).error).toBe(
+      'invalid-transition'
+    )
+  })
 })

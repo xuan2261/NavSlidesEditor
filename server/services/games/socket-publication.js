@@ -65,7 +65,7 @@ function publishExisting(publisher, engine, event, gameId, result) {
     publisher.broadcast(
       gameId,
       event.endsWith('-start') ? 'game-word-cloud-started' : 'game-word-cloud-results',
-      engine.getWordCloudAggregate(gameId)
+      engine.getWordCloudAggregate(gameId, { includePending: false })
     )
   if (event.startsWith('game-matching-'))
     publisher.broadcast(

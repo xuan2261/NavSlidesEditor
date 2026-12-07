@@ -1,46 +1,6 @@
 const { node, button, listen } = require('./dom.js')
-const controls = {
-  'name-picker': [['pick', 'Pick name']],
-  poll: [
-    ['startPoll', 'Start poll'],
-    ['reveal', 'Reveal results'],
-  ],
-  'word-cloud': [
-    ['startWordCloud', 'Start word cloud'],
-    ['reveal', 'Reveal words'],
-    ['clear', 'Clear words'],
-  ],
-  matching: [
-    ['startMatching', 'Start matching'],
-    ['reveal', 'Reveal matches'],
-  ],
-  'hot-potato': [
-    ['nextQuestion', 'Next question'],
-    ['reveal', 'Reveal answer'],
-  ],
-  quiz: [
-    ['nextQuestion', 'Start / next question'],
-    ['reveal', 'Reveal answer'],
-  ],
-  'four-corners': [
-    ['start', 'Start / next corners'],
-    ['reveal', 'Reveal corners'],
-  ],
-  'relay-race': [
-    ['start', 'Start relay'],
-    ['pass', 'Pass baton'],
-  ],
-  'trivia-champ': [
-    ['start', 'Start trivia'],
-    ['reveal', 'Reveal answer'],
-    ['next', 'Next question'],
-  ],
-  scattergories: [
-    ['start', 'Start letter round'],
-    ['reveal', 'Close and review'],
-  ],
-  jeopardy: [['reveal', 'Reveal answer']],
-}
+const { hostControls: controls } = require('./live-host-commands.js')
+const { renderWordCloudHostDynamic } = require('./live-host-word-cloud.js')
 function presentLiveHost({ root, config, session, transport }) {
   const document = root.ownerDocument,
     ui = root.querySelector('[data-ns-game-ui]'),
@@ -116,6 +76,17 @@ function presentLiveHost({ root, config, session, transport }) {
             assign.dataset.nsPlayerId = player.playerId
             assign.dataset.nsTeamId = team.id
           }
+    }
+    if (type === 'word-cloud') {
+      const addCleanup = (fn) => dynamicCleanup.push(fn)
+      renderWordCloudHostDynamic({
+        document,
+        dynamic,
+        state,
+        connected: latest.connection === 'connected',
+        dispatch,
+        addCleanup,
+      })
     }
     if (type === 'trivia-champ') {
       for (const mode of ['normal', 'lightning', 'jackpot'])

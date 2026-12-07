@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { io } from 'socket.io-client'
 import { createGameConnection, createLivePlayerState } from 'revealjs-shared'
+import { downloadGameResultsCsv } from '../utils/download-game-results-csv.js'
 export function useGameSocket(gameId, playerName, role = 'player', gameOptions = null) {
   const [snapshot, setSnapshot] = useState(() => createLivePlayerState(gameId))
   const [connection, setConnection] = useState(null)
@@ -54,6 +55,10 @@ export function useGameSocket(gameId, playerName, role = 'player', gameOptions =
     }
   }, [gameId, playerName, role, optionsKey])
   const emit = useCallback((event, data) => connectionRef.current?.emit(event, data) ?? false, [])
+  const downloadResultsCsv = useCallback(
+    () => downloadGameResultsCsv(gameId, connectionRef.current?.getHostCapability?.() || null),
+    [gameId]
+  )
   const gameState = snapshot.poll
     ? {
         ...snapshot.poll,
@@ -76,6 +81,8 @@ export function useGameSocket(gameId, playerName, role = 'player', gameOptions =
     snapshot,
     isConnected: snapshot.connected,
     joinError: snapshot.error,
+    hostCapability: connection?.getHostCapability?.() || null,
+    downloadResultsCsv,
     gameState,
     leaderboard: snapshot.leaderboard,
     players: snapshot.players,

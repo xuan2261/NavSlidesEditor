@@ -2,6 +2,7 @@ const express = require('express')
 const engine = require('../services/game-room-manager-singleton-service')
 const { envelope, validate } = require('../services/games/command-ledger')
 const { getGameCapabilities } = require('revealjs-shared/src/education/game-registry.js')
+const { formatLiveGameResultsCsv } = require('revealjs-shared/src/education/live-results-csv.js')
 const router = express.Router()
 router.post('/', (req, res) => {
   const { gameId, gameType, options } = req.body || {}
@@ -109,5 +110,26 @@ router.get('/:gameId/leaderboard', (req, res) => {
 router.get('/:gameId/state', (req, res) => {
   const state = engine.getPublicState(req.params.gameId)
   return state ? res.json(state) : res.status(404).json({ error: 'room-not-found' })
+})
+router.get('/:gameId/results.csv', (req, res) => {
+  const { gameId } = req.params
+  const room = engine.getRoom(gameId)
+  if (!room) return res.status(404).json({ error: 'room-not-found' })
+  if (room.owner) {
+    const capability = req.get('x-host-capability') || req.query.hostCapability
+    if (!engine.hasHostCapability(gameId, capability)) {
+      return res.status(403).json({ error: 'host-only' })
+    }
+  }
+  const safeId =
+    String(gameId)
+      .replace(/[^a-zA-Z0-9._-]/g, '_')
+      .slice(0, 120) || 'game'
+  res.set({
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': `attachment; filename="results-${safeId}.csv"`,
+    'Cache-Control': 'no-store',
+  })
+  return res.send(formatLiveGameResultsCsv(room))
 })
 module.exports = router
