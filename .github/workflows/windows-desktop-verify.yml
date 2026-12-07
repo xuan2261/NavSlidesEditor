@@ -1,0 +1,92 @@
+name: Windows Desktop & Rust Verify
+
+on:
+  pull_request:
+    branches: ['main', 'master']
+    paths:
+      - 'electron/**'
+      - 'native/**'
+      - 'server/**'
+      - 'shared/**'
+      - 'scripts/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'server/package.json'
+      - '.gitattributes'
+      - '.github/workflows/windows-desktop-verify.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: win-verify-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  rust-launcher:
+    name: Rust windows-officecli-launcher (windows-latest)
+    runs-on: windows-latest
+    steps:
+      - name: Preserve exact LF bytes on Windows checkout
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Ensure Rust toolchain components
+        shell: pwsh
+        run: |
+          rustc --version
+          cargo --version
+          rustup component add rustfmt clippy
+      - name: Format, clippy, test, and build release binary
+        shell: pwsh
+        working-directory: native/windows-officecli-launcher
+        run: |
+          cargo fmt --check
+          if ($LASTEXITCODE -ne 0) { throw 'cargo fmt --check failed' }
+          cargo clippy --all-targets -- -D warnings
+          if ($LASTEXITCODE -ne 0) { throw 'cargo clippy failed' }
+          cargo test --locked
+          if ($LASTEXITCODE -ne 0) { throw 'cargo test failed' }
+          cargo build --release --locked
+          if ($LASTEXITCODE -ne 0) { throw 'cargo build --release failed' }
+          $exe = 'target/release/officecli-containment-launcher.exe'
+          if (-not (Test-Path $exe)) { throw "Missing built launcher binary at $exe" }
+          if ((Get-Item $exe).Length -le 0) { throw "Launcher binary at $exe is empty" }
+
+  windows-electron-packaging:
+    name: Electron desktop packaging & closure (windows-latest)
+    runs-on: windows-latest
+    steps:
+      - name: Preserve exact LF bytes on Windows checkout
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.23.3'
+          cache: npm
+      - run: npm ci
+      - name: Run Windows packaging & raster contract unit tests
+        run: npx vitest run server/services/pptx-import/officecli/native-launcher-contract.test.js scripts/electron-server-dependencies.test.js scripts/runtime-receipt.test.js tests/unit/release-version-governance-contract.test.js tests/unit/electron-raster-provider.test.js
+      - run: npm run build
+      - run: node scripts/prepare-electron.js --profile desktop
+      - name: Verify desktop server dependency exclusions
+        shell: pwsh
+        run: |
+          if (Test-Path server/node_modules/playwright) { throw 'playwright must not be bundled in desktop server/node_modules' }
+          if (Test-Path server/node_modules/@drgrice1/tikzjax) { throw '@drgrice1/tikzjax must not be bundled in desktop server/node_modules' }
+      - run: npm run runtime:verify
+      - run: npm run electron:builder -- --win nsis portable --publish never
+      - name: Verify Windows installer completeness and runtime closure
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          node scripts/ci/release-receipt-workflow.mjs windows-artifacts dist-electron $version
+          if ($LASTEXITCODE -ne 0) { throw 'NSIS/portable completeness failed' }
+          node scripts/verify-runtime-closure.js --root dist-electron/win-unpacked/resources --require-client-dist
+          if ($LASTEXITCODE -ne 0) { throw 'Electron runtime closure failed' }

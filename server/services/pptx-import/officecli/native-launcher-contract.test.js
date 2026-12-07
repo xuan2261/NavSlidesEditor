@@ -10,43 +10,57 @@ async function source(relativePath) {
 
 describe('Windows OfficeCLI containment launcher source contract', () => {
   it('builds a static Win32 launcher with its containment implementation', async () => {
-    await expect(source('CMakeLists.txt')).resolves.toContain('add_executable(officecli-containment-launcher')
-    await expect(source('CMakeLists.txt')).resolves.toContain('MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"')
+    const cargoToml = await source('Cargo.toml')
+    const cargoConfig = await source('.cargo/config.toml')
+    expect(cargoToml).toContain('name = "officecli-containment-launcher"')
+    expect(cargoToml).toContain('version = "1.0.0"')
+    expect(cargoToml).toContain('windows-sys')
+    expect(cargoConfig).toContain('target_env = "msvc"')
+    expect(cargoConfig).toContain('+crt-static')
   })
 
   it('requires job assignment before a target process resumes', async () => {
-    const launch = await source('src/launch.cpp')
-    const job = await source('src/job.cpp')
+    const launch = await source('src/win32/launch.rs')
+    const job = await source('src/win32/job.rs')
     expect(launch).toContain('CREATE_SUSPENDED')
-    expect(launch).toContain('job.Assign(process.hProcess)')
+    expect(launch).toContain('CREATE_UNICODE_ENVIRONMENT')
+    expect(launch).toContain('job.assign(process.hProcess)')
     expect(job).toContain('AssignProcessToJobObject')
-    expect(launch).toContain('ResumeThread')
-    expect(launch.indexOf('job.Assign(process.hProcess)')).toBeLessThan(launch.indexOf('ResumeThread'))
+    expect(launch).toContain('ResumeThread(process.hThread)')
+    expect(launch.indexOf('job.assign(process.hProcess)')).toBeLessThan(
+      launch.indexOf('ResumeThread(process.hThread)')
+    )
   })
 
   it('uses a kill-on-close job and waits for the process tree to drain', async () => {
-    const job = await source('src/job.cpp')
+    const job = await source('src/win32/job.rs')
     expect(job).toContain('JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE')
     expect(job).toContain('JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO')
-    expect(job).toContain('do {')
+    expect(job).toContain('GetQueuedCompletionStatus')
+    expect(job).toContain('TerminateJobObject')
+    expect(job).toContain('GetTickCount64')
   })
 
   it('accepts only bounded validate requests and emits a terminal receipt', async () => {
-    const protocol = await source('src/protocol.cpp')
-    expect(protocol).toContain('L"\\"operation\\":\\"validate\\""')
-    expect(protocol).toContain('L"{\\"kind\\":\\"officecli-containment-receipt-v1\\"')
-    expect(protocol).toContain('kMaxRequestBytes')
-    expect(protocol).toContain('MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS')
+    const protocol = await source('src/protocol.rs')
+    expect(protocol).toContain('raw.operation != "validate"')
+    expect(protocol).toContain('"officecli-containment-receipt-v1"')
+    expect(protocol).toContain('MAX_REQUEST_BYTES')
+    expect(protocol).toContain('take(MAX_REQUEST_BYTES + 1)')
+    expect(protocol).toContain('String::from_utf8')
   })
 
-  it('passes one-shot and no-update flags to the OfficeCLI target environment', async () => {
-    const launch = await source('src/launch.cpp')
+  it('passes one-shot, no-update, and safe-quoting guards to the OfficeCLI target', async () => {
+    const launch = await source('src/win32/launch.rs')
+    expect(launch).toContain('SystemRoot=')
     expect(launch).toContain('OFFICECLI_NO_AUTO_RESIDENT=1')
     expect(launch).toContain('OFFICECLI_SKIP_UPDATE=1')
+    expect(launch).toContain('quote_arg')
   })
 
   it('serializes receipt hashes with the qualification casing', async () => {
-    const hasher = await source('src/sha256.cpp')
-    expect(hasher).toContain('std::uppercase')
+    const hasher = await source('src/sha256.rs')
+    expect(hasher).toContain('Sha256')
+    expect(hasher).toContain('{byte:02X}')
   })
 })

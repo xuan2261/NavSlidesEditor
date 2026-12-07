@@ -28,6 +28,7 @@ const EXCLUDED_SEGMENTS = new Set([
   'dist',
   'dist-electron',
   'node_modules',
+  'target',
 ])
 
 const SOURCE_HAZARDS = [
@@ -75,7 +76,8 @@ export function normalizeVitestPath(file, root = repoRoot) {
 
 function exclusionReason(file) {
   const segments = file.split('/')
-  if (segments.some((segment) => EXCLUDED_SEGMENTS.has(segment))) return 'generated or dependency path'
+  if (segments.some((segment) => EXCLUDED_SEGMENTS.has(segment)))
+    return 'generated or dependency path'
   if (file === '.claude/worktrees' || file.startsWith('.claude/worktrees/')) return 'worktree'
   if (file === 'tests/e2e' || file.startsWith('tests/e2e/')) return 'e2e'
   return null
@@ -83,7 +85,7 @@ function exclusionReason(file) {
 
 function environmentDirective(source) {
   const match = source.match(
-    /^\s*(?:\/\/|\/\*+|\*)\s*@(?:vitest|jest)-environment\s+([a-zA-Z0-9-]+)/m,
+    /^\s*(?:\/\/|\/\*+|\*)\s*@(?:vitest|jest)-environment\s+([a-zA-Z0-9-]+)/m
   )
   if (!match) return null
   if (!['jsdom', 'node'].includes(match[1])) {
@@ -95,9 +97,9 @@ function environmentDirective(source) {
 export function scanSerialHazards(file, source = '') {
   const normalized = normalizeVitestPath(file)
   const exempt = new Set(SERIAL_HAZARD_EXEMPTIONS[normalized]?.hazards ?? [])
-  const hazards = SERIAL_HAZARD_REGISTRY
-    .filter((rule) => rule.path.test(normalized))
-    .map(({ id, reason }) => ({ id, reason }))
+  const hazards = SERIAL_HAZARD_REGISTRY.filter((rule) => rule.path.test(normalized)).map(
+    ({ id, reason }) => ({ id, reason })
+  )
   for (const hazard of SOURCE_HAZARDS) {
     if (hazard.pattern.test(source)) hazards.push({ id: hazard.id, reason: hazard.reason })
   }
@@ -122,7 +124,7 @@ export function classifyVitestFile(file, source = '') {
       environment,
       reason: directive
         ? 'explicit jsdom environment directive'
-        : browserRule?.reason ?? 'client browser test',
+        : (browserRule?.reason ?? 'client browser test'),
       serialReason: null,
     }
   }
@@ -140,8 +142,12 @@ export function classifyVitestFile(file, source = '') {
 function shouldSkipDirectory(relative, name) {
   if (EXCLUDED_SEGMENTS.has(name)) return true
   const child = normalizeVitestPath(path.join(relative, name))
-  return child === 'tests/e2e' || child.startsWith('tests/e2e/') ||
-    child === '.claude/worktrees' || child.startsWith('.claude/worktrees/')
+  return (
+    child === 'tests/e2e' ||
+    child.startsWith('tests/e2e/') ||
+    child === '.claude/worktrees' ||
+    child.startsWith('.claude/worktrees/')
+  )
 }
 
 export function discoverVitestFiles(root = repoRoot) {
@@ -159,7 +165,11 @@ export function discoverVitestFiles(root = repoRoot) {
   return files.sort()
 }
 
-export function buildVitestTopology({ files = discoverVitestFiles(), root = repoRoot, readSources = true } = {}) {
+export function buildVitestTopology({
+  files = discoverVitestFiles(),
+  root = repoRoot,
+  readSources = true,
+} = {}) {
   const lanes = Object.fromEntries(VITEST_PROJECT_NAMES.map((name) => [name, []]))
   const entries = files.map((file) => {
     const normalized = normalizeVitestPath(file, root)
@@ -167,9 +177,7 @@ export function buildVitestTopology({ files = discoverVitestFiles(), root = repo
     const classified = classifyVitestFile(normalized, source)
     const entry = {
       ...classified,
-      sourceSha256: readSources
-        ? createHash('sha256').update(source).digest('hex')
-        : null,
+      sourceSha256: readSources ? createHash('sha256').update(source).digest('hex') : null,
     }
     lanes[entry.lane].push(entry)
     return entry

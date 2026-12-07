@@ -5,3 +5,5 @@ build
 server/uploads
 server/data
 .env
+native/**/target/
+Cargo.lock
