@@ -50,7 +50,10 @@ describe('authored control render parity', () => {
         content: `<svg xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g"><stop stop-color="#f00"/></linearGradient><rect fill="#f00"/></defs><rect id="solid" fill='#333' data-fill="retained" fill-opacity="0.5" style='stroke:#555;fill:#444 !important'/><circle id="gradient" fill="url(#g)" stroke="url(#g)"/></svg>`,
       },
       (document) => {
-        const solid = document.querySelector('#solid')
+        const solid = document.querySelector('[id$="-solid"]')
+        const gradient = document.querySelector('[id$="-gradient"]')
+        const gradDef = document.querySelector('linearGradient')
+        expect(gradDef.id).toMatch(/^svg-[a-z0-9]+-g$/)
         expect(solid.getAttribute('fill')).toBe('#22c55e')
         expect(solid.style.fill).toBe(cssPaint(document, 'fill', '#22c55e'))
         expect(solid.style.getPropertyPriority('fill')).toBe('important')
@@ -58,8 +61,8 @@ describe('authored control render parity', () => {
         expect(solid.getAttribute('data-fill')).toBe('retained')
         expect(solid.getAttribute('fill-opacity')).toBe('0.5')
         expect(document.querySelector('defs rect').getAttribute('fill')).toBe('#f00')
-        expect(document.querySelector('#gradient').getAttribute('fill')).toBe('url(#g)')
-        expect(document.querySelector('#gradient').getAttribute('stroke')).toBe('url(#g)')
+        expect(gradient.getAttribute('fill')).toBe(`url(#${gradDef.id})`)
+        expect(gradient.getAttribute('stroke')).toBe(`url(#${gradDef.id})`)
       }
     )
   })
@@ -74,10 +77,13 @@ describe('authored control render parity', () => {
           '<svg xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g"><stop stop-color="#f00"/></linearGradient></defs><rect id="gradient" style="fill:/* retained paint */url(#g);stroke: /* first */ /* second */ url(#g)"/></svg>',
       },
       (document) => {
-        const paint = document.defaultView.getComputedStyle(document.querySelector('#gradient'))
-        expect(paint.fill).toBe(cssPaint(document, 'fill', 'url(#g)'))
-        expect(paint.stroke).toBe(cssPaint(document, 'stroke', 'url(#g)'))
-        expect(document.querySelector('#g stop').getAttribute('stop-color')).toBe('#f00')
+        const gradDef = document.querySelector('linearGradient')
+        const paint = document.defaultView.getComputedStyle(
+          document.querySelector('[id$="-gradient"]')
+        )
+        expect(paint.fill).toBe(cssPaint(document, 'fill', `url(#${gradDef.id})`))
+        expect(paint.stroke).toBe(cssPaint(document, 'stroke', `url(#${gradDef.id})`))
+        expect(gradDef.querySelector('stop').getAttribute('stop-color')).toBe('#f00')
       }
     )
   })

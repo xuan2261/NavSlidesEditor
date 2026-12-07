@@ -87,7 +87,9 @@ describe('element export parity (editor vs reveal/print HTML)', () => {
     expect(html).toContain('fill="#00ff00"')
     // gradient stop color preserved (defs untouched)
     expect(html).toContain('stop-color="#ff0000"')
-    // url() gradient reference preserved
-    expect(html).toContain('fill="url(#g)"')
+    // url() gradient reference preserved and deterministically scoped to gradient def
+    const gradId = html.match(/<linearGradient id="([^"]+)"/)?.[1]
+    expect(gradId).toMatch(/^svg-[a-z0-9]+-g$/)
+    expect(html).toContain(`fill="url(#${gradId})"`)
   })
 })
