@@ -17,7 +17,13 @@ const {
 const { errorHandler } = require('./middleware/error-handler')
 const { createLocalMutationIngressPolicy } = require('./middleware/local-mutation-ingress')
 const { createSocketAllowRequest } = require('./middleware/socket-origin-policy')
-const { generateRevealHTML } = require('revealjs-shared')
+const {
+  generateRevealHTML,
+  cleanLang,
+  matchAcceptLanguage,
+  deckLanguages,
+} = require('revealjs-shared')
+const { version: SERVER_VERSION } = require('./package.json')
 const { readAuthoritativePresentation } = require('./services/package-backed-presentation-read')
 const {
   prepareSemanticOutputResources,
@@ -188,6 +194,14 @@ app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff')
   next()
 })
+app.get('/api/health', (_req, res) => {
+  res.set('Cache-Control', 'no-store').status(200).json({
+    ok: true,
+    status: 'ok',
+    version: SERVER_VERSION,
+    uptime: process.uptime(),
+  })
+})
 // Local deployment and CSRF boundary, not multi-user authentication. This runs
 // before body parsing, upload handling, rate-limit accounting, and every route.
 app.use(createLocalMutationIngressPolicy())
@@ -292,6 +306,9 @@ app.use(
     },
   })
 )
+app.use('/vendor', (_req, res) => {
+  res.status(404).json({ error: 'Vendor asset not found' })
+})
 
 // ── Mount routes ─────────────────────────────────────────────────────────────
 // Core CRUD — order matters: more specific paths before generic ones
@@ -364,9 +381,18 @@ async function renderShareView(presentationId, req, res) {
       .replace(/url\s*\(\s*['"]?\s*javascript/gi, 'url(/* blocked */')
   }
 
+  const lang =
+    cleanLang(req.query?.lang) ||
+    cleanLang(sanitized.shareLang) ||
+    matchAcceptLanguage(req.get('accept-language'), deckLanguages(sanitized)) ||
+    cleanLang(sanitized.lang)
+
   const html = generateRevealHTML(sanitized, {
     baseUrl: getServingBaseUrl(req),
     semanticOutputResources,
+    lang,
+    portable: false,
+    includeSpeakerNotes: false,
   })
   res.setHeader('Content-Type', 'text/html')
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
