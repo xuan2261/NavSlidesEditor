@@ -15,7 +15,7 @@ export class MenuBarDropdownHelper {
     const trigger = TRIGGER_SELECTOR[triggerName]
     if (!trigger) throw new Error(`Unknown menu trigger "${triggerName}"`)
     const button = this.page.locator(trigger)
-    if (await button.getAttribute('aria-expanded') !== 'true') await button.click()
+    if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click()
     const menuitem = this.page.getByRole('menuitem', { name: itemLabel, exact })
     await menuitem.first().click()
   }
@@ -51,6 +51,15 @@ export class MenuBarDropdownHelper {
 
   async openAITranslate() {
     await this.openMenuItem('AI', 'Translate')
+    await expect(this.page.getByRole('dialog', { name: 'Multilingual Translations' })).toBeVisible()
+  }
+
+  async openLegacyAITranslate() {
+    await this.openAITranslate()
+    await this.page
+      .getByRole('dialog', { name: 'Multilingual Translations' })
+      .getByRole('button', { name: 'Legacy In-Place Translate' })
+      .click()
     await expect(this.page.getByRole('dialog', { name: 'Translate Presentation' })).toBeVisible()
   }
 
