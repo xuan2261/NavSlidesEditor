@@ -1,4 +1,9 @@
-import { resolveChartPalette, resolveChartAuthoringOptions } from 'revealjs-shared'
+import {
+  normalizeStacked100Datasets,
+  resolveChartAuthoringOptions,
+  resolveChartPalette,
+  transformWaterfallDatasets,
+} from 'revealjs-shared'
 import NativeChartRenderer from '../../native-chart-renderer'
 
 function safeChartColor(value, fallback) {
@@ -40,21 +45,51 @@ export function ChartRenderer({ element, chartDocument, isSelected, isDragging, 
       />
     )
   const rawChartType = element.chartType || 'bar'
-  const chartType = ALLOWED_CHART_TYPES.has(rawChartType) ? rawChartType : 'bar'
   const chartData = element.chartData || {}
   const isScatter = element._pptxChartMeta?.originalType === 'scatterChart'
+  const isWaterfall = !isScatter && (element.waterfall === true || rawChartType === 'waterfall')
+  const chartType = isWaterfall
+    ? 'bar'
+    : ALLOWED_CHART_TYPES.has(rawChartType)
+      ? rawChartType
+      : 'bar'
   const runtimeChartType = isScatter ? 'scatter' : chartType
   const lineLike = chartType === 'line' || isScatter
+  const isHorizontal = !isScatter && chartType === 'bar' && element.horizontal === true
+  const isStacked100 =
+    !isScatter && !isWaterfall && chartType === 'bar' && element.stacked100 === true
   const authoredOptions = resolveChartAuthoringOptions(element)
   const chartTitle = authoredOptions.title.text
-  const labels = chartData.labels || []
-  const datasets = chartData.datasets || []
+  const rawLabels = chartData.labels || []
+  const rawDatasets = chartData.datasets || []
+  const waterfallData = isWaterfall ? transformWaterfallDatasets(rawLabels, rawDatasets) : null
+  const labels = waterfallData ? waterfallData.labels : rawLabels
+  const datasets = waterfallData
+    ? waterfallData.datasets
+    : isStacked100
+      ? normalizeStacked100Datasets(rawDatasets)
+      : rawDatasets
   const areaFill = chartType === 'line' && element.areaFill === true
-  const stacked = element.stacked === true
+  const stacked = !isWaterfall && (element.stacked === true || isStacked100)
   const chartPalette = resolveChartPalette(slideBackground)
   const axisTextColor = safeChartColor(element.axisTextColor, chartPalette.text)
   const gridColor = safeChartColor(element.gridColor, chartPalette.grid)
   const legendTextColor = safeChartColor(element.legendTextColor, axisTextColor)
+  const categoryScale = {
+    ...authoredOptions.categoryAxis,
+    ...(isScatter ? { type: 'linear', beginAtZero: true } : {}),
+    ...(stacked ? { stacked: true } : {}),
+    ticks: { color: axisTextColor },
+    grid: { color: gridColor },
+  }
+  const valueScale = {
+    ...authoredOptions.valueAxis,
+    ...(isScatter ? { beginAtZero: true } : {}),
+    ...(stacked ? { stacked: true } : {}),
+    ...(isStacked100 ? { min: 0, max: 100 } : {}),
+    ticks: { color: axisTextColor },
+    grid: { color: gridColor },
+  }
   const scales =
     chartType === 'pie' || chartType === 'doughnut' || chartType === 'polarArea'
       ? {}
@@ -68,22 +103,23 @@ export function ChartRenderer({ element, chartDocument, isSelected, isDragging, 
               pointLabels: { color: axisTextColor },
             },
           }
-        : {
-            x: {
-              ...authoredOptions.categoryAxis,
-              ...(isScatter ? { type: 'linear', beginAtZero: true } : {}),
-              ...(stacked ? { stacked: true } : {}),
-              ticks: { color: axisTextColor },
-              grid: { color: gridColor },
-            },
-            y: {
-              ...authoredOptions.valueAxis,
-              ...(isScatter ? { beginAtZero: true } : {}),
-              ...(stacked ? { stacked: true } : {}),
-              ticks: { color: axisTextColor },
-              grid: { color: gridColor },
-            },
-          }
+        : isHorizontal
+          ? { x: valueScale, y: categoryScale }
+          : { x: categoryScale, y: valueScale }
+  const chartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: false,
+    ...(isHorizontal ? { indexAxis: 'y' } : {}),
+    plugins: {
+      title: { ...authoredOptions.title, color: axisTextColor },
+      legend: {
+        ...authoredOptions.legend,
+        labels: { color: legendTextColor, font: { size: chartTitle ? 9 : 12 } },
+      },
+    },
+    scales,
+  }
 
   const chartHtml = `<!doctype html><html><head>
 <meta charset="utf-8">
@@ -111,13 +147,7 @@ new Chart(document.getElementById('c'),{
       }))
     )}
   },
-  options:{
-    responsive:true,
-    maintainAspectRatio:false,
-    animation:false,
-    plugins:${safeJson({ title: { ...authoredOptions.title, color: axisTextColor }, legend: { ...authoredOptions.legend, labels: { color: legendTextColor, font: { size: chartTitle ? 9 : 12 } } } })},
-    scales:${safeJson(scales)}
-  }
+  options:${safeJson(chartOptions)}
 });
 </script></body></html>`
 

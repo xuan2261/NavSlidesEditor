@@ -45,7 +45,10 @@ function replaceTextOutsideTags(html, regex, replaceTerm, global = true) {
     textBuffer += source.slice(index, nextTagIndex)
     flushText()
 
-    if (lowerSource.startsWith('<script', nextTagIndex) || lowerSource.startsWith('<style', nextTagIndex)) {
+    if (
+      lowerSource.startsWith('<script', nextTagIndex) ||
+      lowerSource.startsWith('<style', nextTagIndex)
+    ) {
       const closingTag = lowerSource.startsWith('<script', nextTagIndex) ? '</script>' : '</style>'
       const closingIndex = lowerSource.indexOf(closingTag, nextTagIndex)
 
@@ -126,7 +129,15 @@ function replaceInTableData(data, regex, replaceTerm) {
 /**
  * Replace a single occurrence inside one table cell (pos is index within that cell).
  */
-export function replaceOnceInTableCell(element, searchTerm, replaceTerm, matchCase, tableRow, tableCol, pos = 0) {
+export function replaceOnceInTableCell(
+  element,
+  searchTerm,
+  replaceTerm,
+  matchCase,
+  tableRow,
+  tableCol,
+  pos = 0
+) {
   if (element?.type !== 'table' || !Array.isArray(element.data)) return element
   const regex = createSearchRegex(searchTerm, matchCase, false)
   const data = element.data.map((row, ri) =>
@@ -136,6 +147,71 @@ export function replaceOnceInTableCell(element, searchTerm, replaceTerm, matchCa
     })
   )
   return { ...element, data }
+}
+
+function replaceTimelineEntries(list, regex, replaceTerm) {
+  let changed = false
+  const next = list.map((entry) => {
+    if (!entry || typeof entry !== 'object') return entry
+    const updated = { ...entry }
+    let entryChanged = false
+    for (const key of ['title', 'label', 'description']) {
+      if (typeof entry[key] === 'string') {
+        const replaced = entry[key].replace(regex, replaceTerm)
+        if (replaced !== entry[key]) {
+          updated[key] = replaced
+          entryChanged = true
+        }
+      }
+    }
+    if (entryChanged) changed = true
+    return entryChanged ? updated : entry
+  })
+  return { next, changed }
+}
+
+function replaceInChartElement(element, regex, replaceTerm) {
+  let changed = false
+  const next = { ...element }
+  if (typeof element.chartTitle === 'string') {
+    const updatedTitle = element.chartTitle.replace(regex, replaceTerm)
+    if (updatedTitle !== element.chartTitle) {
+      next.chartTitle = updatedTitle
+      changed = true
+    }
+  }
+  if (element.chartData) {
+    let dataChanged = false
+    const nextData = { ...element.chartData }
+    if (Array.isArray(element.chartData.labels)) {
+      const nextLabels = element.chartData.labels.map((label) => {
+        if (typeof label !== 'string') return label
+        const replaced = label.replace(regex, replaceTerm)
+        if (replaced !== label) dataChanged = true
+        return replaced
+      })
+      if (dataChanged) nextData.labels = nextLabels
+    }
+    if (Array.isArray(element.chartData.datasets)) {
+      let datasetsChanged = false
+      const nextDatasets = element.chartData.datasets.map((ds) => {
+        if (!ds || typeof ds.label !== 'string') return ds
+        const replaced = ds.label.replace(regex, replaceTerm)
+        if (replaced === ds.label) return ds
+        datasetsChanged = true
+        return { ...ds, label: replaced }
+      })
+      if (datasetsChanged) {
+        nextData.datasets = nextDatasets
+        dataChanged = true
+      }
+    }
+    if (dataChanged) {
+      next.chartData = nextData
+      changed = true
+    }
+  }
+  return changed ? next : element
 }
 
 function replaceInElement(element, searchTerm, replaceTerm, matchCase, regex) {
@@ -154,8 +230,24 @@ function replaceInElement(element, searchTerm, replaceTerm, matchCase, regex) {
       content: replaceInHtml(element.content || '', searchTerm, replaceTerm, matchCase),
     }
   }
-  if (element.type === 'shape' && element.text) {
-    return { ...element, text: element.text.replace(regex, replaceTerm) }
+  if (element.type === 'shape') {
+    const next = { ...element }
+    let changed = false
+    if (typeof element.textHtml === 'string' && element.textHtml) {
+      const updatedHtml = replaceInHtml(element.textHtml, searchTerm, replaceTerm, matchCase)
+      if (updatedHtml !== element.textHtml) {
+        next.textHtml = updatedHtml
+        changed = true
+      }
+    }
+    if (typeof element.text === 'string' && element.text) {
+      const updatedText = element.text.replace(regex, replaceTerm)
+      if (updatedText !== element.text) {
+        next.text = updatedText
+        changed = true
+      }
+    }
+    return changed ? next : element
   }
   if (element.type === 'table' && Array.isArray(element.data)) {
     return {
@@ -163,6 +255,40 @@ function replaceInElement(element, searchTerm, replaceTerm, matchCase, regex) {
       data: replaceInTableData(element.data, regex, replaceTerm),
       // mergedCells / styles untouched
     }
+  }
+  if (element.type === 'chart') return replaceInChartElement(element, regex, replaceTerm)
+  if (element.type === 'timeline') {
+    const next = { ...element }
+    let changed = false
+    if (Array.isArray(element.events)) {
+      const res = replaceTimelineEntries(element.events, regex, replaceTerm)
+      if (res.changed) {
+        next.events = res.next
+        changed = true
+      }
+    }
+    if (Array.isArray(element.items)) {
+      const res = replaceTimelineEntries(element.items, regex, replaceTerm)
+      if (res.changed) {
+        next.items = res.next
+        changed = true
+      }
+    }
+    return changed ? next : element
+  }
+  if (element.type === 'image') {
+    const next = { ...element }
+    let changed = false
+    for (const key of ['alt', 'citationText']) {
+      if (typeof element[key] === 'string') {
+        const replaced = element[key].replace(regex, replaceTerm)
+        if (replaced !== element[key]) {
+          next[key] = replaced
+          changed = true
+        }
+      }
+    }
+    return changed ? next : element
   }
   return element
 }
@@ -184,13 +310,38 @@ export function collectElementSearchMatches(el, searchTerm, matchCase) {
   else if (el.type === 'code' || el.type === 'markdown' || el.type === 'latex')
     pushFromText(el.content || '')
   else if (el.type === 'html') pushFromText(stripHtml(el.content || ''))
-  else if (el.type === 'shape' && el.text) pushFromText(el.text)
-  else if (el.type === 'table' && Array.isArray(el.data)) {
+  else if (el.type === 'shape') {
+    if (el.textHtml) pushFromText(stripHtml(el.textHtml), { field: 'textHtml' })
+    else if (el.text) pushFromText(el.text)
+  } else if (el.type === 'table' && Array.isArray(el.data)) {
     el.data.forEach((row, ri) => {
       ;(row || []).forEach((cell, ci) => {
         pushFromText(tableCellText(cell), { tableRow: ri, tableCol: ci })
       })
     })
+  } else if (el.type === 'chart') {
+    if (typeof el.chartTitle === 'string' && el.chartTitle)
+      pushFromText(el.chartTitle, { field: 'chartTitle' })
+    ;(el.chartData?.labels || []).forEach((label, ci) => {
+      if (typeof label === 'string' && label) pushFromText(label, { chartLabelIndex: ci })
+    })
+    ;(el.chartData?.datasets || []).forEach((ds, di) => {
+      if (typeof ds?.label === 'string' && ds.label)
+        pushFromText(ds.label, { chartDatasetIndex: di })
+    })
+  } else if (el.type === 'timeline') {
+    const entries = Array.isArray(el.events) && el.events.length ? el.events : el.items || []
+    entries.forEach((entry, ti) => {
+      const title = entry?.title ?? entry?.label
+      if (typeof title === 'string' && title)
+        pushFromText(title, { timelineIndex: ti, field: 'title' })
+      if (typeof entry?.description === 'string' && entry.description)
+        pushFromText(entry.description, { timelineIndex: ti, field: 'description' })
+    })
+  } else if (el.type === 'image') {
+    if (typeof el.alt === 'string' && el.alt) pushFromText(el.alt, { field: 'alt' })
+    if (typeof el.citationText === 'string' && el.citationText)
+      pushFromText(el.citationText, { field: 'citationText' })
   }
   return hits
 }

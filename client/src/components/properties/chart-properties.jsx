@@ -1,6 +1,7 @@
 import { Button, Input, Select, ColorPicker } from '../../components/ui'
 import FocusedAuthoringTextInput from './focused-authoring-text-input'
-import { useState } from 'react'
+import { useId, useState } from 'react'
+import { parseDelimitedChartTable } from 'revealjs-shared'
 import projectionCapabilities from 'revealjs-shared/src/pptx-projection-capabilities.js'
 import NativeChartProperties from '../native-chart-properties'
 
@@ -81,16 +82,107 @@ function ProjectionChartProperties({ element, pptxSemantic, onUpdate }) {
     </div>
   )
 }
+
+function ChartTableImporter({ disabled, onImport }) {
+  const [open, setOpen] = useState(false)
+  const [rawText, setRawText] = useState('')
+  const [error, setError] = useState('')
+  const inputId = useId()
+
+  return (
+    <div className="mb-2">
+      <Button
+        data-testid="prop-chart-paste-toggle"
+        aria-expanded={open}
+        variant="secondary"
+        className="w-full text-[11px] px-1.5 py-1 justify-center"
+        disabled={disabled}
+        onClick={() => {
+          setOpen((v) => !v)
+          setError('')
+        }}
+      >
+        {open ? 'Hide Table Paste' : 'Paste CSV / TSV / Markdown'}
+      </Button>
+      {open && !disabled && (
+        <div className="mt-1.5 rounded border border-border bg-card p-2">
+          <label htmlFor={inputId} className="block text-[11px] text-text-muted mb-1">
+            Paste CSV, TSV, or Markdown table
+          </label>
+          <textarea
+            id={inputId}
+            data-testid="prop-chart-paste-input"
+            rows={4}
+            value={rawText}
+            onChange={(e) => {
+              setRawText(e.target.value)
+              if (error) setError('')
+            }}
+            placeholder={'Category, Series 1\nQ1, 120\nQ2, 180'}
+            className="w-full rounded border border-border bg-secondary px-2 py-1 font-mono text-[11px] text-text-primary focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/25"
+          />
+          {error && (
+            <p role="alert" className="mt-1 text-[11px] text-danger">
+              {error}
+            </p>
+          )}
+          <div className="mt-1.5 flex justify-end gap-1.5">
+            <Button
+              data-testid="prop-chart-paste-cancel"
+              variant="ghost"
+              className="text-[11px] px-2 py-0.5"
+              onClick={() => {
+                setOpen(false)
+                setError('')
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              data-testid="prop-chart-paste-apply"
+              variant="primary"
+              className="text-[11px] px-2 py-0.5"
+              onClick={() => {
+                const parsed = parseDelimitedChartTable(rawText)
+                if (!parsed.labels.length || !parsed.datasets.length) {
+                  setError('Paste at least a header row and one data row.')
+                  return
+                }
+                onImport(parsed)
+                setRawText('')
+                setError('')
+                setOpen(false)
+              }}
+            >
+              Import Data
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
 /**
  * Chart-specific properties: chart type, labels, values, series label, color.
  */
 
-export default function ChartProperties({ element, onUpdate, pptxSemantic, chartDocument, onSemanticOperation }) {
+export default function ChartProperties({
+  element,
+  onUpdate,
+  pptxSemantic,
+  chartDocument,
+  onSemanticOperation,
+}) {
   const canonicalChart = chartDocument ?? element.chartDocument
   if (canonicalChart)
-    return <NativeChartProperties chartDocument={canonicalChart}
-      instanceId={element.pptxInstanceId} locked={element.locked}
-      onSemanticOperation={onSemanticOperation} />
+    return (
+      <NativeChartProperties
+        chartDocument={canonicalChart}
+        instanceId={element.pptxInstanceId}
+        locked={element.locked}
+        onSemanticOperation={onSemanticOperation}
+      />
+    )
   if (element.pptxInstanceId)
     return (
       <ProjectionChartProperties
@@ -113,6 +205,7 @@ export default function ChartProperties({ element, onUpdate, pptxSemantic, chart
     )
   const originalType = String(element._pptxChartMeta?.originalType || 'chart')
   const originalTypeLabel = `${originalType.charAt(0).toUpperCase()}${originalType.slice(1)}`
+  const isBarMode = (element.chartType || 'bar') === 'bar' || element.chartType === 'waterfall'
   const datasets = chartData.datasets?.length
     ? chartData.datasets
     : [{ label: 'Series 1', data: [], color: '#6366f1' }]
@@ -149,7 +242,7 @@ export default function ChartProperties({ element, onUpdate, pptxSemantic, chart
         data-testid="prop-chart-type"
         aria-label="Chart type"
         className="w-full bg-card border border-border text-text-primary px-1.5 py-1 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted mb-2"
-        value={element.chartType || 'bar'}
+        value={element.chartType === 'waterfall' ? 'bar' : element.chartType || 'bar'}
         disabled={preserveOnly}
         onChange={(e) => onUpdate({ chartType: e.target.value })}
       >
@@ -184,6 +277,43 @@ export default function ChartProperties({ element, onUpdate, pptxSemantic, chart
           />
           <span>Stacked</span>
         </label>
+        {isBarMode && (
+          <>
+            <label className="flex items-center gap-1.5 cursor-pointer text-xs text-text-secondary">
+              <input
+                data-testid="prop-chart-horizontal"
+                type="checkbox"
+                checked={element.horizontal === true}
+                disabled={preserveOnly}
+                onChange={(e) => onUpdate({ horizontal: e.target.checked })}
+                className="accent-accent"
+              />
+              <span>Horizontal bars</span>
+            </label>
+            <label className="flex items-center gap-1.5 cursor-pointer text-xs text-text-secondary">
+              <input
+                data-testid="prop-chart-stacked-100"
+                type="checkbox"
+                checked={element.stacked100 === true}
+                disabled={preserveOnly}
+                onChange={(e) => onUpdate({ stacked100: e.target.checked })}
+                className="accent-accent"
+              />
+              <span>100% stacked</span>
+            </label>
+            <label className="flex items-center gap-1.5 cursor-pointer text-xs text-text-secondary">
+              <input
+                data-testid="prop-chart-waterfall"
+                type="checkbox"
+                checked={element.waterfall === true || element.chartType === 'waterfall'}
+                disabled={preserveOnly}
+                onChange={(e) => onUpdate({ waterfall: e.target.checked })}
+                className="accent-accent"
+              />
+              <span>Waterfall</span>
+            </label>
+          </>
+        )}
         <Select
           data-testid="prop-chart-legend-position"
           value={element.legendPosition || 'right'}
@@ -210,6 +340,14 @@ export default function ChartProperties({ element, onUpdate, pptxSemantic, chart
           />
         ))}
       </div>
+      <ChartTableImporter
+        disabled={preserveOnly}
+        onImport={(parsed) =>
+          onUpdate({
+            chartData: { ...chartData, labels: parsed.labels, datasets: parsed.datasets },
+          })
+        }
+      />
       <div className="text-[11px] text-text-muted mb-1">Labels (comma-separated)</div>
       <FocusedAuthoringTextInput
         key={`${element.id}-labels`}

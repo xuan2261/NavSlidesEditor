@@ -152,4 +152,40 @@ describe('useElementCreation', () => {
     const { result } = renderHook(() => useElementCreation(deps))
     expect(Array.isArray(result.current.pluginTypes)).toBe(true)
   })
+
+  it('insertEmbedHtml and addStemSimulationElement support interactive visual preset objects and gantt-mermaid', async () => {
+    const { INTERACTIVE_VISUAL_PRESET_CATALOG } = await import('revealjs-shared')
+    const { getPresentation, deps } = makeDeps()
+    const { result } = renderHook(() => useElementCreation(deps))
+
+    const rayOptics = INTERACTIVE_VISUAL_PRESET_CATALOG.find((p) => p.id === 'ray-optics')
+    const gantt = INTERACTIVE_VISUAL_PRESET_CATALOG.find((p) => p.id === 'gantt-mermaid')
+
+    act(() => {
+      result.current.insertEmbedHtml(rayOptics.build())
+      result.current.addStemSimulationElement(gantt.build())
+    })
+
+    const added = getPresentation().slides[0].elements.slice(-2)
+    expect(added[0]).toMatchObject({
+      type: 'html',
+      embedKind: 'ray-optics',
+      width: 640,
+      height: 380,
+      htmlDependencies: {
+        network: false,
+        offlineCapable: true,
+        resources: [],
+        dynamicResources: [],
+      },
+    })
+    expect(added[1]).toMatchObject({
+      type: 'html',
+      embedKind: 'mermaid',
+      width: 720,
+      height: 380,
+    })
+    expect(added[1].mermaidSource).toContain('gantt')
+    expect(added[1].content).toContain('/vendor/mermaid/mermaid.min.js')
+  })
 })

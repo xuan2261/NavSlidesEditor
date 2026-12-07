@@ -147,8 +147,34 @@ export function useElementCreation({
   )
 
   const insertEmbedHtml = useCallback(
-    (html) => {
-      addElement('html', { content: html })
+    (htmlOrPreset) => {
+      if (typeof htmlOrPreset === 'string') {
+        return addElement('html', { content: htmlOrPreset })
+      }
+      const preset = typeof htmlOrPreset?.build === 'function' ? htmlOrPreset.build() : htmlOrPreset
+      if (!preset || typeof preset !== 'object') return null
+      if (preset.embedKind === 'mermaid' || typeof preset.mermaidSource === 'string') {
+        const mermaidSource = String(preset.mermaidSource || preset.content || '').slice(
+          0,
+          MERMAID_SOURCE_LIMIT
+        )
+        return addElement('html', {
+          width: 720,
+          height: 380,
+          ...preset,
+          embedKind: 'mermaid',
+          mermaidSource,
+          content: preset.content || buildMermaidEmbedContent(mermaidSource),
+        })
+      }
+      const { type: _ignoredType, htmlDependencies, ...rest } = preset
+      const validatedDeps = htmlDependencies
+        ? validateHtmlDependencies(htmlDependencies)
+        : undefined
+      return addElement('html', {
+        ...rest,
+        ...(validatedDeps ? { htmlDependencies: validatedDeps } : {}),
+      })
     },
     [addElement]
   )
@@ -200,45 +226,72 @@ export function useElementCreation({
     }
   }, [])
 
-  const addHtmlElement = useCallback(() => {
-    const htmlDependencies = {
-      network: true,
-      offlineCapable: false,
-      resources: [{ url: 'https://cdn.jsdelivr.net/npm/d3@7', kind: 'script' }],
-      dynamicResources: [],
-    }
-    const newEl = addElement('html', { content: DEFAULT_HTML, htmlDependencies })
-    if (!newEl) return
-    setHtmlEditorState({ elementId: newEl.id, content: DEFAULT_HTML, htmlDependencies })
-  }, [addElement, setHtmlEditorState])
+  const addHtmlElement = useCallback(
+    (presetOrEvent) => {
+      if (
+        presetOrEvent &&
+        typeof presetOrEvent === 'object' &&
+        !presetOrEvent.nativeEvent &&
+        (typeof presetOrEvent.build === 'function' ||
+          typeof presetOrEvent.content === 'string' ||
+          presetOrEvent.embedKind)
+      ) {
+        return insertEmbedHtml(presetOrEvent)
+      }
+      const htmlDependencies = {
+        network: true,
+        offlineCapable: false,
+        resources: [{ url: 'https://cdn.jsdelivr.net/npm/d3@7', kind: 'script' }],
+        dynamicResources: [],
+      }
+      const newEl = addElement('html', { content: DEFAULT_HTML, htmlDependencies })
+      if (!newEl) return null
+      setHtmlEditorState({ elementId: newEl.id, content: DEFAULT_HTML, htmlDependencies })
+      return newEl
+    },
+    [addElement, insertEmbedHtml, setHtmlEditorState]
+  )
 
-  const addMermaidElement = useCallback(() => {
-    const content = buildMermaidEmbedContent(DEFAULT_MERMAID_SOURCE)
-    const newEl = addElement('html', {
-      embedKind: 'mermaid',
-      mermaidSource: DEFAULT_MERMAID_SOURCE,
-      content,
-      width: 420,
-      height: 280,
-    })
-    if (!newEl) return
-    setHtmlEditorState({
-      elementId: newEl.id,
-      embedKind: 'mermaid',
-      content,
-      mermaidSource: DEFAULT_MERMAID_SOURCE,
-    })
-  }, [addElement, setHtmlEditorState])
+  const addMermaidElement = useCallback(
+    (presetOrEvent) => {
+      const hasPreset =
+        presetOrEvent &&
+        typeof presetOrEvent === 'object' &&
+        !presetOrEvent.nativeEvent &&
+        typeof presetOrEvent.mermaidSource === 'string'
+      const mermaidSource = hasPreset
+        ? String(presetOrEvent.mermaidSource).slice(0, MERMAID_SOURCE_LIMIT)
+        : DEFAULT_MERMAID_SOURCE
+      const content = buildMermaidEmbedContent(mermaidSource)
+      const newEl = addElement('html', {
+        embedKind: 'mermaid',
+        mermaidSource,
+        content,
+        width: hasPreset && presetOrEvent.width ? presetOrEvent.width : 420,
+        height: hasPreset && presetOrEvent.height ? presetOrEvent.height : 280,
+      })
+      if (!newEl) return null
+      if (!hasPreset) {
+        setHtmlEditorState({
+          elementId: newEl.id,
+          embedKind: 'mermaid',
+          content,
+          mermaidSource,
+        })
+      }
+      return newEl
+    },
+    [addElement, setHtmlEditorState]
+  )
 
   const addStemSimulationElement = useCallback(
     (providerOrEmbed, source) => {
-      const embed =
-        typeof providerOrEmbed === 'object'
-          ? providerOrEmbed
-          : buildStemSimulationEmbed(providerOrEmbed, source)
-      return addElement('html', embed)
+      if (typeof providerOrEmbed === 'object' && providerOrEmbed !== null) {
+        return insertEmbedHtml(providerOrEmbed)
+      }
+      return insertEmbedHtml(buildStemSimulationEmbed(providerOrEmbed, source))
     },
-    [addElement]
+    [insertEmbedHtml]
   )
 
   const openHtmlEditor = useCallback(
