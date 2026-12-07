@@ -1,5 +1,14 @@
 # Project Changelog
 
+## Unreleased
+
+Synced selected features from [`jbirky/parallax-presentations`](https://github.com/jbirky/parallax-presentations) (`v1.1.0`..`v1.2.0`):
+
+- **Multilingual deck engine & review UI:** Added BCP-47 language utilities, FNV-1a hash-tracked field translation (`deck-lang.js`, `text-fields.js`, `translations.js`), RTL text-container CSS scoping, Review Table modal (`translation-review-modal.jsx`) with inline editing, JSON prompt/reply pack exchange, chunked AI translate, editor language switcher/banner, language-scoped HTML export/`Present`, server Share negotiation (`?lang`, `shareLang`, `Accept-Language`), `GET /api/presentations/:id/present?lang=&keepSourceNotes=`, and live Socket.IO `set-viewer-lang` / `availableLanguages`.
+- **Reveal.js runtime & document rendering hardening:** Added `ADDRESS_GUARD_SCRIPT`, `SCROLL_VIEW_FIX_PLUGIN`, sandboxed `HTML_EMBED_DECK_SCRIPT` / `injectEmbedRuntime` step bridge with 0x0 resize reload guard, accessible floating language switcher (`language-switcher-html.js`), HTML + KaTeX rendering for LaTeX `tabular`/`tabularx`/`table` (`latex-table.js`), and deterministic inline SVG ID scoping (`svg-unique-ids.js`).
+- **Charts, interactive visual presets & authoring:** Added CSV/TSV/Markdown chart table parser (`chart-table-parser.js`), Waterfall, Horizontal Bar, and 100%-Stacked Bar authoring/rendering, 4 self-contained offline visual presets (`interactive-visual-presets.js` + `visual-presets/`: Gantt Mermaid, Ray Optics Simulator, Deep-Zoom/Compare Image Viewer, ABC Music Notation), and extended Find & Replace across chart/timeline/image/shape fields.
+- **Live education, server health & MCP tools:** Added formula-injection-safe game results CSV export (`GET /api/games/:gameId/results.csv`), optional word-cloud moderation (`moderationRequired`, approve/reject controls), resilient `LiveViewPage` reconnect/waiting states, `GET /api/health`, `/vendor` 404 JSON fallback, and 5 new MCP/CLI agent tools (`check_deck` with CJK-aware line-wrap overflow estimation, `preview_deck`, `list_languages`, `get_translatable`, `set_translations` -> 34 registered tools total alongside existing `upload_media`).
+
 ## v1.18.0 (2026-12-06)
 
 Published official release on `main` commit `acab1f24efcbd607c106a3944d4fc7730d1a762d` (PR #81 & PR #86):

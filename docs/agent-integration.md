@@ -44,17 +44,19 @@ uses explicit application job handles, not an assumed MCP task extension.
 
 ### Executable ownership
 
-| Boundary                                                               | Owner                                                                                                                                                 |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Registered catalog and execution guard, schemas/results, stdio adapter | [`catalog.mjs`](../scripts/agent/catalog.mjs), [`contracts.mjs`](../scripts/agent/contracts.mjs), [`mcp-server.mjs`](../scripts/agent/mcp-server.mjs) |
-| Loopback API origin, redirects, HTTP read-only guard                   | [`client.mjs`](../scripts/agent/client.mjs)                                                                                                           |
-| Read/discovery and authoring references                                | [`read-tools.mjs`](../scripts/agent/read-tools.mjs)                                                                                                   |
-| Deck mutations and generation fences                                   | [`deck-tools.mjs`](../scripts/agent/deck-tools.mjs), [`edits.mjs`](../scripts/agent/edits.mjs)                                                        |
-| Snapshot/share approval schemas                                        | [`lifecycle-tools.mjs`](../scripts/agent/lifecycle-tools.mjs)                                                                                         |
-| Workspace containment, real paths, file I/O                            | [`files.mjs`](../scripts/agent/files.mjs)                                                                                                             |
-| File admissions and job capabilities                                   | [`file-import-tools.mjs`](../scripts/agent/file-import-tools.mjs)                                                                                     |
-| Export modes and project serialization                                 | [`file-export-tools.mjs`](../scripts/agent/file-export-tools.mjs), [`file-project-export.mjs`](../scripts/agent/file-project-export.mjs)              |
-| Browser preview and local asset boundary                               | [`file-preview.mjs`](../scripts/agent/file-preview.mjs)                                                                                               |
+| Boundary                                                               | Owner                                                                                                                                                                                 |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Registered catalog and execution guard, schemas/results, stdio adapter | [`catalog.mjs`](../scripts/agent/catalog.mjs), [`contracts.mjs`](../scripts/agent/contracts.mjs), [`mcp-server.mjs`](../scripts/agent/mcp-server.mjs)                                 |
+| Loopback API origin, redirects, HTTP read-only guard                   | [`client.mjs`](../scripts/agent/client.mjs)                                                                                                                                           |
+| Read/discovery and authoring references                                | [`read-tools.mjs`](../scripts/agent/read-tools.mjs)                                                                                                                                   |
+| Deck mutations and generation fences                                   | [`deck-tools.mjs`](../scripts/agent/deck-tools.mjs), [`edits.mjs`](../scripts/agent/edits.mjs)                                                                                        |
+| Snapshot/share approval schemas                                        | [`lifecycle-tools.mjs`](../scripts/agent/lifecycle-tools.mjs)                                                                                                                         |
+| Workspace containment, real paths, file I/O                            | [`files.mjs`](../scripts/agent/files.mjs)                                                                                                                                             |
+| File admissions and job capabilities                                   | [`file-import-tools.mjs`](../scripts/agent/file-import-tools.mjs)                                                                                                                     |
+| Export modes and project serialization                                 | [`file-export-tools.mjs`](../scripts/agent/file-export-tools.mjs), [`file-project-export.mjs`](../scripts/agent/file-project-export.mjs)                                              |
+| Browser preview and local asset boundary                               | [`file-preview.mjs`](../scripts/agent/file-preview.mjs)                                                                                                                               |
+| Deck quality checks and multi-slide previews                           | [`review-tools.mjs`](../scripts/agent/review-tools.mjs), [`deck-checks.mjs`](../scripts/agent/deck-checks.mjs), [`text-wrap-estimator.mjs`](../scripts/agent/text-wrap-estimator.mjs) |
+| Multilingual inspection and translation updates                        | [`translate-tools.mjs`](../scripts/agent/translate-tools.mjs)                                                                                                                         |
 
 Discover the actual operation list and input fields with CLI help or MCP tool
 schemas, rather than maintaining another API catalog here. The workflow references
@@ -110,7 +112,7 @@ the operator's existing decks or uploads. At the time of that proof run, Node.js
 `22.22.0` exercised installed MCP SDK `1.31.0`; the SDK consumer negotiated
 protocol `2025-11-25` over stdio and discovered 29 tools. Current workspace
 pins are Node `22.23.3` (floor `>=22.22.2`) and `@modelcontextprotocol/sdk`
-`1.32.2` (29 tools unchanged).
+`1.32.2` (34 registered tools; added `check_deck`, `preview_deck`, `list_languages`, `get_translatable`, and `set_translations`).
 
 | Check                          | Observed result                                                                                                                                                                |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
