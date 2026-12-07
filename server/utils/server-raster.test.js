@@ -1,12 +1,19 @@
-import { describe, expect, it, vi } from 'vitest'
-import rasterModule from './server-raster.js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import Module, { createRequire } from 'node:module'
 import { chromium } from 'playwright'
 import { generatePrintHTML } from 'revealjs-shared'
-import vendorModule from './server-raster-vendor-route.js'
-import poolModule from './server-raster-pool.js'
+
+const require = createRequire(import.meta.url)
+const rasterModule = require('./server-raster.js')
+const vendorModule = require('./server-raster-vendor-route.js')
+const poolModule = require('./server-raster-pool.js')
+const providerModule = require('./server-raster-provider.js')
+const curvedLineModule = require('./server-curved-line-capture.js')
 
 const { __private } = rasterModule
 const { createRasterPool } = poolModule
+const { getRasterProvider, loadPlaywrightChromium, resetRasterProvider, setRasterProvider } =
+  providerModule
 
 function makeRoute(url, method) {
   return {
@@ -533,5 +540,91 @@ describe('server-raster-pool', () => {
     expect(capturedSignal.aborted).toBe(true)
     expect(cleanup).toHaveBeenCalledTimes(1)
     await expect(pool.withRasterSlot(async () => 'recovered')).resolves.toBe('recovered')
+  })
+})
+
+describe('server-raster-provider delegation', () => {
+  afterEach(() => {
+    resetRasterProvider()
+    vi.restoreAllMocks()
+  })
+
+  it('validates provider contracts and resets cleanly', () => {
+    expect(getRasterProvider()).toBeNull()
+    expect(() => setRasterProvider({})).toThrow(TypeError)
+    expect(() => setRasterProvider({ captureElements: () => {} })).toThrow(TypeError)
+    const provider = { captureElements: vi.fn(), captureBackground: vi.fn() }
+    expect(setRasterProvider(provider)).toBe(provider)
+    expect(getRasterProvider()).toBe(provider)
+    expect(setRasterProvider(null)).toBeNull()
+    expect(getRasterProvider()).toBeNull()
+    expect(typeof curvedLineModule.renderCurvedLineSvgToPng).toBe('function')
+  })
+
+  it('delegates getServerRasters to active provider and preserves capture override precedence', async () => {
+    const provider = {
+      captureElements: vi.fn(async (_html, targets, opts) => {
+        expect(opts.signal).toBeInstanceOf(AbortSignal)
+        expect(typeof opts.remainingMs).toBe('function')
+        expect(typeof opts.registerCleanup).toBe('function')
+        return Object.fromEntries(targets.map((t) => [t.id, 'data:image/png;base64,provider']))
+      }),
+      captureBackground: vi.fn(),
+    }
+    setRasterProvider(provider)
+    const deck = {
+      resolution: { width: 960, height: 540 },
+      slides: [
+        { id: 's1', elements: [{ id: 'h1', type: 'html', x: 0, y: 0, width: 100, height: 50 }] },
+      ],
+    }
+
+    const fromProvider = await rasterModule.getServerRasters(deck, {
+      baseUrl: 'http://127.0.0.1:3002/',
+    })
+    expect(fromProvider).toEqual({ h1: 'data:image/png;base64,provider' })
+    expect(provider.captureElements).toHaveBeenCalledTimes(1)
+    expect(provider.captureElements.mock.calls[0][2]).toMatchObject({
+      resolution: { width: 960, height: 540 },
+      baseUrl: 'http://127.0.0.1:3002',
+    })
+
+    const customCapture = vi.fn(async () => ({ h1: 'data:image/png;base64,override' }))
+    const fromOverride = await rasterModule.getServerRasters(deck, { capture: customCapture })
+    expect(fromOverride).toEqual({ h1: 'data:image/png;base64,override' })
+    expect(customCapture).toHaveBeenCalledTimes(1)
+    expect(provider.captureElements).toHaveBeenCalledTimes(1)
+  })
+
+  it('throws clear error with cause when playwright is unavailable and no provider is active', async () => {
+    const origLoad = Module._load
+    const causeErr = Object.assign(new Error("Cannot find module 'playwright'"), {
+      code: 'MODULE_NOT_FOUND',
+    })
+    vi.spyOn(Module, '_load').mockImplementation((request, parent, isMain) => {
+      if (request === 'playwright') throw causeErr
+      return origLoad.call(Module, request, parent, isMain)
+    })
+
+    let thrown
+    try {
+      loadPlaywrightChromium()
+    } catch (error) {
+      thrown = error
+    }
+    expect(thrown).toBeInstanceOf(Error)
+    expect(thrown.message).toMatch(/npx playwright install chromium/i)
+    expect(thrown.cause).toBe(causeErr)
+
+    const deck = {
+      resolution: { width: 960, height: 540 },
+      slides: [
+        { id: 's1', elements: [{ id: 'h1', type: 'html', x: 0, y: 0, width: 100, height: 50 }] },
+      ],
+    }
+    await expect(rasterModule.getServerRasters(deck)).rejects.toMatchObject({
+      message: expect.stringMatching(/npx playwright install chromium/i),
+      cause: causeErr,
+    })
   })
 })

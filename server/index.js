@@ -44,6 +44,7 @@ const { sanitizeSvgBuffer } = require('./services/svg-upload-sanitizer')
 const { createHealthState, READY_REASON_CODES } = require('./services/health-state')
 const { assertSingleProcessTopology } = require('./services/health-state-topology')
 const { assertWritableRoot, recoverStartupState } = require('./services/health-state-readiness')
+const { getRasterProvider, setRasterProvider } = require('./utils/server-raster-provider')
 
 /**
  * A store that fails to release is exactly what leaves the writer lock held and
@@ -65,6 +66,22 @@ function releasePackageStore() {
     packageStoreShutdownPromise = shutdownPackageStore().catch(logStoreReleaseFailure)
   }
   return packageStoreShutdownPromise
+}
+
+async function releaseServerRasterProvider(provider) {
+  if (provider === undefined) return
+  try {
+    await provider?.dispose?.()
+  } catch (error) {
+    logger.error(
+      '[shutdown] raster provider release failed:',
+      stripControlChars(error?.message || error).trim()
+    )
+  } finally {
+    if (getRasterProvider() === provider) {
+      setRasterProvider(null)
+    }
+  }
 }
 
 function drainServerTransports(server, timeoutMs) {
@@ -249,7 +266,15 @@ const shareLimiter = rateLimit({
 })
 app.use('/share/', shareLimiter)
 
-const socketIoClientDist = path.join(__dirname, '..', 'node_modules', 'socket.io-client', 'dist')
+let socketIoClientDist = ''
+try {
+  socketIoClientDist = path.join(
+    path.dirname(require.resolve('socket.io-client/package.json')),
+    'dist'
+  )
+} catch {
+  socketIoClientDist = path.join(__dirname, '..', 'node_modules', 'socket.io-client', 'dist')
+}
 // Uploaded SVG is untrusted as a navigable document, including legacy files.
 app.use('/uploads', async (req, res, next) => {
   if (path.extname(req.path).toLowerCase() !== '.svg') return next()
@@ -289,7 +314,7 @@ app.use(
     },
   })
 )
-if (fs.existsSync(socketIoClientDist)) {
+if (socketIoClientDist && fs.existsSync(socketIoClientDist)) {
   app.use('/vendor/socket.io', express.static(socketIoClientDist))
 }
 // Public KaTeX fonts and TikZ compiler assets serve opaque srcdoc frames without opening arbitrary assets or APIs.
@@ -554,85 +579,100 @@ app.use(errorHandler)
 async function startServer(port, options = {}) {
   healthState.beginStartup()
   assertSingleProcessTopology()
-  const p = port ?? PORT
-  const listenHost = resolveListenHost({
-    explicitHost: options.host,
-    envHost: process.env.NAVSLIDES_LISTEN_HOST,
-  })
-  const exposureWarning = getExposureWarning(listenHost)
-  if (exposureWarning) logger.warn(JSON.stringify(exposureWarning))
-  packageStoreShutdownPromise = null
-  try {
-    initDataFiles()
-  } catch (error) {
-    healthState.markDegraded(READY_REASON_CODES.DATA_ROOT_NOT_WRITABLE)
-    throw error
+  if (options.rasterProvider !== undefined) {
+    setRasterProvider(options.rasterProvider)
   }
   try {
-    await initializePackageStore({ rootDir: path.resolve(DATA_DIR) })
-  } catch (error) {
-    healthState.markDegraded(READY_REASON_CODES.PACKAGE_STORE_UNAVAILABLE)
-    throw error
-  }
-  const store = getPackageStore()
-  try {
-    if (!(await store.ownsWriter())) {
-      throw Object.assign(new Error('Package store writer ownership unavailable'), {
-        code: READY_REASON_CODES.PACKAGE_STORE_WRITER_UNAVAILABLE,
-      })
-    }
-  } catch (error) {
-    healthState.markDegraded(READY_REASON_CODES.PACKAGE_STORE_WRITER_UNAVAILABLE)
-    await releasePackageStore()
-    throw error
-  }
-  for (const [rootDir, reason] of [
-    [DATA_DIR, READY_REASON_CODES.DATA_ROOT_NOT_WRITABLE],
-    [UPLOADS_DIR, READY_REASON_CODES.UPLOADS_ROOT_NOT_WRITABLE],
-  ]) {
+    const p = port ?? PORT
+    const listenHost = resolveListenHost({
+      explicitHost: options.host,
+      envHost: process.env.NAVSLIDES_LISTEN_HOST,
+    })
+    const exposureWarning = getExposureWarning(listenHost)
+    if (exposureWarning) logger.warn(JSON.stringify(exposureWarning))
+    packageStoreShutdownPromise = null
     try {
-      await assertWritableRoot(rootDir)
+      initDataFiles()
     } catch (error) {
-      healthState.markDegraded(reason)
+      healthState.markDegraded(READY_REASON_CODES.DATA_ROOT_NOT_WRITABLE)
+      throw error
+    }
+    try {
+      await initializePackageStore({ rootDir: path.resolve(DATA_DIR) })
+    } catch (error) {
+      healthState.markDegraded(READY_REASON_CODES.PACKAGE_STORE_UNAVAILABLE)
+      throw error
+    }
+    const store = getPackageStore()
+    try {
+      if (!(await store.ownsWriter())) {
+        throw Object.assign(new Error('Package store writer ownership unavailable'), {
+          code: READY_REASON_CODES.PACKAGE_STORE_WRITER_UNAVAILABLE,
+        })
+      }
+    } catch (error) {
+      healthState.markDegraded(READY_REASON_CODES.PACKAGE_STORE_WRITER_UNAVAILABLE)
       await releasePackageStore()
       throw error
     }
+    for (const [rootDir, reason] of [
+      [DATA_DIR, READY_REASON_CODES.DATA_ROOT_NOT_WRITABLE],
+      [UPLOADS_DIR, READY_REASON_CODES.UPLOADS_ROOT_NOT_WRITABLE],
+    ]) {
+      try {
+        await assertWritableRoot(rootDir)
+      } catch (error) {
+        healthState.markDegraded(reason)
+        await releasePackageStore()
+        throw error
+      }
+    }
+    const recoveryReason = await recoverStartupState(store)
+    if (recoveryReason) healthState.markDegraded(recoveryReason)
+    else healthState.markReady()
+    return await new Promise((resolve, reject) => {
+      const server = http.createServer(app)
+      if (options.rasterProvider !== undefined) {
+        server.navslidesRasterProvider = options.rasterProvider
+      }
+      server.once('close', () => {
+        if (!serverShutdownPromises.has(server)) {
+          releaseServerRasterProvider(server.navslidesRasterProvider)
+          releasePackageStore()
+        }
+      })
+      server.once('error', async (error) => {
+        healthState.markDegraded(READY_REASON_CODES.READINESS_DEGRADED)
+        await releasePackageStore()
+        reject(error)
+      })
+
+      const corsOptions =
+        process.env.NODE_ENV === 'production' ? { origin: false } : { origin: '*' }
+      const io = new Server(server, {
+        cors: corsOptions,
+        path: '/ws',
+        allowRequest: createSocketAllowRequest(),
+      })
+      server.navslidesIo = io
+      app.set('io', io)
+      setupSocketHandlers(io)
+      setupGameSocketHandlers(io)
+
+      server.listen(p, listenHost, () => {
+        const address = server.address()
+        const actualAddress =
+          typeof address === 'object' && address
+            ? `${address.address}:${address.port}`
+            : String(address)
+        logger.log(`Server running on http://${actualAddress}`)
+        resolve(server)
+      })
+    })
+  } catch (error) {
+    await releaseServerRasterProvider(options.rasterProvider)
+    throw error
   }
-  const recoveryReason = await recoverStartupState(store)
-  if (recoveryReason) healthState.markDegraded(recoveryReason)
-  else healthState.markReady()
-  return new Promise((resolve, reject) => {
-    const server = http.createServer(app)
-    server.once('close', () => {
-      if (!serverShutdownPromises.has(server)) releasePackageStore()
-    })
-    server.once('error', async (error) => {
-      healthState.markDegraded(READY_REASON_CODES.READINESS_DEGRADED)
-      await releasePackageStore()
-      reject(error)
-    })
-
-    const corsOptions = process.env.NODE_ENV === 'production' ? { origin: false } : { origin: '*' }
-    const io = new Server(server, {
-      cors: corsOptions,
-      path: '/ws',
-      allowRequest: createSocketAllowRequest(),
-    })
-    server.navslidesIo = io
-    app.set('io', io)
-    setupSocketHandlers(io)
-    setupGameSocketHandlers(io)
-
-    server.listen(p, listenHost, () => {
-      const address = server.address()
-      const actualAddress =
-        typeof address === 'object' && address
-          ? `${address.address}:${address.port}`
-          : String(address)
-      logger.log(`Server running on http://${actualAddress}`)
-      resolve(server)
-    })
-  })
 }
 
 /**
@@ -651,6 +691,7 @@ function stopServer(server, options = {}) {
   const shutdown = Promise.resolve()
     .then(() => drainServerTransports(server, timeoutMs))
     .then(() => pptxImportRouter.drainDetachedImportCleanups?.({ timeoutMs }))
+    .then(() => releaseServerRasterProvider(server.navslidesRasterProvider))
     .then(releasePackageStore)
   serverShutdownPromises.set(server, shutdown)
   return shutdown

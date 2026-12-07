@@ -12,8 +12,8 @@ const {
 const {
   prepareSemanticOutputResources,
 } = require('../services/pptx-import/semantic-output-resources')
-const { chromium } = require('playwright')
 const crypto = require('crypto')
+const { getRasterProvider, loadPlaywrightChromium } = require('./server-raster-provider.js')
 const {
   canPassThroughRequest,
   installVendorRoute,
@@ -164,6 +164,18 @@ async function captureRasters(html, targets, { resolution, scale, baseUrl }) {
     const rasters = {}
     try {
       if (signal.aborted) throw signal.reason || new Error('Raster capture aborted')
+      const provider = getRasterProvider()
+      if (provider) {
+        return await provider.captureElements(html, targets, {
+          resolution,
+          scale,
+          baseUrl,
+          signal,
+          remainingMs,
+          registerCleanup,
+        })
+      }
+      const chromium = loadPlaywrightChromium()
       try {
         browser = await chromium.launch(getLaunchOptions())
       } catch (error) {

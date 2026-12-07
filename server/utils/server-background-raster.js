@@ -1,7 +1,7 @@
 const { staticRasterTargetId } = require('revealjs-shared/src/education/static-raster-targets.js')
-const { chromium } = require('playwright')
 const { generatePrintHTML, normalizePresentationNotes } = require('revealjs-shared')
 const { getServerRasters } = require('./server-raster')
+const { getRasterProvider, loadPlaywrightChromium } = require('./server-raster-provider.js')
 const { loadRasterHTML } = require('./server-raster-vendor-route.js')
 const { withRasterSlot } = require('./server-raster-pool.js')
 
@@ -46,6 +46,18 @@ async function rasterizeBackground(background, resolution, { baseUrl = '' } = {}
 
     try {
       if (signal.aborted) throw signal.reason || new Error('Background raster aborted')
+      const provider = getRasterProvider()
+      if (provider) {
+        return await provider.captureBackground(html, {
+          resolution: slideResolution,
+          scale,
+          baseUrl,
+          signal,
+          remainingMs,
+          registerCleanup,
+        })
+      }
+      const chromium = loadPlaywrightChromium()
       browser = await chromium.launch({
         headless: true,
         executablePath: process.env.NAVSLIDES_CHROMIUM_PATH || undefined,

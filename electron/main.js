@@ -1,9 +1,10 @@
-const { app, BrowserWindow, shell, dialog, Menu, session } = require('electron')
+const { app, BrowserWindow, shell, dialog, Menu, session, net } = require('electron')
 const path = require('path')
 const { isTrustedAppUrl, isTrustedPopupUrl, isExternalHttpUrl } = require('./navigation-policy')
 const { acquireSingleInstance, focusExistingWindow } = require('./single-instance')
 const { withDesktopCsp } = require('./content-security-policy')
 const { resolveQualificationProfile } = require('./qualification-profile')
+const { createElectronRasterProvider } = require('./raster-provider')
 
 const PORT = 3002
 const APP_ORIGIN = `http://127.0.0.1:${PORT}`
@@ -37,8 +38,19 @@ async function startBackend() {
   process.env.PORT = String(PORT)
 
   const serverPath = getResourcePath('server', 'index.js')
+  const vendorHelpers = require(getResourcePath('server', 'utils', 'server-raster-vendor-route.js'))
+  const { renderCurvedLineSvgToPng } = require(
+    getResourcePath('server', 'utils', 'server-curved-line-capture.js')
+  )
+  const rasterProvider = createElectronRasterProvider({
+    BrowserWindow,
+    session,
+    net,
+    vendorHelpers,
+    renderCurvedLineSvgToPng,
+  })
   const { startServer, stopServer } = require(serverPath)
-  serverInstance = await startServer(PORT, { host: '127.0.0.1' })
+  serverInstance = await startServer(PORT, { host: '127.0.0.1', rasterProvider })
   stopBackend = () => stopServer(serverInstance)
 
   console.log(`Backend started on port ${PORT}`)
