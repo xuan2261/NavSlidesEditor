@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SlideThumbnailPreview } from './slide-thumbnail-preview'
+import { sanitizeThumbnailHtml, sanitizeThumbnailSvg } from './thumbnail-markup-safety'
 import { SvgElementRenderer } from '../canvas/element-renderers/svg-element-renderer'
 import { geometryProjectionFixture } from '../../../../tests/pptx-semantic/geometry-projection-fixture'
 import { PptxSourceFontContext } from '../../contexts/pptx-source-font-context'
@@ -304,5 +305,61 @@ describe('SlideThumbnailPreview', () => {
     for (const [index, rect] of rects.entries()) {
       expect(rect.getAttribute('fill')).toBe(`url(#${ids[index]})`)
     }
+  })
+
+  it('preserves quoted local SVG url() references across thumbnails while stripping external, mismatched, and HTML style urls', () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
+      <defs>
+        <mask id="mask1"><rect width="80" height="80" fill="#fff"/></mask>
+        <clipPath id="clip1"><rect width="40" height="40"/></clipPath>
+        <linearGradient id="g1"><stop offset="0%" stop-color="#f00"/></linearGradient>
+        <linearGradient id="g2"><stop offset="0%" stop-color="#0f0"/></linearGradient>
+      </defs>
+      <rect class="quoted" mask='url("#mask1")' clip-path="url('#clip1')" style='fill: url("#g1"); stroke: url(&apos;#g2&apos;)' />
+      <rect class="upper" mask='URL( "#mask1" )' />
+    </svg>`
+
+    const sanitized = sanitizeThumbnailSvg(svg)
+    expect(sanitized).toContain('mask=')
+    expect(sanitized).toContain('clip-path=')
+    expect(sanitized).toContain('fill: url')
+    expect(sanitized).toContain('stroke: url')
+
+    const el = { id: 'qsvg', type: 'svg', x: 0, y: 0, width: 80, height: 80, content: svg }
+    const { container } = render(
+      <div>
+        <SlideThumbnailPreview slide={{ elements: [el] }} />
+        <SlideThumbnailPreview slide={{ elements: [el] }} />
+      </div>
+    )
+    const masks = [...container.querySelectorAll('svg mask')]
+    const clips = [...container.querySelectorAll('svg clipPath')]
+    const g1s = [...container.querySelectorAll('svg linearGradient[id$="-g1"]')]
+    const g2s = [...container.querySelectorAll('svg linearGradient[id$="-g2"]')]
+    const rects = [...container.querySelectorAll('svg rect[mask]')]
+    expect(masks).toHaveLength(2)
+    expect(new Set(masks.map((m) => m.getAttribute('id'))).size).toBe(2)
+    expect(rects).toHaveLength(4)
+    expect(rects[0].getAttribute('mask')).toBe(`url("#${masks[0].getAttribute('id')}")`)
+    expect(rects[0].getAttribute('clip-path')).toBe(`url('#${clips[0].getAttribute('id')}')`)
+    expect(rects[0].getAttribute('style')).toContain(`url("#${g1s[0].getAttribute('id')}")`)
+    expect(rects[0].getAttribute('style')).toContain(`url('#${g2s[0].getAttribute('id')}')`)
+    expect(rects[1].getAttribute('mask')).toBe(`url("#${masks[0].getAttribute('id')}")`)
+    expect(rects[2].getAttribute('mask')).toBe(`url("#${masks[1].getAttribute('id')}")`)
+    expect(rects[2].getAttribute('clip-path')).toBe(`url('#${clips[1].getAttribute('id')}')`)
+
+    const hostileSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+      <defs><linearGradient id="g1"/></defs>
+      <rect mask='url("https://evil.test/x.svg#a")' clip-path="url('#m1&quot;)" style='fill: url("javascript:alert(1)"); stroke: url("#g1") url("https://evil.test/x")' />
+    </svg>`
+    const cleanHostile = sanitizeThumbnailSvg(hostileSvg)
+    expect(cleanHostile).not.toBe('')
+    expect(cleanHostile).not.toContain('evil.test')
+    expect(cleanHostile).not.toContain('javascript:')
+    expect(cleanHostile).not.toContain('mask=')
+    expect(cleanHostile).not.toContain('clip-path=')
+    expect(cleanHostile).not.toContain('style=')
+
+    expect(sanitizeThumbnailHtml(`<p style="background: url('#g1')">Safe</p>`)).toBe('<p>Safe</p>')
   })
 })

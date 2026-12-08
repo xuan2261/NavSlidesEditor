@@ -362,4 +362,18 @@ describe('reveal-runtime-guards: HTML_EMBED_DECK_SCRIPT & language switcher', ()
     navDoc.querySelectorAll('#ns-lang-menu [role="menuitem"]')[2].click()
     expect(navUrls).toEqual(['https://example.local/share/1?scroll=true&lang=fr#/3/1'])
   })
+
+  it('deduplicates default en in switcher when deck.lang is omitted or invalid', () => {
+    expect(buildLanguageSwitcherHtml({ languages: ['en'] }, 'en')).toBe('')
+    expect(buildLanguageSwitcherHtml({ lang: 'bad!', languages: ['EN'] }, 'en')).toBe('')
+
+    const html = buildLanguageSwitcherHtml({ languages: ['en', 'vi'] }, 'en')
+    const dom = new JSDOM(`<!doctype html><html><body>${html}</body></html>`)
+    const { document } = dom.window
+    expect(document.querySelectorAll('#ns-lang-menu [data-lang="en"]')).toHaveLength(1)
+    expect(document.querySelectorAll('#ns-lang-menu [data-lang="vi"]')).toHaveLength(1)
+    expect(
+      document.querySelector('#ns-lang-menu [data-lang="en"]')?.getAttribute('aria-current')
+    ).toBe('true')
+  })
 })

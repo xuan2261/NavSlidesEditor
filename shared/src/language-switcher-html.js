@@ -30,7 +30,7 @@ function cleanLangTag(tag) {
 function getDeckLanguages(deck) {
   if (deckLanguagesFn) return deckLanguagesFn(deck)
   if (!deck || !Array.isArray(deck.languages)) return []
-  const source = cleanLangTag(deck.lang)
+  const source = cleanLangTag(deck.lang) || 'en'
   const seen = new Set()
   const out = []
   for (const item of deck.languages) {
