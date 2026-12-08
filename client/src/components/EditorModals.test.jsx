@@ -10,10 +10,15 @@ vi.mock('./SyncModal', () => ({ default: () => <div data-testid="m-sync" /> }))
 vi.mock('./HistoryModal', () => ({ default: () => <div data-testid="m-history" /> }))
 vi.mock('./SlideSorterView', () => ({
   default: ({ onDuplicate }) => (
-    <button data-testid="m-sorter" onClick={() => onDuplicate?.(0)}>Sorter</button>
+    <button data-testid="m-sorter" onClick={() => onDuplicate?.(0)}>
+      Sorter
+    </button>
   ),
 }))
 vi.mock('./HtmlEditorModal', () => ({ default: () => <div data-testid="m-html" /> }))
+vi.mock('./neural-net/neural-net-editor-modal', () => ({
+  default: () => <div data-testid="m-neural-net" />,
+}))
 vi.mock('./CodeEditorModal', () => ({ default: () => <div data-testid="m-code" /> }))
 vi.mock('./LatexEditorModal', () => ({ default: () => <div data-testid="m-latex" /> }))
 vi.mock('./FindReplaceBar', () => ({ default: () => <div data-testid="m-find" /> }))
@@ -26,9 +31,8 @@ vi.mock('./game-hud-overlay', () => ({
   GameHudOverlay: ({ visible }) => (visible ? <div data-testid="m-gamehud" /> : null),
 }))
 vi.mock('./game-leaderboard-overlay', () => ({
-  GameLeaderboardOverlay: ({ visible, scores }) => (
-    visible ? <div data-testid="m-gamelb" data-scores={JSON.stringify(scores)} /> : null
-  ),
+  GameLeaderboardOverlay: ({ visible, scores }) =>
+    visible ? <div data-testid="m-gamelb" data-scores={JSON.stringify(scores)} /> : null,
 }))
 vi.mock('./editor-modals-secondary', () => ({ default: () => <div data-testid="m-secondary" /> }))
 
@@ -128,6 +132,17 @@ describe('EditorModals conditional render', () => {
     expect(screen.getByTestId('m-latex')).toBeTruthy()
   })
 
+  it('renders NeuralNetEditorModal instead of HtmlEditorModal when embedKind is neural-net', () => {
+    render(
+      <EditorModals
+        {...baseProps}
+        htmlEditorState={{ embedKind: 'neural-net', elementId: null, neuralNetConfig: {} }}
+      />
+    )
+    expect(screen.getByTestId('m-neural-net')).toBeTruthy()
+    expect(screen.queryByTestId('m-html')).toBeNull()
+  })
+
   it('renders the slide sorter when viewMode is sorter', () => {
     render(<EditorModals {...baseProps} viewMode="sorter" />)
     expect(screen.getByTestId('m-sorter')).toBeTruthy()
@@ -136,14 +151,25 @@ describe('EditorModals conditional render', () => {
   it('regenerates nested element IDs when duplicating a sorter slide', () => {
     const presentation = {
       id: 'p1',
-      slides: [{
-        id: 's1',
-        elements: [{ id: 'game-1', type: 'game', gameType: 'poll' }],
-        children: [{ id: 'v1', elements: [{ id: 'game-2', type: 'game', gameType: 'matching' }] }],
-      }],
+      slides: [
+        {
+          id: 's1',
+          elements: [{ id: 'game-1', type: 'game', gameType: 'poll' }],
+          children: [
+            { id: 'v1', elements: [{ id: 'game-2', type: 'game', gameType: 'matching' }] },
+          ],
+        },
+      ],
     }
     const setPresentation = vi.fn()
-    render(<EditorModals {...baseProps} presentation={presentation} setPresentation={setPresentation} viewMode="sorter" />)
+    render(
+      <EditorModals
+        {...baseProps}
+        presentation={presentation}
+        setPresentation={setPresentation}
+        viewMode="sorter"
+      />
+    )
 
     fireEvent.click(screen.getByTestId('m-sorter'))
 

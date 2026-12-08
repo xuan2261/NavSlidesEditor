@@ -75,6 +75,7 @@ describe('Insert Advanced direct action contract', () => {
       'Image Deep-Zoom & Compare',
       'Music Notation (ABC)',
       'Research Timeline (Gantt)',
+      'Neural Network',
     ]) {
       expect(screen.getByRole('menuitem', { name: label })).toBeTruthy()
     }
@@ -87,6 +88,31 @@ describe('Insert Advanced direct action contract', () => {
       width: 640,
       height: 380,
     })
+
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'More advanced insert options' }))
+    fireEvent.mouseDown(screen.getByRole('menuitem', { name: 'Neural Network' }))
+    expect(onAddStemSimulation).toHaveBeenCalledTimes(2)
+    expect(onAddStemSimulation.mock.calls[1][0]).toMatchObject({
+      type: 'html',
+      embedKind: 'neural-net',
+    })
+  })
+
+  it('opens NeuralNetEditorModal via onOpenNeuralNetModal when provided', () => {
+    const onOpenNeuralNetModal = vi.fn()
+    const onAddStemSimulation = vi.fn()
+    render(
+      <InsertTabContent
+        onOpenNeuralNetModal={onOpenNeuralNetModal}
+        onAddStemSimulation={onAddStemSimulation}
+        pluginTypes={[]}
+      />
+    )
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'More advanced insert options' }))
+    fireEvent.mouseDown(screen.getByRole('menuitem', { name: 'Neural Network' }))
+
+    expect(onOpenNeuralNetModal).toHaveBeenCalledTimes(1)
+    expect(onAddStemSimulation).not.toHaveBeenCalled()
   })
 })
 

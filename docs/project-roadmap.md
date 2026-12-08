@@ -58,7 +58,7 @@ boundaries.
 | Parallax feature port                              | Done (font-weight, line-height, timeline element, video controls, LaTeX improvements)                                                                                                                                                            |
 | Upstream selective port                            | Done (merged 2026-05-14; copy URL context menu, typography/export consistency)                                                                                                                                                                   |
 | Local plugin runtime Phase 1                       | Done (bundled plugin discovery, sandbox canvas runtime, Animated Counter sample, export fallback)                                                                                                                                                |
-| Design-token system (themes/FX/Design Ideas)       | Done (39 token presets × 7 categories, 8 FX backgrounds, Design Ideas panel, 35-layout library)                                                                                                                                                  |
+| Design-token system (themes/FX/Design Ideas)       | Done (41 token presets × 7 categories, 8 FX backgrounds, Design Ideas panel, 35-layout library)                                                                                                                                                  |
 | Ribbon UI polish                                   | Done (contextual Format tab, RibbonBigButton hierarchy, zoom slider, view switcher)                                                                                                                                                              |
 | EditorPage hardening + vertical slides             | Done (~1101 LOC, EditorModals extracted, use-element-creation/use-export-actions/use-ai-actions hooks, vertical slides first-class)                                                                                                              |
 | Feature-coverage traceability matrix               | Done (129 editor-core capabilities, 129 PASS / 0 ALLOWED, extended domain inventory, CI warn-first gate, `[cap:<id>]` annotation convention, warn-first `depth:*` assertion-depth labels)                                                        |
@@ -292,7 +292,7 @@ Full design-system layer from `plans/260530-2219-html-ppt-skill-native-integrati
 **Delivered:**
 
 - `shared/src/design-tokens.js`: `DEFAULT_TOKENS`, `AUTO_FIELD_MAP`, `resolveAutoColor`, `tokensToCssVars`, `tokensToStyleObject`, `mergeTokens`, `presentationUsesTokens`
-- `shared/src/theme-presets.js`: 39 token presets across 7 categories
+- `shared/src/theme-presets.js`: 41 token presets across 7 categories
 - `shared/src/fx/`: 8 animated canvas FX modules + registry (`buildFxRuntimeScript`)
 - Layout library expanded to 35 layouts across 6 category modules
 - Design Ideas engine: `analyze-slide.js` + `suggest.js` + `design-ideas-panel.jsx`

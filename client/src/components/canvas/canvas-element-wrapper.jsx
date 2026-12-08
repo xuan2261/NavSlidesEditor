@@ -411,7 +411,8 @@ export default function CanvasElement({
     height: '100%',
     border: 'none',
     display: 'block',
-    pointerEvents: isSelected && !isDragging ? 'auto' : 'none',
+    pointerEvents:
+      isSelected && !isDragging && element.embedKind !== 'neural-net' ? 'auto' : 'none',
   }
   const codeBlockStyle = {
     margin: 0,
@@ -809,7 +810,13 @@ export default function CanvasElement({
                   srcDoc={srcDoc}
                   style={htmlFrameStyle}
                   sandbox="allow-scripts"
-                  title={element.embedKind === 'mermaid' ? 'Mermaid diagram preview' : 'HTML embed'}
+                  title={
+                    element.embedKind === 'neural-net'
+                      ? 'Neural network diagram'
+                      : element.embedKind === 'mermaid'
+                        ? 'Mermaid diagram preview'
+                        : 'HTML embed'
+                  }
                 />
               )
             }

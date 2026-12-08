@@ -138,7 +138,16 @@ describe('element-renderers safety behavior', () => {
         : frame.getAttribute('srcdoc')
       const wrapper = openDocument(wrappedContent, { runScripts: 'dangerously' })
       expect(wrapper.window.marker).toBeUndefined()
-      expect(wrapper.window.document.querySelector('button, script')).toBeNull()
+      if (!forPrint && htmlDependencies) {
+        expect(
+          wrapper.window.document.querySelector('button, script:not([data-ns-embed-relay="true"])')
+        ).toBeNull()
+        expect(
+          wrapper.window.document.querySelectorAll('script[data-ns-embed-relay="true"]')
+        ).toHaveLength(1)
+      } else {
+        expect(wrapper.window.document.querySelector('button, script')).toBeNull()
+      }
       const childFrame = wrapper.window.document.querySelector('iframe')
       expect(childFrame.getAttribute('sandbox').split(/\s+/)).toEqual(['allow-scripts'])
       if (htmlDependencies) {

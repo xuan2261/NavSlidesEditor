@@ -1,6 +1,7 @@
 // Vite pre-bundling-safe inline config: no require() chain, constants inlined directly
 // This avoids Vite's esbuild from timing out on large CJS modules in the require tree
 const contentSafety = require('./content-safety.js')
+const neuralNet = require('./neural-net/index.js')
 
 const TEXT_COLORS = [
   '#ffffff',
@@ -142,6 +143,7 @@ module.exports = {
   ...require('./education/browser/live-player-presenter.js'),
   ...require('./education/browser/live-player-clock.js'),
   ...require('./pptx-import-meta.js'),
+  neuralNet,
   isSafeHref: contentSafety.isSafeHref,
   isSafeMediaSrc: contentSafety.isSafeMediaSrc,
   sanitizeMediaSrc: contentSafety.sanitizeMediaSrc,

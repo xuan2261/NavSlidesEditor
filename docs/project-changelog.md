@@ -1,5 +1,14 @@
 # Project Changelog
 
+## Unreleased
+
+Synced selected features from [`jbirky/parallax-presentations`](https://github.com/jbirky/parallax-presentations) (post-`v1.2.0` / `v1.3`):
+
+- **Neural Network Diagrams (`neural-net` visual preset & editor modal):** Modular offline CommonJS engine under `shared/src/neural-net/`, `neural-net` offline preset in `interactive-visual-presets.js` (preserving `19` canonical element types), 4 views (`blocks`, `tensors`, `neurons`, `table`), box-aspect wrapping, 4-level interactive drill-down, 7 built-in templates, PyTorch codegen, i18n title rebuilds, and `NeuralNetEditorModal`.
+- **Stepped HTML embed runtime (`htmlEmbedStepMarkers` & sandbox container relay):** Emits `.fragment[data-html-step][data-html-step-at]` markers in `shared/src/htmlGenerator.js` (`html-embed-steps.js`) and opt-in container step-message relay (`embed-relay-bridge.js` via `shared/src/education/html-sandbox-policy.js`) so offline sandboxed embeds receive Reveal `window.navslides.onStep` transitions cleanly.
+- **Zero-CDN theme presets (`datum` & `latent`):** Expanded `THEME_PRESETS` from `39` to `41` (`theme-preset-catalog.js` + `theme-presets.js`) with `Datum CAD` (`corporate`, `white`) and `Latent Dark` (`developer`, `black`) using local font stacks only.
+- **MCP whole-source reads & neural-net editing:** Extended `get_presentation` (`read-tools.mjs`, `read-helpers.mjs`) with `slideId` + `includeSources`, fixed `authoringReference().designPresets` labels and exposed `neuralNetOptions`, wired `neural-net` generation in `edits.mjs` (preserving `34` registered tools), and added Python cache patterns to `.gitignore`.
+
 ## v1.19.0 (2026-12-08)
 
 Release `v1.19.0` (`2026-12-08`):

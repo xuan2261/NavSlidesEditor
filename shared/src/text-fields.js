@@ -100,6 +100,15 @@ function textFields(el) {
     case 'game':
       collectGameFields(el, out)
       break
+    case 'html':
+      if (
+        el.embedKind === 'neural-net' &&
+        el.neuralNetConfig &&
+        typeof el.neuralNetConfig === 'object'
+      ) {
+        pushField(out, ['neuralNetConfig', 'title'], 'plain', el.neuralNetConfig.title)
+      }
+      break
   }
   return out
 }

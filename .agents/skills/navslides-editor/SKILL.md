@@ -51,6 +51,7 @@ Illustrative summary request (replace `DECK_ID` with a listed presentation ID):
 
 ```bash
 npm run navslides -- get_presentation --presentation-id DECK_ID
+npm run navslides -- get_presentation --presentation-id DECK_ID --slide-id SLIDE_ID --include-sources
 ```
 
 Inspect `{ok:true,data}` or `{ok:false,error:{code,message,hint,status?}}`.

@@ -13,7 +13,7 @@ const mdFiles = (dir) =>
 // Pins the most error-prone v1.18.0 facts against doc drift. Cheap + bounded
 // (YAGNI — not a full doc-vs-code generator). Source of truth: README.md +
 // client/src/data/element-defaults.js (19 types) + shared/src/theme-presets.js
-// (39 presets / 7 categories / 12 reveal themes) +
+// (41 presets / 7 categories / 12 reveal themes) +
 // shared/src/education/game-registry.js (20 game subtypes). Charts per README:
 // bar/line/pie/doughnut/radar/polar area (NO scatter). Present shortcut is F5,
 // not bare F.

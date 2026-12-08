@@ -71,6 +71,7 @@ export default function EditorRibbon({ c }) {
       onAddHtml={c.addHtmlElement}
       onAddMermaid={c.addMermaidElement}
       onAddStemSimulation={c.addStemSimulationElement}
+      onOpenNeuralNetModal={c.openNewNeuralNetEditor}
       onInsertEducationPreset={c.onInsertEducationPreset}
       onAddSvg={(svg, targetSlideId) => {
         assertUploadTarget(targetSlideId)

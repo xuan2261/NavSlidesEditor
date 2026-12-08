@@ -120,18 +120,21 @@ navslides-editor/
 
 ## Shared Runtime
 
-| Module                                | Purpose                                                                                                                                                                          |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shared/src/htmlGenerator.js`         | Reveal.js HTML, print HTML, offline HTML, and present-mode generation                                                                                                            |
-| `shared/src/reveal-runtime-assets.js` | Reveal.js 6.0.2 version receipt and the canonical manifest for `/vendor/reveal.js/dist` core, plugin, theme, vendor, and offline assets                                          |
-| `shared/src/element-renderers.js`     | Shared element rendering helpers for export and preview                                                                                                                          |
-| `shared/src/design-tokens.js`         | Design-token resolver: `DEFAULT_TOKENS`, `AUTO_FIELD_MAP`, `resolveAutoColor`, `isTokenVar` — single source for the `'auto'` → `var(--ns-*)` mapping shared by both render paths |
-| `shared/src/theme-presets.js`         | 39 token presets (`THEME_PRESETS`) across 7 categories; `{id,label,category,tokens,revealTheme}`                                                                                 |
-| `shared/src/fx/`                      | 8 animated canvas FX modules + `index.js` registry (`getFxModule`, `listFx`, `buildFxRuntimeScript`) for the `'fx'` slide background type                                        |
-| `shared/src/slideNotes.js`            | Canonical notes normalization                                                                                                                                                    |
-| `shared/src/shapeUtils.js`            | SVG shape/path helpers                                                                                                                                                           |
-| `shared/src/presenterTools.js`        | Presenter overlay tools                                                                                                                                                          |
-| `shared/src/types/presentation.js`    | JSDoc data model used by client and server                                                                                                                                       |
+| Module                                     | Purpose                                                                                                                                                                          |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shared/src/htmlGenerator.js`              | Reveal.js HTML, print HTML, offline HTML, and present-mode generation                                                                                                            |
+| `shared/src/reveal-runtime-assets.js`      | Reveal.js 6.0.2 version receipt and the canonical manifest for `/vendor/reveal.js/dist` core, plugin, theme, vendor, and offline assets                                          |
+| `shared/src/element-renderers.js`          | Shared element rendering helpers for export and preview                                                                                                                          |
+| `shared/src/design-tokens.js`              | Design-token resolver: `DEFAULT_TOKENS`, `AUTO_FIELD_MAP`, `resolveAutoColor`, `isTokenVar` — single source for the `'auto'` → `var(--ns-*)` mapping shared by both render paths |
+| `shared/src/theme-presets.js`              | 41 token presets (`THEME_PRESETS` via `shared/src/theme-preset-catalog.js`) across 7 categories; `{id,label,category,tokens,revealTheme}`                                        |
+| `shared/src/neural-net/`                   | Offline CommonJS neural network architecture parser, layout, 4-level drill-down, PyTorch codegen, and browser runtime bundle                                                     |
+| `shared/src/interactive-visual-presets.js` | Offline interactive HTML embed preset catalog (`ray-optics`, `image-compare`, `music-notation`, `gantt-mermaid`, `neural-net`)                                                   |
+| `shared/src/html-embed-steps.js`           | Reveal `.fragment[data-html-step][data-html-step-at]` step marker emitter for stepped sandboxed HTML embeds                                                                      |
+| `shared/src/fx/`                           | 8 animated canvas FX modules + `index.js` registry (`getFxModule`, `listFx`, `buildFxRuntimeScript`) for the `'fx'` slide background type                                        |
+| `shared/src/slideNotes.js`                 | Canonical notes normalization                                                                                                                                                    |
+| `shared/src/shapeUtils.js`                 | SVG shape/path helpers                                                                                                                                                           |
+| `shared/src/presenterTools.js`             | Presenter overlay tools                                                                                                                                                          |
+| `shared/src/types/presentation.js`         | JSDoc data model used by client and server                                                                                                                                       |
 
 ### Design Tokens and Theming
 

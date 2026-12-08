@@ -1,5 +1,6 @@
 const { createPluginMessageRuntime } = require('./plugin-message-contract.js')
 const { escapeInlineScript } = require('./config-serialization.js')
+const { buildEmbedRelayScript } = require('./embed-relay-bridge.js')
 const HTML_SANDBOX = 'allow-scripts'
 const HTML_RESOURCE_KINDS = Object.freeze([
   'script',
@@ -131,7 +132,11 @@ function buildSandboxDocument(content, dependencies, options) {
   // Prepend before even malformed author documents: no source script can precede the policy.
   return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}">${content}`
 }
-function buildSandboxFrameDocument(content, dependencies, { plugin = false, ...options } = {}) {
+function buildSandboxFrameDocument(
+  content,
+  dependencies,
+  { plugin = false, embedRelay = false, ...options } = {}
+) {
   const metadata = validateHtmlDependencies(dependencies)
   const child = buildSandboxDocument(content, metadata, options)
   if (metadata?.network && !options.portable) return child
@@ -145,16 +150,22 @@ function buildSandboxFrameDocument(content, dependencies, { plugin = false, ...o
     ? ` data-html-dependencies="${attribute(JSON.stringify(metadata))}"`
     : ''
   const frame = `<iframe id="ns-sandbox-child" sandbox="${HTML_SANDBOX}" referrerpolicy="no-referrer"${declaration}`
+  let headExtra = ''
   let body
   if (plugin) {
     const script = `const frame=document.getElementById('ns-sandbox-child');const relay=(${createPluginMessageRuntime.toString()})().createPluginRelayBridge({frame,relayWindow:window});window.addEventListener('pagehide',()=>relay.destroy(),{once:true});frame.srcdoc=frame.getAttribute('data-ns-srcdoc');`
     body = `${frame} data-ns-srcdoc="${attribute(child)}"></iframe><script>${escapeInlineScript(script)}</script>`
-  } else body = `${frame} srcdoc="${attribute(child)}"></iframe>`
+  } else {
+    if (embedRelay) {
+      headExtra = `<script data-ns-embed-relay="true">${escapeInlineScript(buildEmbedRelayScript())}</script>`
+    }
+    body = `${frame} srcdoc="${attribute(child)}"></iframe>`
+  }
   const layout =
     '<style>html,body,iframe{width:100%;height:100%;margin:0;border:0;display:block;overflow:hidden;background:transparent}</style>'
   // No authored content is parsed in this container. Its frame policy constrains child self-navigation.
   return buildSandboxDocument(
-    `<html data-ns-sandbox-container><head>${layout}</head><body>${body}</body></html>`,
+    `<html data-ns-sandbox-container><head>${layout}${headExtra}</head><body>${body}</body></html>`,
     undefined,
     { portable: true }
   )

@@ -94,7 +94,9 @@ export default function MiscProperties({
     )
   }
 
-  if (t === 'html')
+  if (t === 'html') {
+    const isNeuralNet = element.embedKind === 'neural-net'
+    const isMermaid = element.embedKind === 'mermaid'
     return (
       <div className="mb-2.5">
         <button
@@ -102,11 +104,20 @@ export default function MiscProperties({
           className={`${SECONDARY_BUTTON_CLASS} mb-1.5 w-full justify-center text-xs`}
           onClick={onEditHtml}
         >
-          Edit HTML / D3 Code
+          {isNeuralNet
+            ? 'Edit Neural Network'
+            : isMermaid
+              ? 'Edit Mermaid Diagram'
+              : 'Edit HTML / D3 Code'}
         </button>
-        <p className="text-[11px] text-text-muted">Double-click element to open code editor</p>
+        <p className="text-[11px] text-text-muted">
+          {isNeuralNet
+            ? 'Double-click element to open neural network editor'
+            : 'Double-click element to open code editor'}
+        </p>
       </div>
     )
+  }
 
   if (t === 'latex')
     return (

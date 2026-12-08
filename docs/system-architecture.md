@@ -477,7 +477,10 @@ billing, and offline sandbox inlining are not part of Phase 1.
 | `transition-settings.js`         | Validated presentation/slide transition resolution shared by generation and preview                                                  |
 | `element-renderers.js`           | Shared element rendering helpers                                                                                                     |
 | `design-tokens.js`               | `'auto'` → `var(--ns-*)` resolver shared by both render paths (`DEFAULT_TOKENS`, `AUTO_FIELD_MAP`, `resolveAutoColor`, `isTokenVar`) |
-| `theme-presets.js`               | 39 token presets (`THEME_PRESETS`), 7 categories                                                                                     |
+| `theme-presets.js`               | 41 token presets (`THEME_PRESETS` via `theme-preset-catalog.js`), 7 categories                                                       |
+| `neural-net/`                    | Offline CommonJS neural network DSL parser, layout, 4-level drill-down, PyTorch codegen, and browser runtime bundle                  |
+| `interactive-visual-presets.js`  | Offline interactive HTML embed preset catalog (`ray-optics`, `image-compare`, `music-notation`, `gantt-mermaid`, `neural-net`)       |
+| `html-embed-steps.js`            | Reveal `.fragment[data-html-step][data-html-step-at]` step marker emitter for stepped sandboxed HTML embeds                          |
 | `fx/`                            | 8 canvas FX modules + registry; `buildFxRuntimeScript()` emits the inlined browser runtime                                           |
 | `slideNotes.js`                  | Canonical notes normalization helpers                                                                                                |
 | `shapeUtils.js`                  | SVG shape/path helpers                                                                                                               |

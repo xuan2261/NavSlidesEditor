@@ -4,6 +4,7 @@ import SyncModal from './SyncModal'
 import HistoryModal from './HistoryModal'
 import SlideSorterView from './SlideSorterView'
 import HtmlEditorModal from './HtmlEditorModal'
+import NeuralNetEditorModal from './neural-net/neural-net-editor-modal'
 import CodeEditorModal from './CodeEditorModal'
 import LatexEditorModal from './LatexEditorModal'
 import FindReplaceBar from './FindReplaceBar'
@@ -16,7 +17,10 @@ import { GameHudOverlay } from './game-hud-overlay'
 import { GameLeaderboardOverlay } from './game-leaderboard-overlay'
 import EditorModalsSecondary from './editor-modals-secondary'
 import { useUIStore } from '../stores/ui-store'
-import { applySorterSlideOperation, getSorterCurrentDestination } from '../utils/slide-sorter-operations'
+import {
+  applySorterSlideOperation,
+  getSorterCurrentDestination,
+} from '../utils/slide-sorter-operations'
 import projectionOperations from 'revealjs-shared/src/pptx-projection-operation.js'
 
 /**
@@ -81,8 +85,14 @@ export default function EditorModals(props) {
     const previous = previousSorterState.current
     const slides = presentation?.slides
     previousSorterState.current = { slides, index: currentSlideIndex }
-    if (viewMode !== 'sorter' || !slides?.length || !previous.slides || previous.slides === slides) return
-    const destination = getSorterCurrentDestination(previous.slides, previous.index, slides, verticalEdit)
+    if (viewMode !== 'sorter' || !slides?.length || !previous.slides || previous.slides === slides)
+      return
+    const destination = getSorterCurrentDestination(
+      previous.slides,
+      previous.index,
+      slides,
+      verticalEdit
+    )
     if (destination.index !== currentSlideIndex || destination.identityChanged) {
       navigateToSlide(destination.index, destination.child)
     }
@@ -137,7 +147,18 @@ export default function EditorModals(props) {
         />
       )}
 
-      {htmlEditorState && (
+      {htmlEditorState && htmlEditorState.embedKind === 'neural-net' && (
+        <NeuralNetEditorModal
+          initial={htmlEditorState.neuralNetConfig}
+          slideBg={htmlEditorState.slideBg}
+          aspect={htmlEditorState.aspect}
+          isNew={!htmlEditorState.elementId}
+          onSave={(model) => commitHtmlEdit({ ...htmlEditorState, neuralNetConfig: model })}
+          onClose={() => setHtmlEditorState(null)}
+        />
+      )}
+
+      {htmlEditorState && htmlEditorState.embedKind !== 'neural-net' && (
         <HtmlEditorModal
           state={htmlEditorState}
           onChange={setHtmlEditorState}
@@ -181,10 +202,17 @@ export default function EditorModals(props) {
           slide={currentSlide}
           pptxSemantic={presentation?.pptxSemantic}
           onSourceTimingOperation={(operation) => {
-            if (operation.slideId !== currentSlide?.id) throw new TypeError('Timing edit targets a different active slide')
-            const projected = projectionOperations.applyPresentationProjectionOperation(presentation, operation)
-            setPresentation(previous => previous === presentation
-              ? projected : projectionOperations.applyPresentationProjectionOperation(previous, operation))
+            if (operation.slideId !== currentSlide?.id)
+              throw new TypeError('Timing edit targets a different active slide')
+            const projected = projectionOperations.applyPresentationProjectionOperation(
+              presentation,
+              operation
+            )
+            setPresentation((previous) =>
+              previous === presentation
+                ? projected
+                : projectionOperations.applyPresentationProjectionOperation(previous, operation)
+            )
           }}
           onUpdateElement={(id, updates) => updateElement(id, updates)}
           onClose={() => setShowTimeline(false)}
@@ -197,7 +225,11 @@ export default function EditorModals(props) {
           key={`${presentation.id || 'preview'}-${currentSlide.id || currentSlideIndex}`}
           presentation={{ ...presentation, slides: [currentSlide] }}
           slideIndex={0}
-          slideLabel={currentSlide.id?.startsWith('master:') ? 'Master' : `${currentSlideIndex + 1}${verticalEdit ? `.${verticalEdit.child + 1}` : ''}`}
+          slideLabel={
+            currentSlide.id?.startsWith('master:')
+              ? 'Master'
+              : `${currentSlideIndex + 1}${verticalEdit ? `.${verticalEdit.child + 1}` : ''}`
+          }
           onClose={() => setShowAnimationPreview(false)}
         />
       )}

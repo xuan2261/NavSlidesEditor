@@ -4,6 +4,7 @@ const {
   validateImageUrl,
 } = require('./visual-presets/image-compare-preset.js')
 const { buildMusicNotationEmbed } = require('./visual-presets/music-notation-preset.js')
+const { buildNeuralNetEmbed } = require('./visual-presets/neural-net-preset.js')
 
 const GANTT_MERMAID_SOURCE = [
   'gantt',
@@ -62,6 +63,13 @@ const INTERACTIVE_VISUAL_PRESET_CATALOG = Object.freeze([
     description: 'Mermaid Gantt chart template for project phases, dependencies, and milestones.',
     build: buildGanttMermaidPreset,
   },
+  {
+    id: 'neural-net',
+    label: 'Neural Network',
+    description:
+      'Interactive offline neural network architecture diagram with Blocks, Tensors, Neurons, and Table views, 4-level zoom, step-by-step playback, and PyTorch export.',
+    build: buildNeuralNetEmbed,
+  },
 ])
 
 module.exports = {
@@ -69,6 +77,7 @@ module.exports = {
   buildImageCompareEmbed,
   buildMusicNotationEmbed,
   buildGanttMermaidPreset,
+  buildNeuralNetEmbed,
   validateImageUrl,
   INTERACTIVE_VISUAL_PRESET_CATALOG,
 }

@@ -119,6 +119,13 @@ describe('textFields', () => {
       { path: ['data', 0, 1], kind: 'plain', value: 'Score' },
     ])
   })
+
+  it('extracts neuralNetConfig.title for neural-net html embeds and ignores plain html', () => {
+    expect(textFields({ type: 'html', content: '<p>Raw</p>' })).toEqual([])
+    expect(
+      textFields({ type: 'html', embedKind: 'neural-net', neuralNetConfig: { title: 'LeNet-5' } })
+    ).toEqual([{ path: ['neuralNetConfig', 'title'], kind: 'plain', value: 'LeNet-5' }])
+  })
 })
 
 describe('slideTextFields & deckTextFields', () => {
