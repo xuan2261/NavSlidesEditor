@@ -314,4 +314,65 @@ describe('htmlGenerator i18n, RTL scoping, and runtime guards', () => {
     expect(open).toHaveBeenLastCalledWith('blob:http://localhost/i18n#/0/0', '_blank')
     expect(created[0]).toBeInstanceOf(Blob)
   })
+
+  it('clamps unconfigured lang tags to base lang on decks without deck.lang', () => {
+    let deckWithoutLang = {
+      id: 'no-lang',
+      title: 'No Lang Title',
+      languages: ['vi', 'pt_br'],
+      slides: [
+        {
+          id: 's1',
+          elements: [
+            { id: 't1', type: 'text', x: 0, y: 0, width: 200, height: 60, content: '<p>Base</p>' },
+          ],
+        },
+      ],
+    }
+    deckWithoutLang = setTranslation(
+      deckWithoutLang,
+      'vi',
+      { scope: 'element', slideId: 's1', elementId: 't1', path: ['content'] },
+      '<p>Tieng Viet</p>'
+    )
+    deckWithoutLang = setTranslation(
+      deckWithoutLang,
+      'pt-BR',
+      { scope: 'element', slideId: 's1', elementId: 't1', path: ['content'] },
+      '<p>Portugues</p>'
+    )
+
+    const badHtml = generateRevealHTML(deckWithoutLang, { lang: 'xx-abc' })
+    const badDoc = openDocument(badHtml)
+    expect(badDoc.documentElement.getAttribute('lang')).toBe('en')
+    expect(badHtml).not.toContain('xx-abc')
+    expect(
+      badDoc.querySelector('#ns-lang-menu [data-lang="en"]').getAttribute('aria-current')
+    ).toBe('true')
+
+    const unconfiguredRtlHtml = generateRevealHTML(deckWithoutLang, { lang: 'ar' })
+    expect(openDocument(unconfiguredRtlHtml).documentElement.getAttribute('lang')).toBe('en')
+    expect(unconfiguredRtlHtml).not.toContain('direction: rtl; text-align: right;')
+
+    const printHtml = generatePrintHTML(deckWithoutLang, {
+      lang: 'xx-abc',
+      autoPrint: false,
+      includePrintBar: false,
+    })
+    expect(openDocument(printHtml).documentElement.getAttribute('lang')).toBe('en')
+    expect(printHtml).not.toContain('xx-abc')
+
+    const viHtml = generateRevealHTML(deckWithoutLang, { lang: 'VI' })
+    expect(openDocument(viHtml).documentElement.getAttribute('lang')).toBe('vi')
+    expect(viHtml).toContain('Tieng Viet')
+
+    const ptHtml = generateRevealHTML(deckWithoutLang, { lang: 'pt_br' })
+    expect(openDocument(ptHtml).documentElement.getAttribute('lang')).toBe('pt-BR')
+    expect(ptHtml).toContain('Portugues')
+
+    const explicitDeck = { ...deckWithoutLang, lang: 'pt_br', languages: ['vi'] }
+    const explicitHtml = generateRevealHTML(explicitDeck, { lang: 'xx-abc' })
+    expect(openDocument(explicitHtml).documentElement.getAttribute('lang')).toBe('pt-BR')
+    expect(explicitHtml).not.toContain('xx-abc')
+  })
 })

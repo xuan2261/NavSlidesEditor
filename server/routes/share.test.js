@@ -210,4 +210,71 @@ describe('App Health, Vendor 404 Fallback, and Multilingual Share View', () => {
     expect(fallbackRes.text).toContain('lang="en"')
     expect(fallbackRes.text).toContain('Hello World')
   })
+
+  it('clamps unconfigured ?lang= on GET /share/:token when deck.lang is omitted', async () => {
+    const deckId = `share-i18n-nolang-${Date.now()}`
+    const token = `tok-nolang-${Date.now()}`
+    const { setTranslation } = await import('revealjs-shared')
+    let deck = {
+      id: deckId,
+      title: 'No Base Lang Share',
+      languages: ['vi'],
+      slides: [
+        {
+          id: 's1',
+          notes: 'Secret Note',
+          elements: [
+            {
+              id: 'e1',
+              type: 'text',
+              x: 20,
+              y: 20,
+              width: 300,
+              height: 80,
+              content: '<p>Base Content</p>',
+            },
+          ],
+        },
+      ],
+    }
+    deck = setTranslation(
+      deck,
+      'vi',
+      { scope: 'element', slideId: 's1', elementId: 'e1', path: ['content'] },
+      '<p>Noi dung VI</p>'
+    )
+
+    await storage.withPresentations((presentations) => {
+      presentations.push(deck)
+    })
+    await storage.withShareTokens((tokens) => {
+      tokens[token] = { presentationId: deckId, views: 0 }
+    })
+
+    try {
+      const badRes = await request(app).get(`/share/${token}?lang=xx-abc`)
+      expect(badRes.status).toBe(200)
+      expect(badRes.text).toContain('lang="en"')
+      expect(badRes.text).not.toContain('xx-abc')
+      expect(badRes.text).toContain('Base Content')
+      expect(badRes.text).not.toContain('<aside class="notes">')
+
+      const rtlRes = await request(app).get(`/share/${token}?lang=ar`)
+      expect(rtlRes.status).toBe(200)
+      expect(rtlRes.text).toContain('lang="en"')
+      expect(rtlRes.text).not.toContain('direction: rtl; text-align: right;')
+
+      const viRes = await request(app).get(`/share/${token}?lang=VI`)
+      expect(viRes.status).toBe(200)
+      expect(viRes.text).toContain('lang="vi"')
+      expect(viRes.text).toContain('Noi dung VI')
+    } finally {
+      await storage.withPresentations((presentations) =>
+        presentations.filter((item) => item.id !== deckId)
+      )
+      await storage.withShareTokens((tokens) => {
+        delete tokens[token]
+      })
+    }
+  })
 })

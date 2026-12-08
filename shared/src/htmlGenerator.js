@@ -73,19 +73,21 @@ const {
 } = require('./html-localize-helpers.js')
 
 function prepareDeckForOutput(sourcePresentation, options = {}) {
-  const requestedLang = cleanLang(options.lang)
+  const availableLanguages = deckLanguages(sourcePresentation)
+  const cleanRequested = cleanLang(options.lang)
+  const requestedLang =
+    cleanRequested && availableLanguages.includes(cleanRequested) ? cleanRequested : null
   const localized = requestedLang
     ? localizeDeck(sourcePresentation, requestedLang, {
         keepSourceNotes: options.keepSourceNotes === true,
       })
     : sourcePresentation
-  const activeLang =
-    cleanLang(localized?.lang) || requestedLang || cleanLang(sourcePresentation?.lang) || 'en'
+  const activeLang = cleanLang(localized?.lang) || cleanLang(sourcePresentation?.lang) || 'en'
   return {
     deck: localized,
     activeLang,
     rtl: isRtl(activeLang),
-    hasTargetLanguages: deckLanguages(sourcePresentation).length > 0,
+    hasTargetLanguages: availableLanguages.length > 0,
   }
 }
 

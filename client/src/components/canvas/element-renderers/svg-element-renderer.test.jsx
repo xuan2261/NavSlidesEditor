@@ -90,4 +90,17 @@ describe('SVG unique ID scoping', () => {
     expect(container.innerHTML).toContain('id="thumb-r0-el-a-c1"')
     expect(container.innerHTML).not.toContain('canvas-')
   })
+
+  it('preserves scoped mask and style fill url("#...") across sanitizeSvgContent XMLSerializer', () => {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg"><defs><mask id="mask1"><rect width="10" height="10"/></mask><linearGradient id="g1"><stop offset="0%" stop-color="#f00"/></linearGradient></defs><rect width="10" height="10" mask=\'url("#mask1")\' style=\'fill: url("#g1")\'/></svg>'
+    const { container } = render(
+      <SvgElementRenderer element={{ id: 'el-dq', type: 'svg', content: svg }} />
+    )
+    expect(container.querySelector('mask').getAttribute('id')).toBe('canvas-el-dq-mask1')
+    expect(container.querySelector('linearGradient').getAttribute('id')).toBe('canvas-el-dq-g1')
+    const rect = container.querySelector('rect[mask]')
+    expect(rect.getAttribute('mask')).toBe('url("#canvas-el-dq-mask1")')
+    expect(rect.getAttribute('style')).toContain('canvas-el-dq-g1')
+  })
 })

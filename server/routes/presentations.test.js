@@ -2446,4 +2446,57 @@ describe('Legacy fixture compatibility (I-002)', () => {
       await request(app).delete(`/api/presentations/${id}/permanent`)
     }
   })
+
+  it('clamps unconfigured ?lang= on GET /:id/present when deck.lang is omitted', async () => {
+    const { setTranslation } = require('revealjs-shared')
+    let payload = {
+      title: 'Present No Base Lang',
+      languages: ['vi'],
+      slides: [
+        {
+          id: 's1',
+          elements: [
+            {
+              id: 'e1',
+              type: 'text',
+              x: 20,
+              y: 20,
+              width: 300,
+              height: 80,
+              content: '<p>Default English Text</p>',
+            },
+          ],
+        },
+      ],
+    }
+    payload = setTranslation(
+      payload,
+      'vi',
+      { scope: 'element', slideId: 's1', elementId: 'e1', path: ['content'] },
+      '<p>Van ban tieng Viet</p>'
+    )
+    const createRes = await request(app).post('/api/presentations').send(payload)
+    expect(createRes.status).toBe(201)
+    const id = createRes.body.id
+
+    try {
+      const badRes = await request(app).get(`/api/presentations/${id}/present?lang=xx-abc`)
+      expect(badRes.status).toBe(200)
+      expect(badRes.text).toContain('lang="en"')
+      expect(badRes.text).not.toContain('xx-abc')
+      expect(badRes.text).toContain('Default English Text')
+
+      const rtlRes = await request(app).get(`/api/presentations/${id}/present?lang=ar`)
+      expect(rtlRes.status).toBe(200)
+      expect(rtlRes.text).toContain('lang="en"')
+      expect(rtlRes.text).not.toContain('direction: rtl; text-align: right;')
+
+      const viRes = await request(app).get(`/api/presentations/${id}/present?lang=VI`)
+      expect(viRes.status).toBe(200)
+      expect(viRes.text).toContain('lang="vi"')
+      expect(viRes.text).toContain('Van ban tieng Viet')
+    } finally {
+      await request(app).delete(`/api/presentations/${id}/permanent`)
+    }
+  })
 })
