@@ -3,14 +3,25 @@ const QUOTE_HASH_RE = /(&quot;|&#0*34;|&#x0*22;|&apos;|&#0*39;|&#x0*27;|['"])#/i
 const NON_DELIM_RE = /[^)'"\s]+/y
 const WS_RE = /\s*/y
 
-function containsIgnoreCase(s, needleLower, from, to) {
-  const len = needleLower.length
-  const f = needleLower.charCodeAt(0)
-  const up = f >= 97 && f <= 122 ? f - 32 : f
-  for (let i = from; i <= to - len; i++) {
-    const c = s.charCodeAt(i)
-    if (c !== f && c !== up) continue
-    if (s.slice(i, i + len).toLowerCase() === needleLower) return true
+const fold = (c) => (c >= 65 && c <= 90 ? c + 32 : c)
+
+function equalsIgnoreCaseAt(s, start, needle) {
+  for (let i = 0; i < needle.length; i++)
+    if (fold(s.charCodeAt(start + i)) !== fold(needle.charCodeAt(i))) return false
+  return true
+}
+
+function containsIgnoreCase(s, needle, from, to) {
+  // Entity quotes start with '&' (38) and contain no '&' in 1..len-1, so i += j is strictly O(n).
+  for (let i = from, len = needle.length, limit = to - len; i <= limit;) {
+    if (s.charCodeAt(i) !== 38) {
+      i++
+      continue
+    }
+    let j = 1
+    while (j < len && fold(s.charCodeAt(i + j)) === fold(needle.charCodeAt(j))) j++
+    if (j === len) return true
+    i += j
   }
   return false
 }
@@ -47,10 +58,9 @@ function replaceUrlFragments(source, idMap) {
       return { q, idStart, idEnd: cachedStopIdx, afterIdx: closeIdx + 1 }
     }
     if (source.charCodeAt(cachedEndWs) !== 41 || cachedStopIdx - idStart <= q.length) return null
-    const qLower = q.toLowerCase()
     const quotePos = cachedStopIdx - q.length
-    if (source.slice(quotePos, cachedStopIdx).toLowerCase() !== qLower) return null
-    if (containsIgnoreCase(source, qLower, idStart, quotePos)) return null
+    if (!equalsIgnoreCaseAt(source, quotePos, q)) return null
+    if (containsIgnoreCase(source, q, idStart, quotePos)) return null
     return { q, idStart, idEnd: quotePos, afterIdx: cachedEndWs + 1 }
   }
 

@@ -362,4 +362,48 @@ describe('SlideThumbnailPreview', () => {
 
     expect(sanitizeThumbnailHtml(`<p style="background: url('#g1')">Safe</p>`)).toBe('<p>Safe</p>')
   })
+
+  it('fails closed on CSS comments and CSS4 image/src/-moz-element functions in thumbnails while preserving valid local SVG paint', () => {
+    for (const style of [
+      'background: u/**/rl("https://evil.test/x")',
+      'background: url/**/("https://evil.test/x")',
+      'background: ex/**/pression(alert(1))',
+      'color: red /*;*/; background: url("https://evil.test/x")',
+      'color: /*; background: red',
+      'background: image("https://evil.test/x")',
+      'background: src("https://evil.test/x")',
+      'background: -moz-element(#x)',
+      'background: -webkit-image-set(url("https://evil.test/x") 1x)',
+    ]) {
+      expect(sanitizeThumbnailHtml(`<p style='${style}'>Safe</p>`)).toBe('<p>Safe</p>')
+    }
+    expect(
+      sanitizeThumbnailHtml(
+        '<p style="color: #112233; background: linear-gradient(#111, #222)">Safe</p>'
+      )
+    ).toBe('<p style="color: #112233; background: linear-gradient(#111, #222)">Safe</p>')
+
+    for (const attrs of [
+      'style=\'fill: u/**/rl("#a")\'',
+      'style=\'fill: u/**/rl("https://evil.test/x")\'',
+      'style=\'fill: image("https://evil.test/x")\'',
+      'style=\'fill: src("https://evil.test/x")\'',
+      "style='fill: -moz-element(#x)'",
+      'style=\'fill: url("#g1") /*;*/; stroke: url("#g2")\'',
+      'fill=\'u/**/rl("https://evil.test/x")\'',
+      'fill=\'image("https://evil.test/x")\'',
+      'fill=\'src("https://evil.test/x")\'',
+      "fill='-moz-element(#x)'",
+    ]) {
+      expect(
+        sanitizeThumbnailSvg(`<svg xmlns="http://www.w3.org/2000/svg"><rect ${attrs}/></svg>`)
+      ).toBe('<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>')
+    }
+
+    const valid = sanitizeThumbnailSvg(
+      '<svg xmlns="http://www.w3.org/2000/svg"><defs><mask id="mask1"/><clipPath id="clip1"/></defs><rect mask=\'url("#mask1")\' clip-path="url(\'#clip1\')"/></svg>'
+    )
+    expect(valid).toContain('mask="url(&quot;#mask1&quot;)"')
+    expect(valid).toContain('clip-path="url(\'#clip1\')"')
+  })
 })
