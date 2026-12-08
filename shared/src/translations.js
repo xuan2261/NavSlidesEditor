@@ -1,6 +1,7 @@
 const { cleanLang } = require('./deck-lang.js')
 const { textFields, slideTextFields, deckTextFields, setAtPath } = require('./text-fields.js')
 const { sanitizeRichTextHtml } = require('./content-safety.js')
+const { rebuildLocalizedNeuralNet } = require('./visual-presets/neural-net-preset.js')
 
 const UNSAFE = new Set(['__proto__', 'constructor', 'prototype'])
 const isObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v))
@@ -71,7 +72,7 @@ function localizeSlide(slide, code, keepNotes) {
     if (isObj(st._box))
       for (const k of ['x', 'y', 'width', 'height'])
         if (Number.isFinite(st._box[k])) out = { ...out, [k]: st._box[k] }
-    return out
+    return out !== el ? rebuildLocalizedNeuralNet(out) : out
   })
   if (els !== slide.elements) next = { ...next, elements: els }
   const children = mapChanged(slide.children, (c) => localizeSlide(c, code, keepNotes))

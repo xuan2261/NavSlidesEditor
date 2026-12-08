@@ -36,7 +36,7 @@ The workspace list is owned by [`package.json`](https://github.com/xuan2261/NavS
 
 - `htmlGenerator.js` + `element-renderers.js` — JSON → reveal.js HTML
 - `shapeUtils.js`, `presenterTools.js`, `content-safety.js`, and `shared-*` color/text/PPTX helpers
-- `theme-presets.js` — the 12 `SUPPORTED_REVEAL_THEMES` and 39 design presets; `fx/` — the 8 animated backgrounds
+- `theme-presets.js` — the 12 `SUPPORTED_REVEAL_THEMES` and 41 design presets; `fx/` — the 8 animated backgrounds
 - `education/game-registry.js` — the canonical registry of **20 game subtypes** (including `duel-quiz`)
 
 ## The `shared` symlink

@@ -85,7 +85,7 @@ Existing tools (Google Slides, PowerPoint) require cloud accounts or lack develo
 
 - 12 reveal.js base themes (black, white, league, beige, sky, night, serif, simple, solarized, blood, moon, dracula)
 - 6 transitions: none, fade, slide, convex, concave, zoom
-- **39 token-based design presets** across 7 categories (minimal×5, editorial×5, developer×7, corporate×6, creative×8, earthy×4, bold×4) — surfaced in the Design ribbon ThemeGallery with live-switch and "Apply to all" as one undoable step
+- **41 token-based design presets** across 7 categories (minimal×5, editorial×5, developer×8, corporate×7, creative×8, earthy×4, bold×4) — surfaced in the Design ribbon ThemeGallery with live-switch and "Apply to all" as one undoable step
 - **8 animated canvas FX backgrounds** (gradient-blob, starfield, matrix-rain, constellation, particle-burst, knowledge-graph, orbit-ring, sparkle-trail) for `type: 'fx'` slide backgrounds; honors `prefers-reduced-motion`
 - **Design Ideas panel** — heuristic layout + theme suggestions (no AI), toggled from the View ribbon
 - Design ribbon: Themes, Background (color/gradient/image/fx/none), Slide Size, Footer, Navigation sections
@@ -167,7 +167,7 @@ Existing tools (Google Slides, PowerPoint) require cloud accounts or lack develo
 - ✅ ErrorBoundary for crash recovery
 - ✅ DOMPurify + MIME validation + rate limiting
 - ✅ Design-token system (`shared/src/design-tokens.js`): `'auto'` sentinel → `var(--ns-*)`, shared by both render paths
-- ✅ 39 token presets (`shared/src/theme-presets.js`) across 7 categories
+- ✅ 41 token presets (`shared/src/theme-presets.js`) across 7 categories
 - ✅ 8 animated FX backgrounds (`shared/src/fx/`) with inlined browser runtime
 - ✅ 35-layout library split into 6 category modules under `client/src/data/slide-templates/`
 - ✅ Vertical (child) slides first-class via `active-slide-mapper.js`

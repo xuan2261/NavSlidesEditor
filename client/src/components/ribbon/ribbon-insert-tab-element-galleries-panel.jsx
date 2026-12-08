@@ -35,6 +35,7 @@ import {
   Library,
   Eye,
   CalendarRange,
+  Network,
 } from 'lucide-react'
 import * as shared from 'revealjs-shared'
 import RibbonSection from './ribbon-section'
@@ -58,6 +59,7 @@ const INTERACTIVE_PRESET_ICONS = {
   'image-compare': ImageIcon,
   'music-notation': Music,
   'gantt-mermaid': CalendarRange,
+  'neural-net': Network,
 }
 
 const SHAPE_GROUPS = {
@@ -375,6 +377,7 @@ export default function InsertTabContent({
   onAddMermaid,
   onAddStemSimulation,
   onInsertEmbedHtml,
+  onOpenNeuralNetModal,
   onInsertEducationPreset,
   onLibraryVisibilityChange,
   onAddSvg,
@@ -407,6 +410,10 @@ export default function InsertTabContent({
   const advancedLauncherRef = useRef(null)
 
   const handleInsertVisualPreset = (preset) => {
+    if (preset?.id === 'neural-net' && onOpenNeuralNetModal) {
+      onOpenNeuralNetModal()
+      return
+    }
     const built = typeof preset?.build === 'function' ? preset.build() : preset
     if (!built) return
     if (onInsertEmbedHtml) onInsertEmbedHtml(built)

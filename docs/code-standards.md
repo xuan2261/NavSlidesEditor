@@ -434,7 +434,7 @@ Slide backgrounds support `type: 'fx'` with shape `{ name, params, fallbackColor
 
 ### Theme Presets
 
-`shared/src/theme-presets.js` exports `THEME_PRESETS` (39 presets) and `getThemePreset(id)`. Each preset: `{ id, label, category, revealTheme, tokens }`. All re-exported via `revealjs-shared` package (`import { THEME_PRESETS, getFxModule, tokensToCssVars } from 'revealjs-shared'`).
+`shared/src/theme-presets.js` exports `THEME_PRESETS` (41 presets) and `getThemePreset(id)`. Each preset: `{ id, label, category, revealTheme, tokens }`. All re-exported via `revealjs-shared` package (`import { THEME_PRESETS, getFxModule, tokensToCssVars } from 'revealjs-shared'`).
 
 ## Feature-Coverage Matrix
 

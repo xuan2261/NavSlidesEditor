@@ -311,19 +311,19 @@ NavSlides Editor uses a token-based design system defined in `shared/src/design-
 
 Element color fields may be set to `'auto'`. At render time `resolveAutoColor(elementType, field)` (via `resolveColorField(value, elementType, field)`) maps `'auto'` → `var(--ns-<token>)`. Both the shared string renderers and the React canvas import the same resolver from `revealjs-shared` so the mapping never diverges. SVG paints must use the `style` attribute (not SVG presentation attributes) for token vars.
 
-### Theme Presets (39)
+### Theme Presets (41)
 
-`shared/src/theme-presets.js` exports `THEME_PRESETS` (39 presets) and `getThemePreset(id)`. Each preset: `{ id, label, category, revealTheme, tokens }`.
+`shared/src/theme-presets.js` exports `THEME_PRESETS` (41 presets) and `getThemePreset(id)`. Each preset: `{ id, label, category, revealTheme, tokens }`.
 
-| Category  | Count | Examples                         |
-| --------- | ----- | -------------------------------- |
-| minimal   | 5     | minimal-dark, minimal-light      |
-| editorial | 5     | editorial-serif, editorial-mono  |
-| developer | 7     | dev-dark, dev-terminal           |
-| corporate | 6     | corporate-blue, corporate-slate  |
-| creative  | 8     | creative-gradient, creative-neon |
-| earthy    | 4     | earthy-warm, earthy-forest       |
-| bold      | 4     | bold-contrast, bold-vivid        |
+| Category  | Count | Examples                               |
+| --------- | ----- | -------------------------------------- |
+| minimal   | 5     | minimal-dark, minimal-light            |
+| editorial | 5     | editorial-serif, editorial-mono        |
+| developer | 8     | dev-dark, dev-terminal, latent         |
+| corporate | 7     | corporate-blue, corporate-slate, datum |
+| creative  | 8     | creative-gradient, creative-neon       |
+| earthy    | 4     | earthy-warm, earthy-forest             |
+| bold      | 4     | bold-contrast, bold-vivid              |
 
 Surfaced in the Design ribbon ThemeGallery with live-switch and "Apply to all" as one undoable step. New decks seed tokens from the selected preset.
 
@@ -346,8 +346,8 @@ Slide backgrounds support `type: 'fx'` with shape `{ name, params, fallbackColor
 
 ---
 
-## Preset Themes (39)
+## Preset Themes (41)
 
-Applied from the Design ribbon ThemeGallery or `HomePage` new-deck flow. Each preset sets `presentation.designTokens` (colors, fonts, radius, spacingScale) and a `revealTheme`. The 39 presets span 7 categories — see the Design Tokens section above for the full category breakdown.
+Applied from the Design ribbon ThemeGallery or `HomePage` new-deck flow. Each preset sets `presentation.designTokens` (colors, fonts, radius, spacingScale) and a `revealTheme`. The 41 presets span 7 categories — see the Design Tokens section above for the full category breakdown.
 
 Applying a preset overwrites the presentation's `designTokens` and `revealTheme`. Element color fields set to `'auto'` automatically reflect the new token values at render time without requiring per-element edits.

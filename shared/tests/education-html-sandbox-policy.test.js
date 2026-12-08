@@ -93,4 +93,21 @@ describe('authored HTML dependency capabilities', () => {
       buildSandboxCsp({ ...local, network: true, resources: [{ url: '/x', kind: 'script' }] })
     ).toThrow(/base/i)
   })
+  it('injects a single data-ns-embed-relay head script only when embedRelay is opted in and blocks breakout', () => {
+    const content = '</iframe><button>Count</button><script>window.marker="child"</script>'
+    const outer = new JSDOM(buildSandboxFrameDocument(content, local, { embedRelay: true }), {
+      runScripts: 'dangerously',
+    })
+    expect(outer.window.marker).toBeUndefined()
+    expect(outer.window.document.querySelector('button')).toBeNull()
+    expect(
+      outer.window.document.querySelectorAll('head script[data-ns-embed-relay="true"]')
+    ).toHaveLength(1)
+    expect(
+      outer.window.document.querySelector('script:not([data-ns-embed-relay="true"])')
+    ).toBeNull()
+    const frame = outer.window.document.querySelector('#ns-sandbox-child')
+    expect(frame.hasAttribute('srcdoc')).toBe(true)
+    outer.window.close()
+  })
 })

@@ -7,6 +7,11 @@ import { sanitizeSvgContent } from '../utils/content-safety'
 import { findTechnicalSymbol } from '../data/technical-symbol-packs'
 import { validateHtmlDependencies } from 'revealjs-shared/src/education/html-sandbox-policy.js'
 import { showError } from '../utils/app-feedback'
+import {
+  buildEditNeuralNetEditorState,
+  buildNewNeuralNetEditorState,
+  commitNeuralNetEditorState,
+} from '../components/neural-net/neural-net-element-helper'
 
 const DEFAULT_HTML = `<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <style>* { box-sizing: border-box; margin: 0; } body { background: transparent; overflow: hidden; }</style>
@@ -53,6 +58,7 @@ export function buildMermaidEmbedContent(source) {
 export function useElementCreation({
   mapActiveSlide,
   getActiveSlide,
+  presentation,
   setPresentation,
   setSelectedElementIds,
   updateElement,
@@ -294,11 +300,20 @@ export function useElementCreation({
     [insertEmbedHtml]
   )
 
+  const openNewNeuralNetEditor = useCallback(() => {
+    if (getActiveSlide()?.locked) return
+    setHtmlEditorState(buildNewNeuralNetEditorState(getActiveSlide(), presentation))
+  }, [getActiveSlide, presentation, setHtmlEditorState])
+
   const openHtmlEditor = useCallback(
     (elementId) => {
       const element = getActiveSlide()?.elements?.find((el) => el.id === elementId)
       if (!element || element.type !== 'html') return
       if (getActiveSlide()?.locked || element.locked) return
+      if (element.embedKind === 'neural-net') {
+        setHtmlEditorState(buildEditNeuralNetEditorState(element, getActiveSlide(), presentation))
+        return
+      }
       if (element.embedKind === 'mermaid') {
         setHtmlEditorState({
           elementId,
@@ -317,13 +332,23 @@ export function useElementCreation({
         sourceMetadata: element.sourceMetadata,
       })
     },
-    [getActiveSlide, setHtmlEditorState]
+    [getActiveSlide, presentation, setHtmlEditorState]
   )
 
   const commitHtmlEdit = useCallback(
     (nextState = htmlEditorState) => {
       if (!nextState) return
       try {
+        if (nextState.embedKind === 'neural-net') {
+          commitNeuralNetEditorState(nextState, {
+            getActiveSlide,
+            presentation,
+            addElement,
+            updateElement,
+          })
+          setHtmlEditorState(null)
+          return
+        }
         const original = getActiveSlide()?.elements?.find(
           (element) => element.id === nextState.elementId
         )
@@ -345,7 +370,7 @@ export function useElementCreation({
         showError(`HTML changes could not be applied: ${error.message}`)
       }
     },
-    [htmlEditorState, getActiveSlide, updateElement, setHtmlEditorState]
+    [htmlEditorState, getActiveSlide, presentation, addElement, updateElement, setHtmlEditorState]
   )
 
   const addCodeElement = useCallback(() => {
@@ -518,6 +543,7 @@ export function useElementCreation({
     addHtmlElement,
     addMermaidElement,
     addStemSimulationElement,
+    openNewNeuralNetEditor,
     openHtmlEditor,
     commitHtmlEdit,
     addCodeElement,

@@ -2,62 +2,23 @@ import { z } from 'zod'
 import shared from 'revealjs-shared'
 import { ELEMENT_DEFAULTS, DEFAULT_POSITIONS } from '../../client/src/data/element-defaults.js'
 import { tool, id, page, paginate } from './contracts.mjs'
+import { summarize, resolvePresentationRead } from './read-helpers.mjs'
 
-const strip = (value) =>
-  String(value || '')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-export function summarize(presentation, api) {
-  const slides = presentation.slides || []
-  const lang = shared.cleanLang(presentation.lang) || 'en'
-  const languages = shared.deckLanguages(presentation)
-  const shareLang = shared.cleanLang(presentation.shareLang) || null
-  const translationStatus = languages.length
-    ? Object.fromEntries(
-        languages.map((code) => [code, shared.translationStatus(presentation, code)])
-      )
-    : undefined
-  return {
-    id: presentation.id,
-    title: presentation.title,
-    theme: presentation.theme,
-    transition: presentation.transition,
-    lang,
-    languages,
-    ...(shareLang ? { shareLang } : {}),
-    ...(translationStatus ? { translationStatus } : {}),
-    slideCount: slides.length,
-    updatedAt: presentation.updatedAt,
-    ...(presentation.aggregateGeneration
-      ? { aggregateGeneration: presentation.aggregateGeneration }
-      : {}),
-    editorUrl: `${api.baseUrl}/editor/${presentation.id}`,
-    presentUrl: `${api.baseUrl}/api/presentations/${presentation.id}/present`,
-    slides: slides.map((s, index) => ({
-      id: s.id,
-      number: index + 1,
-      title: strip(s.elements?.find((e) => e.type === 'text')?.content).slice(0, 120),
-      childCount: s.children?.length || 0,
-      elements: (s.elements || []).map((e) => ({
-        id: e.id,
-        type: e.type,
-        x: e.x,
-        y: e.y,
-        width: e.width,
-        height: e.height,
-        text: strip(e.content || e.text).slice(0, 160),
-      })),
-    })),
-  }
-}
+export { summarize }
 
 export function authoringReference() {
   return {
     canvas: { width: 960, height: 540, unit: 'pixels', origin: 'top-left' },
     revealThemes: shared.SUPPORTED_REVEAL_THEMES,
     transitions: shared.TRANSITION_TYPES,
-    designPresets: shared.THEME_PRESETS.map((p) => ({ id: p.id, name: p.name, tokens: p.tokens })),
+    designPresets: shared.THEME_PRESETS.map((p) => ({
+      id: p.id,
+      name: p.label,
+      label: p.label,
+      category: p.category,
+      revealTheme: p.revealTheme,
+      tokens: p.tokens,
+    })),
     elementTypes: Object.keys(ELEMENT_DEFAULTS),
     elementDefaults: ELEMENT_DEFAULTS,
     defaultPositions: DEFAULT_POSITIONS,
@@ -80,8 +41,18 @@ export function authoringReference() {
       axisTitles: ['category', 'value'],
       palette: shared.CHART_PALETTE,
     },
+    neuralNetOptions: {
+      views: shared.neuralNet.VIEWS,
+      flows: shared.neuralNet.FLOWS,
+      templates: shared.neuralNet.TEMPLATES.map((t) => ({
+        key: t.key,
+        name: t.name,
+        view: t.view,
+        dir: t.dir,
+      })),
+    },
     notes:
-      'presentation.theme takes a Reveal theme; design presets are tokens, not theme IDs. edit_presentation uses slide IDs, not indices; indices in preview_slide/preview_deck are 1-based. Use check_deck for layout/CJK-wrap/translation verification and list_languages/get_translatable/set_translations for multilingual decks. Package-backed decks use generation fences; other decks are last-writer-wins. Do not concurrently edit in the UI.',
+      'presentation.theme takes a Reveal theme; design presets are tokens, not theme IDs. edit_presentation uses slide IDs, not indices; indices in preview_slide/preview_deck are 1-based. get_presentation accepts slideId and includeSources for unclipped source reads; add_element/update_element with embedKind="neural-net" compiles offline zero-CDN diagrams automatically. Use check_deck for layout/CJK-wrap/translation verification and list_languages/get_translatable/set_translations for multilingual decks. Package-backed decks use generation fences; other decks are last-writer-wins. Do not concurrently edit in the UI.',
   }
 }
 
@@ -122,11 +93,16 @@ export const readTools = [
   ),
   tool(
     'get_presentation',
-    'Read slide/element IDs and short text outlines. detailed=true returns the editor JSON; use before editing. URLs use the backend port (dev editor also available on port 5173).',
-    { presentationId: id, detailed: z.boolean().default(false) },
+    'Read slide/element IDs and short text outlines (or unclipped source fields via includeSources=true, optionally filtered by slideId). detailed=true returns the editor JSON; use before editing. URLs use the backend port (dev editor also available on port 5173).',
+    {
+      presentationId: id,
+      slideId: id.optional(),
+      detailed: z.boolean().default(false),
+      includeSources: z.boolean().default(false),
+    },
     async (args, api, signal) => {
       const deck = await api.request(`/api/presentations/${args.presentationId}`, { signal })
-      return args.detailed ? deck : summarize(deck, api)
+      return resolvePresentationRead(deck, args, api)
     },
     { readOnly: true }
   ),

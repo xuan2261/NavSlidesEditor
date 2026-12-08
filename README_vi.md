@@ -178,7 +178,7 @@ NavSlides Editor có đúng **19 loại phần tử chuẩn** trong [`ELEMENT_DE
 3. `shape` — 15 hình khối vector thuộc 4 nhóm (Hình học, Điều hướng, Tự nhiên, 3D) tùy chỉnh tô/viền/độ mờ/bo góc
 4. `code` — tô sáng cú pháp với 10 theme và 24 ngôn ngữ, hỗ trợ bo góc và chế độ Walkthrough
 5. `latex` — khối toán LaTeX và sơ đồ TikZ qua KaTeX + TikZJax kèm modal chia đôi xem trước trực tiếp
-6. `html` — nhúng HTML/CSS/JS hoặc D3 cô lập trong iframe sandbox
+6. `html` — nhúng HTML/CSS/JS hoặc D3 cô lập trong iframe sandbox (gồm các preset tương tác offline như Ray Optics, Image Compare, Music Notation, Gantt Mermaid và sơ đồ Neural Network)
 7. `markdown` — soạn Markdown và render thành HTML định dạng sẵn
 8. `chart` — 6 loại biểu đồ Chart.js (`bar`, `line`, `pie`, `doughnut`, `radar`, `polar area`) chỉnh sửa ngay trong Properties
 9. `video` — phát qua URL hoặc tải lên với cắt đầu/cuối, tốc độ phát, phụ đề/track trợ năng
@@ -219,7 +219,7 @@ AI copywriter (viết lại nội dung slide), AI outline generator (tạo dàn 
 ### Giao diện (Themes & Templates)
 
 - **12 theme nền reveal.js** (`black`, `white`, `league`, `beige`, `sky`, `night`, `serif`, `simple`, `solarized`, `blood`, `moon`, `dracula`) và **6 chuyển cảnh** (`none`, `fade`, `slide`, `convex`, `concave`, `zoom`)
-- **39 preset thiết kế dựa trên token** thuộc 7 nhóm (`minimal`, `editorial`, `developer`, `corporate`, `creative`, `earthy`, `bold`) trong ThemeGallery hỗ trợ xem live và áp dụng toàn bộ chỉ một bước undo
+- **41 preset thiết kế dựa trên token** thuộc 7 nhóm (`minimal`, `editorial`, `developer`, `corporate`, `creative`, `earthy`, `bold` — gồm `Datum CAD` và `Latent Dark`) trong ThemeGallery hỗ trợ xem live và áp dụng toàn bộ chỉ một bước undo
 - **8 nền canvas FX động** (`gradient-blob`, `starfield`, `matrix-rain`, `constellation`, `particle-burst`, `knowledge-graph`, `orbit-ring`, `sparkle-trail`)
 - **Design Ideas panel** (gợi ý bố cục + theme bằng heuristic, không dùng AI), mẫu người dùng tự lưu và giao diện Editor Sáng/Tối
 

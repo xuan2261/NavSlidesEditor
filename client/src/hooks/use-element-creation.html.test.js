@@ -82,4 +82,53 @@ describe('HTML Apply persisted metadata transaction', () => {
     expect(session.state().htmlDependencies).toEqual(local)
     expect(session.writes()).toBe(1)
   })
+
+  it('creates, reopens, and edits neural-net embeds while preserving existing width and height', () => {
+    const session = editor({
+      id: 'nn-1',
+      type: 'html',
+      embedKind: 'neural-net',
+      width: 900,
+      height: 170,
+      content: '<html></html>',
+      neuralNetConfig: { spec: 'input 4\nlinear 2', view: 'blocks', steps: [] },
+    })
+
+    act(() => session.hook.result.current.openNewNeuralNetEditor())
+    session.hook.rerender()
+    expect(session.state().embedKind).toBe('neural-net')
+    expect(session.state().elementId).toBeNull()
+
+    act(() =>
+      session.hook.result.current.commitHtmlEdit({
+        ...session.state(),
+        neuralNetConfig: {
+          ...session.state().neuralNetConfig,
+          steps: [{ build: true }],
+          stepStart: 3,
+        },
+      })
+    )
+    const created = session.deck().slides[0].elements[1]
+    expect(created.embedKind).toBe('neural-net')
+    expect(created.stepStart).toBe(3)
+    expect(created.steps).toBeGreaterThan(0)
+    expect(created.content).toContain('pxnn')
+
+    session.reopen()
+    expect(session.state().embedKind).toBe('neural-net')
+    expect(session.state().aspect).toBe(5.29)
+
+    act(() =>
+      session.hook.result.current.commitHtmlEdit({
+        ...session.state(),
+        neuralNetConfig: { ...session.state().neuralNetConfig, title: 'Updated Net' },
+      })
+    )
+    const updated = session.deck().slides[0].elements[0]
+    expect(updated.width).toBe(900)
+    expect(updated.height).toBe(170)
+    expect(updated.neuralNetConfig.title).toBe('Updated Net')
+    expect(updated.content).toContain('Updated Net')
+  })
 })

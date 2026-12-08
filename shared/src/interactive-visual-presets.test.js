@@ -10,6 +10,7 @@ const {
   buildImageCompareEmbed,
   buildMusicNotationEmbed,
   buildGanttMermaidPreset,
+  buildNeuralNetEmbed,
   INTERACTIVE_VISUAL_PRESET_CATALOG,
 } = presets
 const { validateImageUrl } = imageComparePreset
@@ -38,6 +39,7 @@ describe('interactive visual presets metadata & offline safety', () => {
       buildImageCompareEmbed,
       () => buildImageCompareEmbed({ mode: 'compare' }),
       buildMusicNotationEmbed,
+      buildNeuralNetEmbed,
     ]
     for (const make of builders) {
       const el = make()
@@ -90,6 +92,7 @@ describe('interactive visual presets metadata & offline safety', () => {
       'image-compare',
       'music-notation',
       'gantt-mermaid',
+      'neural-net',
     ])
     for (const entry of INTERACTIVE_VISUAL_PRESET_CATALOG) {
       expect(typeof entry.label).toBe('string')

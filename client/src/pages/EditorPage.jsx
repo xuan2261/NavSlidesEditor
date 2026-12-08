@@ -359,6 +359,7 @@ export default function EditorPage({ presentationId, isTemplate = false, onGoHom
     addHtmlElement,
     addMermaidElement,
     addStemSimulationElement,
+    openNewNeuralNetEditor,
     openHtmlEditor,
     commitHtmlEdit,
     addCodeElement,
@@ -382,6 +383,7 @@ export default function EditorPage({ presentationId, isTemplate = false, onGoHom
   } = useElementCreation({
     mapActiveSlide: mapAuthoringTarget,
     getActiveSlide: getAuthoringSlide,
+    presentation,
     setPresentation,
     setSelectedElementIds,
     updateElement: masterEdit ? updateMasterElement : updateElement,
@@ -1062,6 +1064,7 @@ export default function EditorPage({ presentationId, isTemplate = false, onGoHom
           addHtmlElement,
           addMermaidElement,
           addStemSimulationElement,
+          openNewNeuralNetEditor,
           onInsertEducationPreset,
           addCodeElement,
           addLatexElement,

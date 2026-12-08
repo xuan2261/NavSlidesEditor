@@ -21,7 +21,7 @@ Unlike editing raw Markdown or HTML reveal.js files, NavSlides Editor lets you:
 - **LaTeX & TikZ** — write display math or full TikZ diagrams in a split-pane editor with live preview
 - **Charts** — insert bar, line, pie, doughnut, radar, and polar area charts powered by Chart.js
 - **Slide navigation** — first-class vertical (child) slides, reorderable slides, speaker notes
-- **Themes & presets** — 12 built-in reveal.js themes (`black`, `white`, `league`, `beige`, `sky`, `night`, `serif`, `simple`, `solarized`, `blood`, `moon`, `dracula`) plus 39 token-based design presets across 7 categories
+- **Themes & presets** — 12 built-in reveal.js themes (`black`, `white`, `league`, `beige`, `sky`, `night`, `serif`, `simple`, `solarized`, `blood`, `moon`, `dracula`) plus 41 token-based design presets across 7 categories
 - **Footer sequences** — automatic section progress footers for academic talks
 - **Export options** — [standard HTML and scoped offline HTML](/features/export), PDF, [three PPTX modes](/features/pptx-import-export), view-only share links, GitHub push
 - **Cloud sync** — Proton Drive, S3, Google Drive, or any rclone remote

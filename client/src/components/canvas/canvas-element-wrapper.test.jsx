@@ -621,6 +621,29 @@ describe('CanvasElement html embed sandbox', () => {
 
     expect(iframe.style.pointerEvents).toBe('auto')
   })
+
+  it('keeps pointerEvents none on selected neural-net embeds so double-click and drag hit the wrapper', () => {
+    renderCanvasElement(
+      {
+        ...htmlElement,
+        id: 'nn-1',
+        embedKind: 'neural-net',
+        content: '<!doctype html><html><body><div class="pxnn"></div></body></html>',
+        htmlDependencies: {
+          network: false,
+          offlineCapable: true,
+          resources: [],
+          dynamicResources: [],
+        },
+      },
+      { isSelected: true }
+    )
+    const wrapper = screen.getByTestId('slide-element-nn-1')
+    const iframe = wrapper.querySelector('iframe')
+
+    expect(iframe.style.pointerEvents).toBe('none')
+    expect(iframe.getAttribute('title')).toBe('Neural network diagram')
+  })
 })
 
 describe('CanvasElement presentation actions', () => {

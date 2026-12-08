@@ -9,13 +9,16 @@ replaced with objects and output destinations selected for the actual task.
 1. Turn the user's topic into a coherent narrative in the requested language.
    Resolve material unknowns such as audience and delivery format from the request;
    do not invent research, citations, or speaker claims.
-2. Call `authoring_reference` for element defaults, themes, transitions, and tokens,
-   as well as `interactiveVisualPresets` (`ray-optics`, `image-compare`,
-   `music-notation`, `gantt-mermaid`) and `chartOptions` (including extended flags
-   `horizontal`, `stacked`, `stacked100`, `waterfall`, and `areaFill`). Distinguish
-   Reveal theme IDs from design-preset tokens. Discover outline layouts in creation
-   help. Use base 960×540 coordinates unless deliberately customizing the
-   presentation `resolution`.
+2. Call `authoring_reference` for element defaults, themes, transitions, and
+   `designPresets` (41 zero-CDN token presets including `datum` and `latent`), as
+   well as `interactiveVisualPresets` (`ray-optics`, `image-compare`,
+   `music-notation`, `gantt-mermaid`, `neural-net`), `neuralNetOptions`
+   (`blocks`/`tensors`/`neurons`/`table` views, `down`/`up`/`right` flows, and 7
+   built-in templates), and `chartOptions` (including extended flags `horizontal`,
+   `stacked`, `stacked100`, `waterfall`, and `areaFill`). Distinguish Reveal theme
+   IDs from design-preset tokens. Discover outline layouts in creation help. Use
+   base 960×540 coordinates unless deliberately customizing the presentation
+   `resolution`.
 3. Prefer `create_presentation` with `outline` for ordinary prose. Each outline
    entry accepts `title`, `bulletPoints`, `notes`, and `layout`. The tool escapes
    outline text; do not rely on HTML embedded in bullet points for styling.
@@ -55,14 +58,19 @@ For example, save this illustrative input as `outline.json` inside the workspace
 ```bash
 npm run navslides -- create_presentation --input-file outline.json
 npm run navslides -- get_presentation --presentation-id DECK_ID
+npm run navslides -- get_presentation --presentation-id DECK_ID --slide-id SLIDE_ID --include-sources
 npm run navslides -- get_presentation --presentation-id DECK_ID --detailed
 ```
 
-The default read is a summary with top-level slide IDs and element IDs/types. Use
-`detailed:true` when full content, styling, positions, or child-slide IDs are needed.
-Raw `slides` accept `id`, `elements`, and `notes`; obtain element properties from
-`authoring_reference` (including `interactiveVisualPresets` and `chartOptions`)
-rather than inventing a different slide model.
+The default read is a summary with top-level slide IDs and element IDs/types. Pass
+`--slide-id SLIDE_ID` to filter to a single top-level or nested vertical child slide
+(returns `SLIDE_NOT_FOUND` on an unknown ID), and `--include-sources` to return
+unclipped multi-line source fields (`content`, `source`, `mermaidSource`, `latex`,
+`code`, `neuralNetConfig`, `steps`, `stepStart`) without needing `detailed:true`. Use
+`detailed:true` when full styling, positions, or raw slide JSON are needed. Raw
+`slides` accept `id`, `elements`, and `notes`; obtain element properties from
+`authoring_reference` (including `interactiveVisualPresets`, `neuralNetOptions`, and
+`chartOptions`) rather than inventing a different slide model.
 
 ## Edit an existing deck
 
@@ -81,6 +89,10 @@ rather than inventing a different slide model.
    `text` or slide-title properties. Read its current `content` and patch only the
    requested heading or phrase, preserving surrounding bullets, formatting,
    links, and notes. Do not replace the whole body to change one heading.
+   For a neural network diagram, `add_element` or `update_element` with
+   `{ type: "html", embedKind: "neural-net", neuralNetConfig: { ... } }` (or
+   shorthand `template`) automatically compiles offline zero-CDN HTML and computes
+   numeric `steps` and `stepStart`.
 4. Call with `dryRun:true` and inspect the proposed summary before applying the
    same intended operations. A dry run is a structural preview, not a PNG or save.
 5. Apply to the state you read. Use `expectedGeneration` from the previous read

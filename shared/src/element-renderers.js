@@ -535,7 +535,10 @@ function renderHtml(el, style, wrap, vis, opts) {
         lang: opts.lang || '',
       })
     : baseContent
-  const wrappedContent = buildSandboxFrameDocument(content, dependencies, { baseUrl })
+  const wrappedContent = buildSandboxFrameDocument(content, dependencies, {
+    baseUrl,
+    embedRelay: shouldInjectEmbedRuntime,
+  })
   const declaration = dependencies
     ? ` data-html-dependencies="${escapeHtml(JSON.stringify(dependencies))}"`
     : ''

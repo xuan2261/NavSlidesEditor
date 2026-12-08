@@ -71,6 +71,7 @@ const {
   presentationHasHtmlElements,
   resolvePresentLang,
 } = require('./html-localize-helpers.js')
+const { htmlEmbedStepMarkers } = require('./html-embed-steps.js')
 
 function prepareDeckForOutput(sourcePresentation, options = {}) {
   const availableLanguages = deckLanguages(sourcePresentation)
@@ -455,7 +456,7 @@ function generateRevealHTML(sourcePresentation, options = {}) {
 
       const fxCanvas = getFxCanvasHtml(slide.background)
       const bgStyle = getSectionBackgroundStyle(slide.background, usesTokens)
-      const sectionHtml = `    <section data-ns-effective-slide-id="${escapeHtml(effectiveSlideId)}"${autoAnimateAttr}${transitionAttrs}${bgAttrs}${slideIdxAttr} style="${escapeHtml(`padding:0;width:${resW}px;height:${resH}px;overflow:hidden;font-size:calc(16px * var(--font-zoom, 1));${getSlideTransitionStyle(slide)}${bgStyle}`)}">\n${fxCanvas}${elementsHtml}\n${footerHtml}\n${gridHtml}\n      ${notes}\n    </section>`
+      const sectionHtml = `    <section data-ns-effective-slide-id="${escapeHtml(effectiveSlideId)}"${autoAnimateAttr}${transitionAttrs}${bgAttrs}${slideIdxAttr} style="${escapeHtml(`padding:0;width:${resW}px;height:${resH}px;overflow:hidden;font-size:calc(16px * var(--font-zoom, 1));${getSlideTransitionStyle(slide)}${bgStyle}`)}">\n${fxCanvas}${elementsHtml}${htmlEmbedStepMarkers(slide)}\n${footerHtml}\n${gridHtml}\n      ${notes}\n    </section>`
 
       // Vertical slides support: if slide has children, wrap in a vertical section stack
       if (slide.children && slide.children.length > 0) {
@@ -494,7 +495,7 @@ function generateRevealHTML(sourcePresentation, options = {}) {
               rtl,
             })
             const childBgStyle = getSectionBackgroundStyle(child.background, usesTokens)
-            return `    <section data-ns-effective-slide-id="${escapeHtml(childSlideId)}"${childAutoAnimate}${childTransitionAttrs}${childBg}${childIdxAttr} style="${escapeHtml(`padding:0;width:${resW}px;height:${resH}px;overflow:hidden;font-size:calc(16px * var(--font-zoom, 1));${getSlideTransitionStyle(child)}${childBgStyle}`)}">\n${childFxCanvas}${childElements}\n      ${childNotes}\n    </section>`
+            return `    <section data-ns-effective-slide-id="${escapeHtml(childSlideId)}"${childAutoAnimate}${childTransitionAttrs}${childBg}${childIdxAttr} style="${escapeHtml(`padding:0;width:${resW}px;height:${resH}px;overflow:hidden;font-size:calc(16px * var(--font-zoom, 1));${getSlideTransitionStyle(child)}${childBgStyle}`)}">\n${childFxCanvas}${childElements}${htmlEmbedStepMarkers(child)}\n      ${childNotes}\n    </section>`
           })
           .join('\n')
         return `  <section>\n${sectionHtml}\n${childSections}\n  </section>`
@@ -1027,4 +1028,5 @@ module.exports = {
   presentInWindow,
   getBackgroundAttrs,
   escapeHtml,
+  htmlEmbedStepMarkers,
 }

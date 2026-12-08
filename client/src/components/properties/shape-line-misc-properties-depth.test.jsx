@@ -7,7 +7,12 @@ import MiscProperties from './misc-properties'
 describe('canonical shape/line/misc property depth', () => {
   it('[cap:element.shape depth:behavior] writes fill and label text from shape properties', () => {
     const onUpdate = vi.fn()
-    render(<ShapeProperties element={{ id: 'shape-1', type: 'shape', shape: 'rect', fill: '#111111' }} onUpdate={onUpdate} />)
+    render(
+      <ShapeProperties
+        element={{ id: 'shape-1', type: 'shape', shape: 'rect', fill: '#111111' }}
+        onUpdate={onUpdate}
+      />
+    )
 
     fireEvent.change(screen.getByTestId('prop-shape-fill'), { target: { value: '#22c55e' } })
     fireEvent.change(screen.getByTestId('prop-shape-label'), { target: { value: 'Status' } })
@@ -53,7 +58,12 @@ describe('canonical shape/line/misc property depth', () => {
 
   it('[cap:element.line depth:behavior] writes line stroke width from shape properties', () => {
     const onUpdate = vi.fn()
-    render(<ShapeProperties element={{ id: 'line-1', type: 'line', strokeWidth: 2 }} onUpdate={onUpdate} />)
+    render(
+      <ShapeProperties
+        element={{ id: 'line-1', type: 'line', strokeWidth: 2 }}
+        onUpdate={onUpdate}
+      />
+    )
 
     fireEvent.change(screen.getByTestId('prop-shape-stroke-width'), { target: { value: '7' } })
 
@@ -62,7 +72,18 @@ describe('canonical shape/line/misc property depth', () => {
 
   it('[cap:element.line tier:deep depth:behavior] excludes fill and writes dash and marker controls', () => {
     const onUpdate = vi.fn()
-    render(<ShapeProperties element={{ id: 'line-1', type: 'line', dashArray: '', arrowStart: 'none', arrowEnd: 'none' }} onUpdate={onUpdate} />)
+    render(
+      <ShapeProperties
+        element={{
+          id: 'line-1',
+          type: 'line',
+          dashArray: '',
+          arrowStart: 'none',
+          arrowEnd: 'none',
+        }}
+        onUpdate={onUpdate}
+      />
+    )
 
     expect(screen.queryByTestId('prop-shape-fill')).toBeNull()
     const selects = screen.getAllByRole('combobox')
@@ -79,9 +100,18 @@ describe('canonical shape/line/misc property depth', () => {
     const onUpdate = vi.fn()
     const line = { id: 'line-1', type: 'line', strokeWidth: 2 }
     const target = { id: 'shape-1', type: 'shape', name: 'Status card' }
-    render(<ShapeProperties element={line} elements={[line, target]} selectedElementIds={[line.id]} onUpdate={onUpdate} />)
+    render(
+      <ShapeProperties
+        element={line}
+        elements={[line, target]}
+        selectedElementIds={[line.id]}
+        onUpdate={onUpdate}
+      />
+    )
 
-    fireEvent.change(screen.getByLabelText('Start connector target'), { target: { value: 'shape-1' } })
+    fireEvent.change(screen.getByLabelText('Start connector target'), {
+      target: { value: 'shape-1' },
+    })
     expect(onUpdate).toHaveBeenLastCalledWith({
       connections: { start: { targetId: 'shape-1', anchor: 'center' } },
     })
@@ -89,7 +119,12 @@ describe('canonical shape/line/misc property depth', () => {
 
   it('[cap:element.callout depth:behavior] writes callout number and color', () => {
     const onUpdate = vi.fn()
-    render(<MiscProperties element={{ id: 'callout-1', type: 'callout', calloutNumber: 1 }} onUpdate={onUpdate} />)
+    render(
+      <MiscProperties
+        element={{ id: 'callout-1', type: 'callout', calloutNumber: 1 }}
+        onUpdate={onUpdate}
+      />
+    )
 
     fireEvent.change(screen.getByDisplayValue('1'), { target: { value: '7' } })
     fireEvent.change(screen.getByDisplayValue('#ef4444'), { target: { value: '#2563eb' } })
@@ -100,9 +135,16 @@ describe('canonical shape/line/misc property depth', () => {
 
   it('[cap:element.qrcode depth:behavior] writes QR data and error correction level', () => {
     const onUpdate = vi.fn()
-    render(<MiscProperties element={{ id: 'qr-1', type: 'qrcode', qrData: 'https://old.example' }} onUpdate={onUpdate} />)
+    render(
+      <MiscProperties
+        element={{ id: 'qr-1', type: 'qrcode', qrData: 'https://old.example' }}
+        onUpdate={onUpdate}
+      />
+    )
 
-    fireEvent.change(screen.getByDisplayValue('https://old.example'), { target: { value: 'https://new.example' } })
+    fireEvent.change(screen.getByDisplayValue('https://old.example'), {
+      target: { value: 'https://new.example' },
+    })
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'H' } })
 
     expect(onUpdate).toHaveBeenCalledWith({ qrData: 'https://new.example' })
@@ -111,7 +153,18 @@ describe('canonical shape/line/misc property depth', () => {
 
   it('[cap:element.drawing depth:behavior] writes drawing stroke color and width', () => {
     const onUpdate = vi.fn()
-    render(<MiscProperties element={{ id: 'draw-1', type: 'drawing', strokeColor: '#ffffff', strokeWidth: 3, paths: [] }} onUpdate={onUpdate} />)
+    render(
+      <MiscProperties
+        element={{
+          id: 'draw-1',
+          type: 'drawing',
+          strokeColor: '#ffffff',
+          strokeWidth: 3,
+          paths: [],
+        }}
+        onUpdate={onUpdate}
+      />
+    )
 
     fireEvent.change(screen.getByDisplayValue('#ffffff'), { target: { value: '#f97316' } })
     fireEvent.change(screen.getByDisplayValue('3'), { target: { value: '9' } })
@@ -146,7 +199,12 @@ describe('canonical shape/line/misc property depth', () => {
 
   it('[cap:element.icon depth:behavior] writes icon stroke width', () => {
     const onUpdate = vi.fn()
-    render(<MiscProperties element={{ id: 'icon-1', type: 'icon', iconName: 'Star', iconStrokeWidth: 2 }} onUpdate={onUpdate} />)
+    render(
+      <MiscProperties
+        element={{ id: 'icon-1', type: 'icon', iconName: 'Star', iconStrokeWidth: 2 }}
+        onUpdate={onUpdate}
+      />
+    )
 
     fireEvent.change(screen.getByDisplayValue('2'), { target: { value: '3.5' } })
 
@@ -179,5 +237,20 @@ describe('canonical shape/line/misc property depth', () => {
     expect(onUpdate).toHaveBeenCalledWith({ strokeOverride: '#0f172a' })
     expect(onUpdate).toHaveBeenCalledWith({ fillOverride: null, strokeOverride: null })
     expect(onUpdate).toHaveBeenCalledWith({ content: '<svg><circle r="5"/></svg>' })
+  })
+
+  it('shows Edit Neural Network on prop-html-edit for neural-net HTML embeds', () => {
+    const onEditHtml = vi.fn()
+    render(
+      <MiscProperties
+        element={{ id: 'nn-1', type: 'html', embedKind: 'neural-net' }}
+        onUpdate={vi.fn()}
+        onEditHtml={onEditHtml}
+      />
+    )
+    const editBtn = screen.getByTestId('prop-html-edit')
+    expect(editBtn.textContent).toBe('Edit Neural Network')
+    fireEvent.click(editBtn)
+    expect(onEditHtml).toHaveBeenCalledTimes(1)
   })
 })
