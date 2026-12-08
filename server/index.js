@@ -406,11 +406,16 @@ async function renderShareView(presentationId, req, res) {
       .replace(/url\s*\(\s*['"]?\s*javascript/gi, 'url(/* blocked */')
   }
 
+  const baseLang = cleanLang(sanitized.lang) || 'en'
+  const targetLangs = deckLanguages(sanitized)
+  const allowedLangs = new Set([baseLang, ...targetLangs])
+  const requestedLang = cleanLang(req.query?.lang)
+  const pinnedLang = cleanLang(sanitized.shareLang)
   const lang =
-    cleanLang(req.query?.lang) ||
-    cleanLang(sanitized.shareLang) ||
-    matchAcceptLanguage(req.get('accept-language'), deckLanguages(sanitized)) ||
-    cleanLang(sanitized.lang)
+    (requestedLang && allowedLangs.has(requestedLang) ? requestedLang : null) ||
+    (pinnedLang && allowedLangs.has(pinnedLang) ? pinnedLang : null) ||
+    matchAcceptLanguage(req.get('accept-language'), targetLangs) ||
+    baseLang
 
   const html = generateRevealHTML(sanitized, {
     baseUrl: getServingBaseUrl(req),

@@ -277,4 +277,120 @@ describe('App Health, Vendor 404 Fallback, and Multilingual Share View', () => {
       })
     }
   })
+
+  it('clamps unconfigured ?lang= before shareLang and Accept-Language without bypassing explicit base lang', async () => {
+    const suffix = Date.now()
+    const pinnedId = `share-i18n-clamp-pin-${suffix}`
+    const acceptId = `share-i18n-clamp-acc-${suffix}`
+    const ptId = `share-i18n-clamp-pt-${suffix}`
+    const pinnedTok = `tok-clamp-pin-${suffix}`
+    const acceptTok = `tok-clamp-acc-${suffix}`
+    const ptTok = `tok-clamp-pt-${suffix}`
+
+    const { setTranslation } = await import('revealjs-shared')
+    const buildDeck = (id, { lang, shareLang, languages = ['vi', 'fr'], baseText = 'Base EN' }) => {
+      let deck = {
+        id,
+        title: 'Clamp Share Test',
+        ...(lang ? { lang } : {}),
+        ...(shareLang ? { shareLang } : {}),
+        languages,
+        slides: [
+          {
+            id: 's1',
+            elements: [
+              {
+                id: 'e1',
+                type: 'text',
+                x: 20,
+                y: 20,
+                width: 300,
+                height: 80,
+                content: `<p>${baseText}</p>`,
+              },
+            ],
+          },
+        ],
+      }
+      if (languages.includes('vi')) {
+        deck = setTranslation(
+          deck,
+          'vi',
+          { scope: 'element', slideId: 's1', elementId: 'e1', path: ['content'] },
+          '<p>Noi dung VI</p>'
+        )
+      }
+      if (languages.includes('fr')) {
+        deck = setTranslation(
+          deck,
+          'fr',
+          { scope: 'element', slideId: 's1', elementId: 'e1', path: ['content'] },
+          '<p>Contenu FR</p>'
+        )
+      }
+      return deck
+    }
+
+    await storage.withPresentations((presentations) => {
+      presentations.push(
+        buildDeck(pinnedId, { shareLang: 'vi' }),
+        buildDeck(acceptId, {}),
+        buildDeck(ptId, { lang: 'pt_br', languages: ['vi'], shareLang: 'vi', baseText: 'Base PT' })
+      )
+    })
+    await storage.withShareTokens((tokens) => {
+      tokens[pinnedTok] = { presentationId: pinnedId, views: 0 }
+      tokens[acceptTok] = { presentationId: acceptId, views: 0 }
+      tokens[ptTok] = { presentationId: ptId, views: 0 }
+    })
+
+    try {
+      const badPinned = await request(app)
+        .get(`/share/${pinnedTok}?lang=xx-abc`)
+        .set('Accept-Language', 'fr-FR')
+      expect(badPinned.status).toBe(200)
+      expect(badPinned.text).toContain('lang="vi"')
+      expect(badPinned.text).toContain('Noi dung VI')
+
+      const rtlPinned = await request(app).get(`/share/${pinnedTok}?lang=ar`)
+      expect(rtlPinned.status).toBe(200)
+      expect(rtlPinned.text).toContain('lang="vi"')
+      expect(rtlPinned.text).not.toContain('direction: rtl; text-align: right;')
+
+      const basePinned = await request(app).get(`/share/${pinnedTok}?lang=en`)
+      expect(basePinned.status).toBe(200)
+      expect(basePinned.text).toContain('lang="en"')
+      expect(basePinned.text).toContain('Base EN')
+
+      const badAccept = await request(app)
+        .get(`/share/${acceptTok}?lang=xx-abc`)
+        .set('Accept-Language', 'fr-FR')
+      expect(badAccept.status).toBe(200)
+      expect(badAccept.text).toContain('lang="fr"')
+      expect(badAccept.text).toContain('Contenu FR')
+
+      const ptEnFallback = await request(app).get(`/share/${ptTok}?lang=en`)
+      expect(ptEnFallback.status).toBe(200)
+      expect(ptEnFallback.text).toContain('lang="vi"')
+
+      const ptBadFallback = await request(app).get(`/share/${ptTok}?lang=xx-abc`)
+      expect(ptBadFallback.status).toBe(200)
+      expect(ptBadFallback.text).toContain('lang="vi"')
+
+      const ptBase = await request(app).get(`/share/${ptTok}?lang=pt_br`)
+      expect(ptBase.status).toBe(200)
+      expect(ptBase.text).toContain('lang="pt-BR"')
+      expect(ptBase.text).toContain('Base PT')
+    } finally {
+      const created = new Set([pinnedId, acceptId, ptId])
+      await storage.withPresentations((presentations) =>
+        presentations.filter((item) => !created.has(item.id))
+      )
+      await storage.withShareTokens((tokens) => {
+        delete tokens[pinnedTok]
+        delete tokens[acceptTok]
+        delete tokens[ptTok]
+      })
+    }
+  })
 })

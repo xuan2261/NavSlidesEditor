@@ -15,7 +15,7 @@ function textHash(str) {
 
 function deckLanguages(deck) {
   if (!Array.isArray(deck?.languages)) return []
-  const src = cleanLang(deck.lang)
+  const src = cleanLang(deck.lang) || 'en'
   return [...new Set(deck.languages.map(cleanLang).filter((c) => c && c !== src))]
 }
 
@@ -80,7 +80,8 @@ function localizeSlide(slide, code, keepNotes) {
 
 function localizeDeck(deck, lang, { keepSourceNotes = false } = {}) {
   const code = isObj(deck) ? cleanLang(lang) : null
-  if (!code || code === cleanLang(deck.lang) || !deckLanguages(deck).includes(code)) return deck
+  if (!code || code === (cleanLang(deck.lang) || 'en') || !deckLanguages(deck).includes(code))
+    return deck
   const next = overlayFields(deck, deckTextFields(deck), deck.i18n?.[code])
   const slides = mapChanged(deck.slides, (s) => localizeSlide(s, code, keepSourceNotes))
   return { ...(slides !== deck.slides ? { ...next, slides } : next), lang: code }
@@ -163,7 +164,7 @@ function setTranslation(deck, lang, ref, text, { draft = false } = {}) {
 
 function addLanguage(deck, lang) {
   const code = isObj(deck) ? cleanLang(lang) : null
-  if (!code || code === cleanLang(deck.lang)) return deck
+  if (!code || code === (cleanLang(deck.lang) || 'en')) return deck
   const cur = deckLanguages(deck)
   return cur.includes(code) ? deck : { ...deck, languages: [...cur, code] }
 }

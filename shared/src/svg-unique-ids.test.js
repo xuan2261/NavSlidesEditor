@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { performance } from 'node:perf_hooks'
 import { JSDOM } from 'jsdom'
 import svgUniqueIds from './svg-unique-ids.js'
 import svgSanitizer from './svg-sanitizer.js'
@@ -102,5 +103,43 @@ describe('svg-unique-ids', () => {
     const scoped = scopeSvgIds(withId, '12 bad/"prefix!')
     expect(scoped).toContain('id="s-12-bad--prefix-blur"')
     expect(scoped).toContain('filter="url(#s-12-bad--prefix-blur)"')
+  })
+
+  it('preserves parity on whitespace, uppercase URL, parens, nested url(), and empty fragments', () => {
+    const svg = `<svg>
+      <defs>
+        <mask id="mask1"/><linearGradient id="g1"/><clipPath id="a(b"/>
+      </defs>
+      <rect mask='url(  "#mask1"  )' fill="URL( '#g1' )" clip-path='url("#a(b")' />
+      <rect data-paren='url("#a(b)")' stroke="url(#a url(#g1))" />
+      <rect filter="url(&quot;#mask1&quot;url(&quot;#g1&quot;))" data-upper="url(&QUOT;#mask1&quot;)" />
+      <rect data-empty="url(&quot;#&quot;) url(#)" />
+    </svg>`
+    const scoped = scopeSvgIds(svg, 'p3')
+    expect(scoped).toContain('mask=\'url("#p3-mask1")\'')
+    expect(scoped).toContain('fill="url(\'#p3-g1\')"')
+    expect(scoped).toContain('clip-path=\'url("#p3-a(b")\'')
+    expect(scoped).toContain('data-paren=\'url("#a(b)")\'')
+    expect(scoped).toContain('stroke="url(#a url(#p3-g1))"')
+    expect(scoped).toContain('filter="url(&quot;#mask1&quot;url(&quot;#p3-g1&quot;))"')
+    expect(scoped).toContain('data-upper="url(&QUOT;#p3-mask1&QUOT;)"')
+    expect(scoped).toContain('data-empty="url(&quot;#&quot;) url(#)"')
+  })
+
+  it('processes 15k repeated unclosed url(#a and 200k unclosed input in linear time', () => {
+    const repeated = `<svg><defs><mask id="m1"/></defs><rect fill="${'url(#a'.repeat(15000)}"/></svg>`
+    const huge = `<svg><defs><mask id="m1"/></defs><rect fill="url(#${'a'.repeat(200000)}"/></svg>`
+
+    const t1 = performance.now()
+    const out1 = scopeSvgIds(repeated, 'p')
+    const d1 = performance.now() - t1
+    expect(out1).toBe(repeated.replace('id="m1"', 'id="p-m1"'))
+    expect(d1).toBeLessThan(100)
+
+    const t2 = performance.now()
+    const out2 = scopeSvgIds(huge, 'p')
+    const d2 = performance.now() - t2
+    expect(out2).toBe(huge.replace('id="m1"', 'id="p-m1"'))
+    expect(d2).toBeLessThan(100)
   })
 })

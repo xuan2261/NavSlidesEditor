@@ -260,4 +260,21 @@ describe('translations', () => {
     expect(keptPin.languages).toEqual(['vi', 'ja'])
     expect(keptPin.shareLang).toBe('vi')
   })
+
+  it('normalizes omitted or invalid deck.lang to en across deckLanguages, addLanguage, and localizeDeck', () => {
+    expect(deckLanguages({ languages: ['EN', 'vi'] })).toEqual(['vi'])
+    expect(deckLanguages({ lang: 'bad!', languages: ['en', 'vi'] })).toEqual(['vi'])
+
+    const bareDeck = { languages: [] }
+    expect(addLanguage(bareDeck, 'en')).toBe(bareDeck)
+    expect(addLanguage({ lang: 'bad!', languages: [] }, 'EN').languages).toEqual([])
+
+    const baseEnDeck = {
+      title: 'Base Title',
+      languages: ['en', 'vi'],
+      i18n: { en: { title: { t: 'Override', s: textHash('Base Title') } } },
+    }
+    expect(localizeDeck(baseEnDeck, 'en')).toBe(baseEnDeck)
+    expect(localizeDeck({ ...baseEnDeck, lang: 'bad!' }, 'EN').title).toBe('Base Title')
+  })
 })

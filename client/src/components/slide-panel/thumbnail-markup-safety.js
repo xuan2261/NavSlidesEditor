@@ -30,6 +30,8 @@ const SVG_STYLE = new Set(
 )
 const RASTER_DATA = /^data:image\/(?:png|jpeg|gif|webp|avif);base64,[a-z0-9+/=\s]+$/i
 const LOCAL_REFERENCE = /^#[a-zA-Z_][\w:.-]*$/
+const LOCAL_SVG_URL =
+  /^(?:url\(\s*(?:#[a-zA-Z_][\w:.-]*|"#[a-zA-Z_][\w:.-]*"|'#[a-zA-Z_][\w:.-]*')\s*\)|none)$/i
 
 function safeImageSource(value) {
   const url = String(value || '').trim()
@@ -55,8 +57,7 @@ function safeStyle(value, properties, svg = false) {
       )
         return ''
       // SVG gradients use local paint servers; no external CSS/resource URLs.
-      if (/url\s*\(/i.test(css) && (!svg || !/^(?:url\(#[a-zA-Z_][\w:.-]*\)|none)$/i.test(css)))
-        return ''
+      if (/url\s*\(/i.test(css) && (!svg || !LOCAL_SVG_URL.test(css))) return ''
       return `${name}: ${css}`
     })
     .filter(Boolean)
@@ -131,7 +132,7 @@ function cleanSvg(node) {
     } else if (
       !SVG_ATTRS.has(name) ||
       /[\\@{}<>]|\p{Cc}/u.test(value) ||
-      (/url\s*\(/i.test(value) && !/^(?:url\(#[a-zA-Z_][\w:.-]*\)|none)$/.test(value))
+      (/url\s*\(/i.test(value) && !LOCAL_SVG_URL.test(value))
     ) {
       node.removeAttribute(attr.name)
     }
