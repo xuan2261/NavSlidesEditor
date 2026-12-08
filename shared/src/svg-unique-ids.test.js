@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { JSDOM } from 'jsdom'
 import svgUniqueIds from './svg-unique-ids.js'
+import svgSanitizer from './svg-sanitizer.js'
 
 const { scopeSvgIds } = svgUniqueIds
+const { sanitizeSvgHtml } = svgSanitizer
 
 describe('svg-unique-ids', () => {
   it('scopes ids and url/href/xlink:href references deterministically', () => {
@@ -35,9 +38,59 @@ describe('svg-unique-ids', () => {
     expect(slide1).toContain('mask=\'url("#slide1-el1-mask1")\'')
     expect(slide1).toContain('marker-end="url(#slide1-el1-arrow)"')
     expect(slide1).toContain('href="#slide1-el1-sym1"')
-    // Preserve non-id attributes and unknown external refs
     expect(slide1).toContain('data-id="keep-me"')
     expect(slide1).toContain('xlink:href="#external"')
+  })
+
+  it('scopes &quot;-encoded url() attributes after sanitizeSvgHtml with case and prefix precision', () => {
+    const raw = `<svg viewBox="0 0 100 100">
+      <defs>
+        <mask id="mask1"><rect width="10" height="10"/></mask>
+        <mask id="Mask1"><rect width="10" height="10"/></mask>
+        <clipPath id="clip1"><rect width="10" height="10"/></clipPath>
+        <linearGradient id="g1"><stop offset="0%" stop-color="#f00"/></linearGradient>
+        <linearGradient id="g10"><stop offset="0%" stop-color="#0f0"/></linearGradient>
+      </defs>
+      <rect width="10" height="10" mask='url("#mask1")' clip-path='url("#clip1")' style='fill: url("#g1"); mask: URL("#Mask1"); stroke: url(#g10)'/>
+    </svg>`
+    const sanitized = sanitizeSvgHtml(raw)
+    expect(sanitized).toContain('mask="url(&quot;#mask1&quot;)"')
+    const scoped = scopeSvgIds(sanitized, 'p1')
+    expect(scoped).toContain('id="p1-mask1"')
+    expect(scoped).toContain('id="p1-Mask1"')
+    expect(scoped).toContain('id="p1-g1"')
+    expect(scoped).toContain('id="p1-g10"')
+    expect(scoped).toContain('mask="url(&quot;#p1-mask1&quot;)"')
+    expect(scoped).toContain('clip-path="url(&quot;#p1-clip1&quot;)"')
+    expect(scoped).toContain('fill: url(&quot;#p1-g1&quot;)')
+    expect(scoped).toContain('mask: url(&quot;#p1-Mask1&quot;)')
+    expect(scoped).toContain('stroke: url(#p1-g10)')
+
+    const dom = new JSDOM(scoped)
+    const rect = dom.window.document.querySelector('rect[mask]')
+    expect(rect.getAttribute('mask')).toBe('url("#p1-mask1")')
+    expect(rect.getAttribute('clip-path')).toBe('url("#p1-clip1")')
+    dom.window.close()
+  })
+
+  it('supports numeric/named entity quotes and preserves non-url or mismatched fragments', () => {
+    const svg = `<svg data-id="mask1"><defs><mask id="mask1"/><linearGradient id="g1"/></defs>
+      <rect fill="url(&#34;#g1&#34;) #fff" stroke="url(&#x0022;#g1&#x0022;)" />
+      <rect fill="url(&apos;#g1&apos;)" stroke="url(&#039;#g1&#039;)" filter="url(&#x27;#mask1&#x27;)" />
+      <rect fill="#mask1" data-bad="url(&quot;#mask1')" data-miss="url(&quot;#missing&quot;)" />
+      <a href="https://example.com/#mask1" />
+    </svg>`
+    const scoped = scopeSvgIds(svg, 'p2')
+    expect(scoped).toContain('fill="url(&#34;#p2-g1&#34;) #fff"')
+    expect(scoped).toContain('stroke="url(&#x0022;#p2-g1&#x0022;)"')
+    expect(scoped).toContain('fill="url(&apos;#p2-g1&apos;)"')
+    expect(scoped).toContain('stroke="url(&#039;#p2-g1&#039;)"')
+    expect(scoped).toContain('filter="url(&#x27;#p2-mask1&#x27;)"')
+    expect(scoped).toContain('data-id="mask1"')
+    expect(scoped).toContain('fill="#mask1"')
+    expect(scoped).toContain('data-bad="url(&quot;#mask1\')"')
+    expect(scoped).toContain('data-miss="url(&quot;#missing&quot;)"')
+    expect(scoped).toContain('href="https://example.com/#mask1"')
   })
 
   it('sanitizes unsafe prefix characters and handles SVGs without ids', () => {

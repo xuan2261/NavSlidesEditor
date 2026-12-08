@@ -1,3 +1,6 @@
+const URL_FRAGMENT_RE =
+  /url\(\s*(?:(&quot;|&#0*34;|&#x0*22;|&apos;|&#0*39;|&#x0*27;|['"])#((?:(?!\1)[^)'"\s])+)\1|#([^)'"\s]+))\s*\)/gi
+
 function sanitizePrefix(prefix) {
   const cleaned = String(prefix || 'svg')
     .replace(/[^A-Za-z0-9_-]/g, '-')
@@ -24,8 +27,8 @@ function scopeSvgIds(svgHtml, prefix) {
   if (!idMap.size) return scoped
 
   return scoped
-    .replace(/url\(\s*(['"]?)#([^)'"\s]+)\1\s*\)/gi, (m, q, id) => {
-      const next = idMap.get(id)
+    .replace(URL_FRAGMENT_RE, (m, q = '', quotedId, unquotedId) => {
+      const next = idMap.get(quotedId ?? unquotedId)
       return next ? `url(${q}#${next}${q})` : m
     })
     .replace(/([\s])(xlink:href|href)\s*=\s*(['"])#([^'"]+)\3/gi, (m, ws, attr, q, id) => {
