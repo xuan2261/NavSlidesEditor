@@ -36,7 +36,7 @@ Danh sách workspace do [`package.json`](https://github.com/xuan2261/NavSlidesEd
 
 - `htmlGenerator.js` + `element-renderers.js` — JSON → reveal.js HTML
 - `shapeUtils.js`, `presenterTools.js`, `content-safety.js`, và các helper màu sắc/văn bản/PPTX `shared-*`
-- `theme-presets.js` — 39 preset thiết kế và 12 theme trong `SUPPORTED_REVEAL_THEMES`; `fx/` — 8 nền động
+- `theme-presets.js` — 41 preset thiết kế và 12 theme trong `SUPPORTED_REVEAL_THEMES`; `fx/` — 8 nền động
 - `education/game-registry.js` — danh mục chuẩn gồm 20 loại game tương tác (`CANONICAL_GAME_TYPES`)
 
 ## Symlink của `shared`

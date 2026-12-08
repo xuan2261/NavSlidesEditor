@@ -21,7 +21,7 @@ Khác với việc chỉnh sửa trực tiếp các tệp Markdown hay HTML reve
 - **LaTeX & TikZ** — viết công thức toán dạng hiển thị hoặc sơ đồ TikZ hoàn chỉnh trong trình soạn thảo chia đôi khung với xem trước trực tiếp
 - **Biểu đồ** — chèn biểu đồ cột, đường, tròn, vành khuyên (doughnut), radar và vùng cực (polar area) được vận hành bởi Chart.js
 - **Điều hướng slide** — slide dọc (slide con) hạng nhất, slide có thể sắp xếp lại, ghi chú người trình bày
-- **Giao diện & mẫu thiết kế** — **12 theme reveal.js** dựng sẵn (thêm `blood`) cùng 39 mẫu thiết kế (preset) dựa trên token trải khắp 7 nhóm
+- **Giao diện & mẫu thiết kế** — **12 theme reveal.js** dựng sẵn (thêm `blood`) cùng 41 mẫu thiết kế (preset) dựa trên token trải khắp 7 nhóm
 - **Chuỗi chân trang** — chân trang tiến độ theo từng phần tự động cho các bài thuyết trình học thuật
 - **Tùy chọn xuất** — [HTML thông thường và HTML ngoại tuyến với phạm vi giới hạn](/vi/features/export), PDF, [ba chế độ PPTX](/vi/features/pptx-import-export), liên kết chia sẻ chỉ xem, đẩy lên GitHub
 - **Đồng bộ đám mây** — Proton Drive, S3, Google Drive hoặc bất kỳ remote rclone nào

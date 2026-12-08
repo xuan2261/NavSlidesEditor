@@ -317,6 +317,7 @@ describe('review-tools: check_deck, preview_deck, and read-tools metadata', () =
       'image-compare',
       'music-notation',
       'gantt-mermaid',
+      'neural-net',
     ])
     expect(ref.chartOptions.extendedFlags).toEqual(
       expect.arrayContaining(['horizontal', 'stacked100', 'waterfall', 'areaFill'])

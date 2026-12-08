@@ -35,7 +35,7 @@ Instead of navigating from slide 1 every time you tweak a slide:
 
 Open the **Design** ribbon tab and click **Themes** to choose from:
 
-- **39 token-based design presets** across 7 categories (`minimal`, `editorial`, `developer`, `corporate`, `creative`, `earthy`, `bold`)
+- **41 token-based design presets** across 7 categories (`minimal`, `editorial`, `developer`, `corporate`, `creative`, `earthy`, `bold`)
 - **12 built-in reveal.js base themes**: `Black`, `White`, `League`, `Beige`, `Sky`, `Night`, `Serif`, `Simple`, `Solarized`, `Blood`, `Moon`, and `Dracula`
 
 Themes update background, text, and accent styles across your deck (use **Apply to all** in the gallery to clear per-slide overrides). Element-level formatting takes precedence over theme defaults.

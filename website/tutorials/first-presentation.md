@@ -58,7 +58,7 @@ To change the font size:
 ## 6. Applying a theme
 
 1. Open the **Design** tab in the ribbon.
-2. Click **Themes** to open the theme gallery, which shows **39 token-based design presets** across 7 categories plus **12 built-in reveal.js base themes** (**Black**, **White**, **League**, **Beige**, **Sky**, **Night**, **Serif**, **Simple**, **Solarized**, **Blood**, **Moon**, and **Dracula**).
+2. Click **Themes** to open the theme gallery, which shows **41 token-based design presets** across 7 categories plus **12 built-in reveal.js base themes** (**Black**, **White**, **League**, **Beige**, **Sky**, **Night**, **Serif**, **Simple**, **Solarized**, **Blood**, **Moon**, and **Dracula**).
 3. Click any preset or base theme to apply it.
 4. The background and typography update across all slides immediately. Use **Apply to all** to clear per-slide overrides.
 

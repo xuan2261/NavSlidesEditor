@@ -36,7 +36,7 @@ Nhấn nút **Present** (biểu tượng play) ở thanh công cụ phía trên 
 
 Mở tab **Design → Themes** trên dải lệnh để chọn:
 
-- **39 preset thiết kế** dựa trên token thuộc 7 danh mục (`minimal`, `editorial`, `developer`, `corporate`, `creative`, `earthy`, `bold`), hỗ trợ xem trực tiếp và nút **Apply to all** để xóa các ghi đè riêng của từng slide.
+- **41 preset thiết kế** dựa trên token thuộc 7 danh mục (`minimal`, `editorial`, `developer`, `corporate`, `creative`, `earthy`, `bold`), hỗ trợ xem trực tiếp và nút **Apply to all** để xóa các ghi đè riêng của từng slide.
 - **12 theme nền reveal.js** tích hợp sẵn: `Black`, `White`, `League`, `Beige`, `Sky`, `Night`, `Serif`, `Simple`, `Solarized`, `Blood`, `Moon`, `Dracula`.
 
 Giao diện ảnh hưởng đến màu nền, màu chữ và kiểu tiêu đề. Định dạng ở cấp phần tử được ưu tiên hơn các mặc định của giao diện.

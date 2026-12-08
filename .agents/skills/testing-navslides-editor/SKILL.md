@@ -7,8 +7,8 @@ description: How to run and manually test the NavSlidesEditor app locally (dev s
 
 ## Dev environment
 
-- MUST export Node first, or npm hooks fail with `npx: not found`:
-  `export PATH="$HOME/.nvm/versions/node/v24.19.0/bin:$PATH"`
+- Ensure Node (`v22.23.5`) is on `PATH` before running npm hooks (live container path: `/opt/nvm/current/bin/node`, if `/opt/nvm/current/bin` is not already in `PATH`):
+  `export PATH="/opt/nvm/current/bin:$PATH"`
 - `npm run dev` from repo root starts BOTH servers concurrently:
   - Vite client at http://localhost:5173 (UI under test)
   - Express API at http://localhost:3002 (REST + Socket.IO)
@@ -66,10 +66,11 @@ description: How to run and manually test the NavSlidesEditor app locally (dev s
 ## Server-side rasterization dependency (PPTX export)
 
 - Export PPTX rasterizes latex/html/game/QR elements via headless Chromium
-  (`server/utils/server-raster.js`). Requires `npx playwright install chromium` matching the
-  installed playwright version (`~/.cache/ms-playwright/chromium_headless_shell-<build>`);
-  a missing/mismatched build fails the whole export with the opaque "PPTX element
-  rasterization failed" — check server log for the real reason (it prints the fix command).
+  (`server/utils/server-raster.js`). In this container `PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright`
+  provides `chromium-1255` / `chromium_headless_shell-1255` (plus `/usr/bin/google-chrome`), whereas
+  Playwright `1.63.0` defaults to build `1243`; set `NAVSLIDES_CHROMIUM_PATH=/usr/bin/google-chrome`
+  (or the `chromium_headless_shell-1255` binary) if `server-raster.js` cannot find the default build
+  (otherwise export fails with "PPTX element rasterization failed" — check server log for the real reason).
 - `validateRasterTargetIds` hard-fails export when ANY raster-target element lacks an `id`;
   legacy decks with pre-PR-#32 id-less game elements are permanently un-exportable
   (heal path: export project → import). Minimal repro: fresh deck + Insert→Games element

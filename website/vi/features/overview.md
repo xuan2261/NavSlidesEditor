@@ -79,7 +79,7 @@ Hệ thống chân trang cho phép bạn định nghĩa một **chuỗi mục (s
 ## Giao diện & Mẫu
 
 - **12 theme reveal.js tích hợp sẵn**: Black, White, League, Beige, Sky, Night, Serif, Simple, Solarized, Blood, Moon, Dracula
-- **39 mẫu thiết kế (preset) dựa trên token** thuộc 7 nhóm (minimal, editorial, developer, corporate, creative, earthy, bold), được bộc lộ trong ThemeGallery của dải lệnh Design với chuyển đổi trực tiếp và "Apply to all"
+- **41 mẫu thiết kế (preset) dựa trên token** thuộc 7 nhóm (minimal, editorial, developer, corporate, creative, earthy, bold), được bộc lộ trong ThemeGallery của dải lệnh Design với chuyển đổi trực tiếp và "Apply to all"
 - **6 hiệu ứng chuyển**: none, fade, slide, convex, concave, zoom
 - **Bảng Design Ideas** — gợi ý bố cục và giao diện theo heuristic (không dùng AI)
 - **Mẫu tùy chỉnh**: Lưu bất kỳ slide nào thành một mẫu tái sử dụng để dùng lại trên nhiều bài trình chiếu

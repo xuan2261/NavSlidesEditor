@@ -77,3 +77,7 @@ plans/**/research/parser-sandbox/node_modules/
 sessions
 slides.com
 xuatN26th7
+
+# Python
+__pycache__/
+*.pyc

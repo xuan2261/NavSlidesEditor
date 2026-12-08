@@ -56,7 +56,7 @@ Bạn sẽ thấy một slide với hai chỗ dành sẵn cho văn bản: một 
 ## 6. Áp dụng một giao diện
 
 1. Mở thẻ **Design** trong dải lệnh (ribbon).
-2. Nhấn **Themes** để mở ThemeGallery, nơi hiển thị 39 mẫu thiết kế (preset) dựa trên token thuộc 7 danh mục cùng với **12 theme nền reveal.js** tích hợp sẵn (bao gồm `Blood`).
+2. Nhấn **Themes** để mở ThemeGallery, nơi hiển thị 41 mẫu thiết kế (preset) dựa trên token thuộc 7 danh mục cùng với **12 theme nền reveal.js** tích hợp sẵn (bao gồm `Blood`).
 3. Nhấn vào bất kỳ mẫu thiết kế (preset) hoặc theme nền nào để áp dụng.
 4. Nền và kiểu chữ cập nhật trên tất cả các slide ngay lập tức. Dùng **Apply to all** để xóa các tùy chỉnh riêng cho từng slide.
 

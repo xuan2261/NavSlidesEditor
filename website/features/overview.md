@@ -79,7 +79,7 @@ The footer system lets you define a **section sequence** shown at the bottom of 
 ## Themes & Templates
 
 - **12 built-in reveal.js themes**: Black, White, League, Beige, Sky, Night, Serif, Simple, Solarized, Blood, Moon, Dracula
-- **39 token-based design presets** across 7 categories (minimal, editorial, developer, corporate, creative, earthy, bold), surfaced in the Design ribbon's ThemeGallery with live-switch and "Apply to all"
+- **41 token-based design presets** across 7 categories (minimal, editorial, developer, corporate, creative, earthy, bold), surfaced in the Design ribbon's ThemeGallery with live-switch and "Apply to all"
 - **6 transitions**: none, fade, slide, convex, concave, zoom
 - **Design Ideas panel** — heuristic layout and theme suggestions (no AI)
 - **Custom templates**: Save any slide as a reusable template to re-use across presentations
