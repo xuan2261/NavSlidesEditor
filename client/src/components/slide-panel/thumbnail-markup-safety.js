@@ -33,6 +33,12 @@ const LOCAL_REFERENCE = /^#[a-zA-Z_][\w:.-]*$/
 const LOCAL_SVG_URL =
   /^(?:url\(\s*(?:#[a-zA-Z_][\w:.-]*|"#[a-zA-Z_][\w:.-]*"|'#[a-zA-Z_][\w:.-]*')\s*\)|none)$/i
 
+const UNSAFE_TEXT = /[\\@{}<>]|\p{Cc}/u
+const CSS_COMMENTS = /\/\*|\*\//
+const UNSAFE_CSS_FUNC =
+  /(?:^|[^a-z0-9_-])(?:(?:-(?:webkit|moz|ms|o)-)?(?:image-set|cross-fade|element|binding)|expression|javascript|vbscript|behavior|@import|image|paint|src|var)\s*\(/i
+const UNSAFE_SCHEME = /(?:javascript|vbscript)\s*:/i
+
 function safeImageSource(value) {
   const url = String(value || '').trim()
   if (/^data:/i.test(url)) return RASTER_DATA.test(url)
@@ -40,7 +46,9 @@ function safeImageSource(value) {
 }
 
 function safeStyle(value, properties, svg = false) {
-  return String(value || '')
+  const raw = String(value || '')
+  if (CSS_COMMENTS.test(raw)) return ''
+  return raw
     .split(';')
     .map((declaration) => {
       const colon = declaration.indexOf(':')
@@ -50,10 +58,9 @@ function safeStyle(value, properties, svg = false) {
       if (
         !properties.has(name) ||
         !css ||
-        /[\\@{}<>]|\p{Cc}/u.test(css) ||
-        /(?:expression|javascript|behavior|binding|@import|image-set|cross-fade|paint|var)\s*\(/i.test(
-          css
-        )
+        UNSAFE_TEXT.test(css) ||
+        UNSAFE_CSS_FUNC.test(css) ||
+        UNSAFE_SCHEME.test(css)
       )
         return ''
       // SVG gradients use local paint servers; no external CSS/resource URLs.
@@ -131,7 +138,10 @@ function cleanSvg(node) {
         node.removeAttribute(attr.name)
     } else if (
       !SVG_ATTRS.has(name) ||
-      /[\\@{}<>]|\p{Cc}/u.test(value) ||
+      UNSAFE_TEXT.test(value) ||
+      CSS_COMMENTS.test(value) ||
+      UNSAFE_CSS_FUNC.test(value) ||
+      UNSAFE_SCHEME.test(value) ||
       (/url\s*\(/i.test(value) && !LOCAL_SVG_URL.test(value))
     ) {
       node.removeAttribute(attr.name)

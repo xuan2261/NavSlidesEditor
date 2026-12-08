@@ -142,4 +142,29 @@ describe('svg-unique-ids', () => {
     expect(out2).toBe(huge.replace('id="m1"', 'id="p-m1"'))
     expect(d2).toBeLessThan(100)
   })
+
+  it('handles padded numeric entity quotes with &-dense bodies in linear time while preserving valid scoping', () => {
+    const cases = [
+      `&#${'0'.repeat(40000)}34;`,
+      `&#x${'0'.repeat(20000)}22;`,
+      `&#${'0'.repeat(20000)}39;`,
+    ]
+    const ampersands = ['&'.repeat(100000), '&'.repeat(40000), '&'.repeat(40000)]
+    for (const [index, q] of cases.entries()) {
+      const dosSvg = `<svg><defs><mask id="m1"/></defs><rect fill="url(${q}#${ampersands[index]}${q})"/></svg>`
+      const t0 = performance.now()
+      const dosOut = scopeSvgIds(dosSvg, 'p')
+      expect(performance.now() - t0).toBeLessThan(100)
+      expect(dosOut).toBe(dosSvg.replace('id="m1"', 'id="p-m1"'))
+
+      const validSvg = `<svg><defs><mask id="mask1"/></defs><rect fill="url(${q}#mask1${q})"/></svg>`
+      const validOut = scopeSvgIds(validSvg, 'p')
+      expect(validOut).toContain(`url(${q}#p-mask1${q})`)
+    }
+    const fourZero = scopeSvgIds(
+      '<svg><defs><mask id="mask1"/></defs><rect fill="url(&#000034;#mask1&#000034;)"/></svg>',
+      'p'
+    )
+    expect(fourZero).toContain('fill="url(&#000034;#p-mask1&#000034;)"')
+  })
 })
