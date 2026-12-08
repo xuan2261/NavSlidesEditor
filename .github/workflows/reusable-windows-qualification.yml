@@ -125,7 +125,7 @@ jobs:
           $PSNativeCommandArgumentPassing = 'Standard'
           node scripts/ci/release-receipt-workflow.mjs physical-preflight "${{ inputs.subject_sha }}" "${{ inputs.client_digest }}" "${{ inputs.gate_policy_version }}" "${{ inputs.linux_ci_run_id }}" "${{ inputs.officecli_receipt_run_id }}" "${{ inputs.fidelity_receipt_run_id }}" "${{ inputs.officecli_receipt_artifact }}" "${{ inputs.fidelity_receipt_artifact }}"
           if ($LASTEXITCODE -ne 0) { throw 'source/physical evidence blocked; packaging/signing not admitted' }
-      - run: node scripts/prepare-electron.js
+      - run: node scripts/prepare-electron.js --profile desktop
       - run: npm run runtime:verify
       - run: npm run electron:builder -- --win nsis portable --publish never
       - name: Verify artifact completeness and runtime closure

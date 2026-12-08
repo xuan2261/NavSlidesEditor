@@ -22,9 +22,7 @@ const roots = []
 function sandbox() {
   const root = mkdtempSync(join(tmpdir(), 'navslides-release-producer-test-'))
   roots.push(root)
-  mkdirSync(join(root, 'electron'))
   writeFileSync(join(root, 'package-lock.json'), '{}')
-  writeFileSync(join(root, 'electron/server-package-lock.json'), '{}')
   return root
 }
 function put(root, path, value) {

@@ -57,11 +57,7 @@ const {
   isCheckedImmutableSemanticValue,
 } = require('./pptx-semantic-records.js')
 
-const {
-  chargeSemanticBudget,
-  chargeSemanticBudgetAsync,
-  measureSemanticBudget,
-} = require('./pptx-semantic-budget-receipts.js')
+const { measureSemanticBudget } = require('./pptx-semantic-budget-receipts.js')
 
 const DEFINITION_KINDS = new Set([
   'presentation-properties',
@@ -760,9 +756,8 @@ function createSemanticDocumentValidator(document, limits) {
 function normalizePptxSemanticDocument(input, options = {}, { predecessor } = {}) {
   const { limits, cached } = prepareSemanticLimits(input, options)
   if (cached) return cached
-  // Charge every occurrence, including checked clone shortcuts. Only owned
-  // subtrees with exact context-independent metrics can skip inspection.
-  chargeSemanticBudget(input, limits, PptxSemanticValidationError)
+  // Budget charging, safe JSON dispatch check, and owned-subtree bounds are fused
+  // into cloneImmutableSemanticDocument so input is traversed once.
   const document = cloneImmutableSemanticDocument(
     input,
     limits,
@@ -806,10 +801,6 @@ async function normalizePptxSemanticDocumentAsync(
 ) {
   const { limits, cached } = prepareSemanticLimits(input, options)
   if (cached) return cached
-  await chargeSemanticBudgetAsync(input, limits, PptxSemanticValidationError, {
-    maybeYield,
-    signal,
-  })
   const document = await cloneImmutableSemanticDocumentAsync(
     input,
     limits,

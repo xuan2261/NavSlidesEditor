@@ -49,6 +49,7 @@ export const DECLARED_FILES = Object.freeze([
   '.prettierrc',
   '.prettierignore',
   '.gitignore',
+  '.gitattributes',
   '.dockerignore',
   'vitest-setup-storage-isolation.js',
   'vitest-setup-jsdom-pointer-event-polyfills-for-radix-ui.js',
@@ -69,6 +70,7 @@ const EXCLUDED_SEGMENTS = new Set([
   'playwright-report',
   'coverage',
   'vendor',
+  'target',
 ])
 const GENERATED =
   /(?:education-(?:release|package|qualification)|run-results|coverage-matrix|extended-domain-coverage|inventory|build_output|client-dist-manifest|runtime-receipt|release-state|\.log(?:\.|$))/i
@@ -130,8 +132,15 @@ export function collectDeclaredInputs(root) {
   }
   for (const file of DECLARED_FILES)
     if (existsSync(resolve(root, file))) {
-      const target = resolve(root, file), claude = resolve(root, 'CLAUDE.md')
-      if (lstatSync(target).isSymbolicLink() && (file !== 'AGENTS.md' || readlinkSync(target) !== 'CLAUDE.md' || !existsSync(claude) || lstatSync(claude).isSymbolicLink()))
+      const target = resolve(root, file),
+        claude = resolve(root, 'CLAUDE.md')
+      if (
+        lstatSync(target).isSymbolicLink() &&
+        (file !== 'AGENTS.md' ||
+          readlinkSync(target) !== 'CLAUDE.md' ||
+          !existsSync(claude) ||
+          lstatSync(claude).isSymbolicLink())
+      )
         throw new Error(`Refusing symbolic link: ${file}`)
       files.push({ path: file, hash: fileHash(target) })
     }

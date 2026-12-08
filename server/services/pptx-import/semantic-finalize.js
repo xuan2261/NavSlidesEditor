@@ -5,6 +5,7 @@ const {
   normalizeSemanticPresentationAsync,
 } = require('revealjs-shared/src/pptx-semantic-presentation')
 const { materializeTextDocumentAsync } = require('revealjs-shared/src/pptx-text-materialization')
+const { cloneOwnedTextData } = require('revealjs-shared/src/pptx-text-document')
 const { textDocumentHtml } = require('revealjs-shared/src/pptx-shape-label')
 const { PptxImportError } = require('./diagnostics')
 
@@ -114,18 +115,62 @@ function attachTextBindings(document, textStyleContexts) {
   return needsClone ? { ...document, instances } : document
 }
 
-function buildFastTextMaterializationDocument(document, textStyleContexts) {
+function tryCloneOwnedTextData(value) {
+  try {
+    return cloneOwnedTextData(value)
+  } catch {
+    // Defer invalid text contract errors to occurrence admission with exact sourceLocation.
+    return value
+  }
+}
+
+function buildFastTextMaterializationDocument(document, compacted, ownedRecords, internTarget) {
   const styles = {}
   for (const [styleId, style] of Object.entries(document.styles || {})) {
     if (style && TEXT_MATERIALIZE_STYLE_KINDS.has(style.kind)) {
       styles[styleId] = style
     }
   }
-  for (const [occurrenceId, context] of Object.entries(textStyleContexts || {})) {
-    styles[`text-context:${occurrenceId}`] = {
+  const ownedLayerSets = new Map()
+  function resolveLayerSet(set, declarations) {
+    const { key: targetKey, value: ownedTarget } = internTarget(set.target)
+    const recordIds = new Array(set.entries.length)
+    const entries = new Array(set.entries.length)
+    for (let i = 0; i < set.entries.length; i++) {
+      const recordId = declarations[set.entries[i]]
+      recordIds[i] = recordId
+      entries[i] = ownedRecords.get(recordId)
+    }
+    const setKey = `${targetKey}|${recordIds.join(',')}`
+    let layerSet = ownedLayerSets.get(setKey)
+    if (!layerSet) {
+      layerSet = Object.freeze({ target: ownedTarget, entries: Object.freeze(entries) })
+      ownedLayerSets.set(setKey, layerSet)
+    }
+    return layerSet
+  }
+  for (const compact of compacted.contexts) {
+    styles[`text-context:${compact.occurrenceId}`] = {
       kind: 'text-context',
       origin: 'source',
-      payload: context,
+      payload: {
+        schemaVersion: 1,
+        occurrenceId: compact.occurrenceId,
+        definitionId: compact.definitionId,
+        hostSlidePartUri: compact.hostSlidePartUri,
+        bindings: compact.bindings,
+        theme: ownedRecords.get(compact.theme),
+        body: resolveLayerSet(compact.body, compact.declarations),
+        paragraphs: compact.paragraphs.map((paragraph) => ({
+          source: paragraph.source,
+          paragraph: resolveLayerSet(paragraph.paragraph, compact.declarations),
+          run: resolveLayerSet(paragraph.run, compact.declarations),
+          runs: paragraph.runs.map((run) => ({
+            source: run.source,
+            layers: resolveLayerSet(run.layers, compact.declarations),
+          })),
+        })),
+      },
     }
   }
   return { ...document, styles }
@@ -145,7 +190,40 @@ async function finalizeSemanticProjectionAsync(
   { maybeYield, signal } = {}
 ) {
   let document = attachTextBindings(inputDocument, textStyleContexts)
-  const textMatDoc = buildFastTextMaterializationDocument(document, textStyleContexts)
+  const resourcesId = `text-context-resources:${await hashJsonObjectAsync(
+    textStyleContexts,
+    maybeYield,
+    signal
+  )}`
+  const compacted = await compactTextContextsAsync(Object.values(textStyleContexts), resourcesId, {
+    maybeYield,
+    signal,
+  })
+  if (maybeYield) await maybeYield(signal)
+
+  const ownedRecords = new Map()
+  for (const [recordId, rec] of Object.entries(compacted.records)) {
+    if (rec.kind === 'theme' || rec.kind === 'declaration') {
+      ownedRecords.set(recordId, tryCloneOwnedTextData(rec.value))
+    }
+  }
+  const ownedTargets = new Map()
+  function internTarget(target) {
+    const key = JSON.stringify(target)
+    let cached = ownedTargets.get(key)
+    if (!cached) {
+      cached = { key, value: tryCloneOwnedTextData(target) }
+      ownedTargets.set(key, cached)
+    }
+    return cached
+  }
+
+  const textMatDoc = buildFastTextMaterializationDocument(
+    document,
+    compacted,
+    ownedRecords,
+    internTarget
+  )
   const hyperlinkPresentation = { ...presentation, slides, pptxSemantic: document }
   for (const slide of slides) {
     for (const element of slide.elements) {
@@ -175,16 +253,6 @@ async function finalizeSemanticProjectionAsync(
   }
   if (maybeYield) await maybeYield(signal)
 
-  const resourcesId = `text-context-resources:${await hashJsonObjectAsync(
-    textStyleContexts,
-    maybeYield,
-    signal
-  )}`
-  const compacted = await compactTextContextsAsync(Object.values(textStyleContexts), resourcesId, {
-    maybeYield,
-    signal,
-  })
-  if (maybeYield) await maybeYield(signal)
   const addedStyles = {}
   const styles = Object.isFrozen(document.styles) ? { ...document.styles } : document.styles
   if (styles !== document.styles) document = { ...document, styles }

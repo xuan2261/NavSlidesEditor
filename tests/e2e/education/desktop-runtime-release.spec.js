@@ -12,6 +12,7 @@ import { launchPresentPopup } from './present-offline-helpers.js'
 import { launchDesktop, closeDesktop } from './release-desktop-launch.js'
 import { desktopPolicyElement, probeDesktopPolicy } from './release-desktop-policy.js'
 import { observe } from './release-observations.js'
+import { desktopRasterDeck, assertRasterPngs } from './release-desktop-raster.js'
 
 import configuration from './desktop-runtime-config.cjs'
 const { desktopLane } = configuration
@@ -139,3 +140,19 @@ for (const { type, kind } of gameCases()) {
     }
   })
 }
+
+test('rasterizes latex, html, game, and curved line elements via Electron offscreen provider', async ({}, testInfo) => {
+  const lane = desktopLane(testInfo.project)
+  test.setTimeout(180000)
+  const desktop = await launchDesktop(lane, testInfo)
+  try {
+    const response = await desktop.request.post(
+      new URL('/api/presentations/raster-elements', desktop.page.url()).href,
+      { data: { presentation: desktopRasterDeck() } }
+    )
+    expect(response.status()).toBe(200)
+    assertRasterPngs(await response.json(), ['el-latex', 'el-html', 'el-game', 'el-line'])
+  } finally {
+    await closeDesktop(desktop)
+  }
+})

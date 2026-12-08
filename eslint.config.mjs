@@ -29,6 +29,7 @@ export default [
       '.omo/**',
       '**/.omo/**',
       'website/.vitepress/dist/**',
+      '**/target/**',
     ],
   },
   // Root-level tool configs
@@ -284,6 +285,17 @@ export default [
     languageOptions: {
       globals: {
         ...globals.node,
+      },
+      sourceType: 'commonjs',
+    },
+  },
+  // Electron offscreen raster provider executes serialized callbacks in browser context.
+  {
+    files: ['electron/raster-provider.js', 'electron/raster-capture.js'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+        ...globals.browser,
       },
       sourceType: 'commonjs',
     },

@@ -1,25 +1,65 @@
-const { parseXml, descendants, isNode, attr, textContent, A_URIS } = require('../ooxml-text-run-xml')
+const {
+  parseXml,
+  descendants,
+  isNode,
+  attr,
+  textContent,
+  A_URIS,
+} = require('../ooxml-text-run-xml')
 const { resolveRelationshipTarget } = require('../ooxml-scene-graph/parse-rels')
 const { drawingChildren } = require('./table-source-structure')
 
-const REL_URIS = new Set(['http://schemas.openxmlformats.org/package/2006/relationships', 'http://purl.oclc.org/ooxml/package/relationships'])
+const REL_URIS = new Set([
+  'http://schemas.openxmlformats.org/package/2006/relationships',
+  'http://purl.oclc.org/ooxml/package/relationships',
+])
 const enabled = (properties, name) => ['1', 'true'].includes(properties && attr(properties, name))
 
-async function readStylesPart(zip) {
+async function readStylesPart(zip, zipCache = null) {
   const relPath = 'ppt/_rels/presentation.xml.rels'
-  const entry = zip.file(relPath)
-  if (!entry) return null
-  let relXml
-  try { relXml = await entry.async('string') } catch (cause) {
-    throw new Error('Unable to read presentation table style relationships', { cause })
+  let relRoots
+  if (zipCache) {
+    try {
+      const parsed = await zipCache.parseXml(relPath)
+      if (!parsed) return null
+      relRoots = parsed.children
+    } catch (cause) {
+      throw new Error('Unable to read presentation table style relationships', { cause })
+    }
+  } else {
+    const entry = zip.file(relPath)
+    if (!entry) return null
+    let relXml
+    try {
+      relXml = await entry.async('string')
+    } catch (cause) {
+      throw new Error('Unable to read presentation table style relationships', { cause })
+    }
+    relRoots = parseXml(relXml)
   }
-  const relationships = descendants({ children: parseXml(relXml) }, (node) =>
-    isNode(node, REL_URIS, 'Relationship') && /\/tableStyles$/.test(attr(node, 'Type') || '') && attr(node, 'TargetMode') !== 'External')
+  const relationships = descendants(
+    { children: relRoots },
+    (node) =>
+      isNode(node, REL_URIS, 'Relationship') &&
+      /\/tableStyles$/.test(attr(node, 'Type') || '') &&
+      attr(node, 'TargetMode') !== 'External'
+  )
   if (relationships.length !== 1) return null
   const target = resolveRelationshipTarget(relPath, attr(relationships[0], 'Target'))
-  const styleEntry = target && zip.file(target)
+  if (!target) return null
+  if (zipCache) {
+    try {
+      const parsed = await zipCache.parseXml(target)
+      return parsed ? parsed.children : null
+    } catch (cause) {
+      throw new Error(`Unable to read table styles part ${target}`, { cause })
+    }
+  }
+  const styleEntry = zip.file(target)
   if (!styleEntry) return null
-  try { return parseXml(await styleEntry.async('string')) } catch (cause) {
+  try {
+    return parseXml(await styleEntry.async('string'))
+  } catch (cause) {
     throw new Error(`Unable to read table styles part ${target}`, { cause })
   }
 }
@@ -27,7 +67,11 @@ async function readStylesPart(zip) {
 // undefined means absent; null means present but unsupported, never a fallback.
 function explicitFill(node) {
   if (!node) return undefined
-  const fills = node.children.filter((child) => A_URIS.has(child.uri) && /^(?:noFill|solidFill|gradFill|blipFill|pattFill|grpFill|fillRef)$/.test(child.local))
+  const fills = node.children.filter(
+    (child) =>
+      A_URIS.has(child.uri) &&
+      /^(?:noFill|solidFill|gradFill|blipFill|pattFill|grpFill|fillRef)$/.test(child.local)
+  )
   if (!fills.length) return undefined
   if (fills.length !== 1) return null
   const fill = fills[0]
@@ -35,7 +79,11 @@ function explicitFill(node) {
   if (fill.local !== 'solidFill' || fill.children.length !== 1) return null
   const color = fill.children[0]
   const value = attr(color, 'val')
-  return isNode(color, A_URIS, 'srgbClr') && !color.children.length && /^[\da-f]{6}$/i.test(value || '') ? `#${value}` : null
+  return isNode(color, A_URIS, 'srgbClr') &&
+    !color.children.length &&
+    /^[\da-f]{6}$/i.test(value || '')
+    ? `#${value}`
+    : null
 }
 
 function regionFill(style, name) {
@@ -58,20 +106,24 @@ function selectedTableStyle(table, styles, sourceXml) {
   if (ids.length !== 1) return null
   // tableStyleId is text, not a name and not the tableStyles default style.
   const id = textContent(sourceXml, ids[0]).trim()
-  const candidates = descendants({ children: styles }, (node) => isNode(node, A_URIS, 'tblStyle') && attr(node, 'styleId') === id)
+  const candidates = descendants(
+    { children: styles },
+    (node) => isNode(node, A_URIS, 'tblStyle') && attr(node, 'styleId') === id
+  )
   return candidates.length === 1 ? candidates[0] : null
 }
-
 
 function conditionalRegions(properties, row, col, rows, cols) {
   const regions = ['wholeTbl']
   if (enabled(properties, 'bandRow')) {
     const offset = enabled(properties, 'firstRow') ? 1 : 0
-    if (row >= offset && !(row === rows - 1 && enabled(properties, 'lastRow'))) regions.push((row - offset) % 2 ? 'band2H' : 'band1H')
+    if (row >= offset && !(row === rows - 1 && enabled(properties, 'lastRow')))
+      regions.push((row - offset) % 2 ? 'band2H' : 'band1H')
   }
   if (enabled(properties, 'bandCol')) {
     const offset = enabled(properties, 'firstCol') ? 1 : 0
-    if (col >= offset && !(col === cols - 1 && enabled(properties, 'lastCol'))) regions.push((col - offset) % 2 ? 'band2V' : 'band1V')
+    if (col >= offset && !(col === cols - 1 && enabled(properties, 'lastCol')))
+      regions.push((col - offset) % 2 ? 'band2V' : 'band1V')
   }
   if (!col && enabled(properties, 'firstCol')) regions.push('firstCol')
   if (col === cols - 1 && enabled(properties, 'lastCol')) regions.push('lastCol')

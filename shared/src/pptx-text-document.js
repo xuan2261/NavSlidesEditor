@@ -3,11 +3,11 @@
 // remain OOXML 1/1000 percent; rotation remains 1/60000 degree. No defaults/fitting.
 // Resolve only on first use: these modules can cycle back through text contracts.
 let semanticRecords, ommlDocument, geometryColor, geometryDocument, textHyperlinks
-const getSemanticRecords = () => semanticRecords ||= require('./pptx-semantic-records')
-const getOmmlDocument = () => ommlDocument ||= require('./pptx-omml-document')
-const getGeometryColor = () => geometryColor ||= require('./pptx-geometry-color')
-const getGeometryDocument = () => geometryDocument ||= require('./pptx-geometry-document')
-const getTextHyperlinks = () => textHyperlinks ||= require('./pptx-text-hyperlinks')
+const getSemanticRecords = () => (semanticRecords ||= require('./pptx-semantic-records'))
+const getOmmlDocument = () => (ommlDocument ||= require('./pptx-omml-document'))
+const getGeometryColor = () => (geometryColor ||= require('./pptx-geometry-color'))
+const getGeometryDocument = () => (geometryDocument ||= require('./pptx-geometry-document'))
+const getTextHyperlinks = () => (textHyperlinks ||= require('./pptx-text-hyperlinks'))
 const validRunHyperlinks = (...args) => getTextHyperlinks().validRunHyperlinks(...args)
 const TEXT_DOCUMENT_LIMITS = Object.freeze({
   maxParagraphs: 4096,
@@ -56,57 +56,97 @@ function cloneTextData(input) {
 // Internal owned handoff: public normalizers always allocate detached output.
 const ownedTextReceipts = new WeakMap()
 const ownedDocumentReceipts = new WeakMap()
-const textBudgetKey = () => `text-contract-v1:${Object.values(TEXT_DOCUMENT_LIMITS).join(':')}`
+const TEXT_BUDGET_KEY = `text-contract-v1:${Object.values(TEXT_DOCUMENT_LIMITS).join(':')}`
+function isOwnedTextData(value) {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    Boolean(ownedTextReceipts.get(value)?.has(TEXT_BUDGET_KEY))
+  )
+}
 function cloneOwnedTextData(input) {
   return cloneTextDataCore(input, true)
 }
 function cloneTextDataCore(input, reuseOwned) {
-  // Limits are mutable in tests/embedders: receipts describe one complete budget.
-  const budgetKey = textBudgetKey()
-  const staged = []
+  if (input === null || typeof input === 'boolean') return input
+  if (typeof input === 'number') {
+    if (!Number.isFinite(input)) fail('plain JSON')
+    return input
+  }
+  if (typeof input === 'string') {
+    if (input.length * 2 > TEXT_DOCUMENT_LIMITS.maxBytes) fail('JSON bytes')
+    return input
+  }
+  if (typeof input !== 'object') fail('plain JSON')
+  if (reuseOwned && ownedTextReceipts.get(input)?.has(TEXT_BUDGET_KEY)) {
+    return input
+  }
+  const staged = reuseOwned ? [] : null
   const ancestors = new Set()
   let nodes = 0,
-    bytes = 0
-  const frames = []
-  const records = reuseOwned ? getSemanticRecords() : null
+    bytes = 0,
+    lastDepth = 0,
+    lastOmml = false
+  let records = null
   function clone(value, depth) {
-    const receipt = reuseOwned && value && typeof value === 'object' && ownedTextReceipts.get(value)?.get(budgetKey)
+    const receipt =
+      reuseOwned &&
+      value &&
+      typeof value === 'object' &&
+      ownedTextReceipts.get(value)?.get(TEXT_BUDGET_KEY)
     if (receipt) {
       nodes += receipt.nodes
       bytes += receipt.bytes
-      for (const frame of frames) frame.depth = Math.max(frame.depth, depth + receipt.depth)
-      if (nodes > TEXT_DOCUMENT_LIMITS.maxNodes || depth + receipt.depth > TEXT_DOCUMENT_LIMITS.maxDepth)
+      const hitDepth = depth + receipt.depth
+      if (nodes > TEXT_DOCUMENT_LIMITS.maxNodes || hitDepth > TEXT_DOCUMENT_LIMITS.maxDepth)
         fail('JSON budget')
       if (bytes > TEXT_DOCUMENT_LIMITS.maxBytes) fail('JSON bytes')
+      lastDepth = hitDepth
+      lastOmml = false
       return value
     }
-    for (const frame of frames) frame.depth = Math.max(frame.depth, depth)
     if (++nodes > TEXT_DOCUMENT_LIMITS.maxNodes || depth > TEXT_DOCUMENT_LIMITS.maxDepth)
       fail('JSON budget')
-    if (value === null || typeof value === 'boolean') return value
-    if (typeof value === 'number' && Number.isFinite(value)) return value
+    if (value === null || typeof value === 'boolean') {
+      lastDepth = depth
+      lastOmml = false
+      return value
+    }
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      lastDepth = depth
+      lastOmml = false
+      return value
+    }
     if (typeof value === 'string') {
       bytes += value.length * 2
       if (bytes > TEXT_DOCUMENT_LIMITS.maxBytes) fail('JSON bytes')
+      lastDepth = depth
+      lastOmml = false
       return value
     }
     if (!value || typeof value !== 'object' || ancestors.has(value)) fail('plain JSON')
     const list = Array.isArray(value)
     if (Object.getPrototypeOf(value) !== (list ? Array.prototype : Object.prototype))
       fail('JSON prototype')
-    const keys = Reflect.ownKeys(value).filter((key) => !(list && key === 'length'))
+    const keys = list
+      ? Reflect.ownKeys(value).filter((key) => key !== 'length')
+      : Reflect.ownKeys(value)
     if (keys.length > TEXT_DOCUMENT_LIMITS.maxRuns || (list && keys.length !== value.length))
       fail('JSON keys')
     ancestors.add(value)
-    const startNodes = nodes - 1, startBytes = bytes
-    const frame = { depth, omml: false }
-    frames.push(frame)
+    const startNodes = nodes - 1,
+      startBytes = bytes
+    let maxDepth = depth,
+      hasOmml = false
     const result = list ? [] : {}
-    for (const key of keys) {
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i]
       const descriptor = Object.getOwnPropertyDescriptor(value, key)
       if (
         typeof key !== 'string' ||
-        ['__proto__', 'constructor', 'prototype'].includes(key) ||
+        key === '__proto__' ||
+        key === 'constructor' ||
+        key === 'prototype' ||
         !descriptor.enumerable ||
         !Object.hasOwn(descriptor, 'value') ||
         (list && (!/^(0|[1-9]\d*)$/.test(key) || Number(key) >= value.length))
@@ -116,11 +156,15 @@ function cloneTextDataCore(input, reuseOwned) {
       if (bytes > TEXT_DOCUMENT_LIMITS.maxBytes) fail('JSON bytes')
       // Only equation runs own the deeper OMML JSON grammar. Inspect the tag's
       // descriptor, not value.kind: a later accessor must never run during handoff.
-      if (key === 'ommlDocument' && !list &&
-          Object.getOwnPropertyDescriptor(value, 'kind')?.value === 'equation' &&
-          descriptor.value && typeof descriptor.value === 'object') {
+      if (
+        key === 'ommlDocument' &&
+        !list &&
+        Object.getOwnPropertyDescriptor(value, 'kind')?.value === 'equation' &&
+        descriptor.value &&
+        typeof descriptor.value === 'object'
+      ) {
         if (ancestors.has(descriptor.value)) fail('plain JSON')
-        for (const frame of frames) frame.omml = true
+        hasOmml = true
         const subtree = getOmmlDocument().cloneOmmlData(descriptor.value)
         // The safe mutable clone has its own depth budget, but every JSON value
         // and key still consumes the same aggregate text node/byte budgets.
@@ -129,8 +173,8 @@ function cloneTextDataCore(input, reuseOwned) {
           if (typeof node === 'string') bytes += node.length * 2
           if (bytes > TEXT_DOCUMENT_LIMITS.maxBytes) fail('JSON bytes')
           if (!node || typeof node !== 'object') return
-          for (const [key, child] of Object.entries(node)) {
-            bytes += key.length * 2 + 16
+          for (const [k, child] of Object.entries(node)) {
+            bytes += k.length * 2 + 16
             if (bytes > TEXT_DOCUMENT_LIMITS.maxBytes) fail('JSON bytes')
             measure(child)
           }
@@ -147,29 +191,42 @@ function cloneTextDataCore(input, reuseOwned) {
         result[key] = subtree
       } else {
         result[key] = clone(descriptor.value, depth + 1)
+        if (lastDepth > maxDepth) maxDepth = lastDepth
+        if (lastOmml) hasOmml = true
       }
     }
     ancestors.delete(value)
-    frames.pop()
     if (reuseOwned) {
       Object.freeze(result)
-      if (!frame.omml) {
-        const receipt = { nodes: nodes - startNodes, bytes: bytes - startBytes, depth: frame.depth - depth }
+      if (!hasOmml) {
+        const receipt = {
+          nodes: nodes - startNodes,
+          bytes: bytes - startBytes,
+          depth: maxDepth - depth,
+        }
         staged.push([result, receipt])
+        records ||= getSemanticRecords()
         // Only checked allocations, never merely frozen caller objects, qualify.
-        if (records.isCheckedImmutableSemanticValue(value) ||
-            records.isOwnedDecodedSemanticValue(value))
+        if (
+          records.isCheckedImmutableSemanticValue(value) ||
+          records.isOwnedDecodedSemanticValue(value)
+        )
           staged.push([value, receipt])
       }
     }
+    lastDepth = maxDepth
+    lastOmml = hasOmml
     return result
   }
   const result = clone(input, 0)
   // A failed aggregate clone publishes no partial producer receipts.
-  for (const [value, receipt] of staged) {
-    let budgets = ownedTextReceipts.get(value)
-    if (!budgets) ownedTextReceipts.set(value, budgets = new Map())
-    budgets.set(budgetKey, receipt)
+  if (reuseOwned) {
+    for (let i = 0; i < staged.length; i++) {
+      const [value, receipt] = staged[i]
+      let budgets = ownedTextReceipts.get(value)
+      if (!budgets) ownedTextReceipts.set(value, (budgets = new Map()))
+      budgets.set(TEXT_BUDGET_KEY, receipt)
+    }
   }
   return result
 }
@@ -290,24 +347,39 @@ const outlineColor = (v) => {
 }
 // Authored line declarations outlive any one renderer's paint capabilities.
 const outlineFill = oneOf('none', 'solid')
-const outlineDash = (v) => record(v, {
-  kind: oneOf('preset'),
-  value: (value) => Object.hasOwn(getGeometryDocument().PRESET_DASH_PATTERNS, value),
-}, ['kind', 'value'])
+const outlineDash = (v) =>
+  record(
+    v,
+    {
+      kind: oneOf('preset'),
+      value: (value) => Object.hasOwn(getGeometryDocument().PRESET_DASH_PATTERNS, value),
+    },
+    ['kind', 'value']
+  )
 const outline = (v) => {
-  if (!record(v, {
-    color: outlineColor,
-    width: number(0, 20116800, true),
-    fill: outlineFill,
-    dash: outlineDash,
-    // Glyph contours are closed: caps never introduce open line endpoints.
-    cap: oneOf('flat', 'rnd', 'sq'),
-    compound: oneOf('sng'),
-    alignment: oneOf('ctr'),
-    join: (j) => record(j, {
-      kind: oneOf('round', 'bevel', 'miter'), limit: number(0, 2147483647, true),
-    }, ['kind']) && (j.kind === 'miter' || !Object.hasOwn(j, 'limit')),
-  })) return false
+  if (
+    !record(v, {
+      color: outlineColor,
+      width: number(0, 20116800, true),
+      fill: outlineFill,
+      dash: outlineDash,
+      // Glyph contours are closed: caps never introduce open line endpoints.
+      cap: oneOf('flat', 'rnd', 'sq'),
+      compound: oneOf('sng'),
+      alignment: oneOf('ctr'),
+      join: (j) =>
+        record(
+          j,
+          {
+            kind: oneOf('round', 'bevel', 'miter'),
+            limit: number(0, 2147483647, true),
+          },
+          ['kind']
+        ) &&
+        (j.kind === 'miter' || !Object.hasOwn(j, 'limit')),
+    })
+  )
+    return false
   if (v.fill === 'none' && v.color && v.color.kind !== 'none') return false
   if (v.fill === 'solid' && v.color?.kind === 'none') return false
   // Positive ink needs a resolved authored color; do not invent a line color.
@@ -413,6 +485,7 @@ const BODY = {
     (v.mode === 'normal' ||
       (!Object.hasOwn(v, 'fontScale') && !Object.hasOwn(v, 'lineSpaceReduction'))),
 }
+const ALL_PROPERTIES = Object.freeze({ ...RUN, ...PARAGRAPH, ...BODY })
 const TEXT_PROPERTY_SCOPES = Object.freeze({
   run: Object.freeze(Object.keys(RUN)),
   paragraph: Object.freeze(Object.keys(PARAGRAPH)),
@@ -425,22 +498,18 @@ function validProperties(value, scope) {
 function normalizeTextProperties(input, scope) {
   const value = cloneTextData(input)
   if (scope !== undefined && !Object.hasOwn(TEXT_PROPERTY_SCOPES, scope)) fail('property scope')
-  if (
-    scope ? !validProperties(value, scope) : !record(value, Object.assign({}, RUN, PARAGRAPH, BODY))
-  )
-    fail('properties')
+  if (scope ? !validProperties(value, scope) : !record(value, ALL_PROPERTIES)) fail('properties')
   return value
 }
 function validateOwnedTextProperties(input, scope) {
   if (scope !== undefined && !Object.hasOwn(TEXT_PROPERTY_SCOPES, scope)) fail('property scope')
-  const owned = ownedTextReceipts.get(input)?.has(textBudgetKey())
+  const owned = ownedTextReceipts.get(input)?.has(TEXT_BUDGET_KEY)
   if (owned && ownedPropertyScopes.get(input)?.has(scope)) return input
   const value = owned ? input : cloneOwnedTextData(input)
-  if (scope ? !validProperties(value, scope) : !record(value, Object.assign({}, RUN, PARAGRAPH, BODY)))
-    fail('properties')
-  const scopes = ownedPropertyScopes.get(value) ?? new Set()
+  if (scope ? !validProperties(value, scope) : !record(value, ALL_PROPERTIES)) fail('properties')
+  let scopes = ownedPropertyScopes.get(value)
+  if (!scopes) ownedPropertyScopes.set(value, (scopes = new Set()))
   scopes.add(scope)
-  ownedPropertyScopes.set(value, scopes)
   return value
 }
 function normalizeTextDocument(input) {
@@ -450,13 +519,12 @@ function normalizeTextDocument(input) {
 // are separate receipts; neither raw freezing nor producer identity is proof.
 function normalizeOwnedTextDocument(input) {
   const cloned = cloneOwnedTextData(input)
-  const key = textBudgetKey()
-  const value = ownedTextReceipts.get(input)?.has(key) ? input : cloned
-  if (!ownedDocumentReceipts.get(value)?.has(key)) {
+  const value = ownedTextReceipts.get(input)?.has(TEXT_BUDGET_KEY) ? input : cloned
+  if (!ownedDocumentReceipts.get(value)?.has(TEXT_BUDGET_KEY)) {
     validateTextDocument(value)
-    const receipts = ownedDocumentReceipts.get(value) ?? new Set()
-    receipts.add(key)
-    ownedDocumentReceipts.set(value, receipts)
+    let receipts = ownedDocumentReceipts.get(value)
+    if (!receipts) ownedDocumentReceipts.set(value, (receipts = new Set()))
+    receipts.add(TEXT_BUDGET_KEY)
   }
   return value
 }
@@ -471,11 +539,15 @@ function validateTextDocument(value) {
   }
   const text = (v) =>
     typeof v === 'string' && (textLength += v.length) <= TEXT_DOCUMENT_LIMITS.maxTextLength
-  const proofing = (p) => record(p, { smtClean: bool, dirty: bool, err: bool, noProof: bool }) && Object.keys(p).length > 0
+  const proofing = (p) =>
+    record(p, { smtClean: bool, dirty: bool, err: bool, noProof: bool }) &&
+    Object.keys(p).length > 0
   const equation = (document) => {
     getOmmlDocument().normalizeOmmlDocument(document)
-    const visit = (node) => component(node.componentId) &&
-      (node.text === undefined || text(node.text)) && node.children.every(visit)
+    const visit = (node) =>
+      component(node.componentId) &&
+      (node.text === undefined || text(node.text)) &&
+      node.children.every(visit)
     return visit(document.root)
   }
   const run = (v) =>
@@ -497,10 +569,11 @@ function validateTextDocument(value) {
     ++runCount <= TEXT_DOCUMENT_LIMITS.maxRuns &&
     (v.kind === 'equation'
       ? Object.hasOwn(v, 'ommlDocument') && !Object.hasOwn(v, 'text') && !Object.hasOwn(v, 'field')
-      : !Object.hasOwn(v, 'ommlDocument') && (v.kind === 'break'
-        ? !Object.hasOwn(v, 'text') && !Object.hasOwn(v, 'field')
-        : Object.hasOwn(v, 'text') &&
-          (v.kind === 'field' ? Object.hasOwn(v, 'field') : !Object.hasOwn(v, 'field'))))
+      : !Object.hasOwn(v, 'ommlDocument') &&
+        (v.kind === 'break'
+          ? !Object.hasOwn(v, 'text') && !Object.hasOwn(v, 'field')
+          : Object.hasOwn(v, 'text') &&
+            (v.kind === 'field' ? Object.hasOwn(v, 'field') : !Object.hasOwn(v, 'field'))))
   const paragraph = (v) =>
     record(
       v,
@@ -638,6 +711,7 @@ function evaluateFontProfile(input) {
 module.exports = {
   TEXT_DOCUMENT_LIMITS,
   TEXT_PROPERTY_SCOPES,
+  isOwnedTextData,
   cloneTextData,
   cloneOwnedTextData,
   validateOwnedTextProperties,

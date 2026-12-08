@@ -15,6 +15,29 @@ const MIME_EXTENSIONS = new Map([
   ['image/x-wmf', 'wmf'],
 ])
 
+const EXTENSION_MIME_HINTS = new Map([
+  ['.png', 'image/png'],
+  ['.jpg', 'image/jpeg'],
+  ['.jpeg', 'image/jpeg'],
+  ['.gif', 'image/gif'],
+  ['.webp', 'image/webp'],
+  ['.bmp', 'image/bmp'],
+  ['.emf', 'image/x-emf'],
+  ['.wmf', 'image/x-wmf'],
+])
+const fallbackMediaRefCaches = new WeakMap()
+
+function getMediaRefCache(mediaIndex) {
+  if (mediaIndex?.resolvedCache instanceof Map) return mediaIndex.resolvedCache
+  if (!mediaIndex || typeof mediaIndex !== 'object') return null
+  let cache = fallbackMediaRefCaches.get(mediaIndex)
+  if (!cache) {
+    cache = new Map()
+    fallbackMediaRefCaches.set(mediaIndex, cache)
+  }
+  return cache
+}
+
 function sniffImage(buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 4) return null
   if (buffer.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))) {
@@ -49,7 +72,7 @@ function createMediaIndex(zip) {
       files.set(entry.name.replace(/\\/g, '/'), entry)
     }
   }
-  return { files }
+  return { files, resolvedCache: new Map() }
 }
 
 function parseDataUrl(value) {
@@ -127,18 +150,47 @@ async function persistZipMediaRef(mediaIndex, ref, uploadsDir = UPLOADS_DIR, opt
   const normalized = String(ref || '')
     .replace(/\\/g, '/')
     .replace(/^\/+/, '')
-  const entry = mediaIndex.files.get(normalized)
+  const entry = mediaIndex?.files?.get?.(normalized)
   if (!entry) return { url: null, warning: { code: 'media-ref-missing', ref: normalized } }
   options.signal?.throwIfAborted?.()
+  let hintedMime = options.hintedMime ?? null
+  if (hintedMime == null && options.inferMimeHint === true) {
+    hintedMime = EXTENSION_MIME_HINTS.get(path.posix.extname(normalized).toLowerCase()) || null
+  }
+  const cacheByTx = getMediaRefCache(mediaIndex)
+  const txKey = options.mediaTransaction || null
+  const cacheKey = `${normalized}\0${hintedMime || ''}\0${uploadsDir || ''}`
+  const txCache = cacheByTx?.get(txKey)
+  const cached = txCache?.get(cacheKey)
+  if (cached) {
+    return {
+      url: cached.url,
+      warning: cached.warning ? { ...cached.warning } : undefined,
+      unsupportedBrowserImage: cached.unsupportedBrowserImage,
+    }
+  }
   const buffer = toNodeBuffer(await entry.async('nodebuffer'))
-  return persistImageBuffer(buffer, null, uploadsDir, options)
+  const result = await persistImageBuffer(buffer, hintedMime, uploadsDir, options)
+  if (result.url && cacheByTx) {
+    let targetCache = txCache
+    if (!targetCache) {
+      targetCache = new Map()
+      cacheByTx.set(txKey, targetCache)
+    }
+    targetCache.set(cacheKey, {
+      url: result.url,
+      warning: result.warning ? { ...result.warning } : undefined,
+      unsupportedBrowserImage: result.unsupportedBrowserImage,
+    })
+  }
+  return result
 }
 
 async function persistMediaBlob(mediaIndex, ref, uploadsDir = UPLOADS_DIR, options = {}) {
   const normalized = String(ref || '')
     .replace(/\\/g, '/')
     .replace(/^\/+/, '')
-  const entry = mediaIndex.files.get(normalized)
+  const entry = mediaIndex?.files?.get?.(normalized)
   if (!entry) return { url: null, warning: { code: 'media-ref-missing', ref: normalized } }
   options.signal?.throwIfAborted?.()
   const buffer = toNodeBuffer(await entry.async('nodebuffer'))
@@ -193,7 +245,10 @@ async function persistImageForElement(element, mediaIndex, uploadsDir = UPLOADS_
 
   const refs = [element?.ref, element?.fill?.value?.ref].filter(Boolean)
   for (const ref of refs) {
-    const result = await persistZipMediaRef(mediaIndex, ref, uploadsDir, options)
+    const result = await persistZipMediaRef(mediaIndex, ref, uploadsDir, {
+      ...options,
+      inferMimeHint: true,
+    })
     if (result.url) return result
     if (!firstWarning) firstWarning = result.warning
   }

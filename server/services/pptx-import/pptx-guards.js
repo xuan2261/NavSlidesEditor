@@ -234,6 +234,7 @@ async function validatePptxPackage(filePath, originalName = filePath, limits = {
     entryCount: rawEntries.length,
     decompressedBytes: measuredBytes,
     fileSize: stat.size,
+    ...(limits?.returnBytes === true ? { bytes } : {}),
   }
 }
 

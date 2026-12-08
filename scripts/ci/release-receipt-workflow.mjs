@@ -56,7 +56,6 @@ async function common(subjectSha, clientDigest, policyVersion) {
     clientDigest,
     lockHashes: {
       workspace: await fileDigest('package-lock.json'),
-      electron: await fileDigest('electron/server-package-lock.json'),
     },
   }
   return { ...input, qualificationId: createQualificationId(input) }

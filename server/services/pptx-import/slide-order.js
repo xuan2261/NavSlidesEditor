@@ -7,26 +7,41 @@ function numericSlideOrder(parts) {
   return [...parts].sort(compareParserParts)
 }
 
-async function readSlideOrder(zip) {
+async function readSlideOrderUncached(zip, zipCache = null) {
   const fallback = numericSlideOrder(
     Object.keys(zip?.files || {}).filter((part) => /^ppt\/slides\/slide\d+\.xml$/i.test(part))
   )
-  const presentation = zip?.file?.('ppt/presentation.xml')
-  if (!presentation) return fallback
-  const roots = parseXml(await presentation.async('string'))
+  let roots
+  if (zipCache) {
+    const parsed = await zipCache.parseXml('ppt/presentation.xml')
+    if (!parsed) return fallback
+    roots = parsed.children
+  } else {
+    const presentation = zip?.file?.('ppt/presentation.xml')
+    if (!presentation) return fallback
+    roots = parseXml(await presentation.async('string'))
+  }
   const root = roots.find((node) => node.local === 'presentation' && P_URIS.has(node.uri))
   const lists =
     root?.children.filter((node) => node.local === 'sldIdLst' && P_URIS.has(node.uri)) || []
   // Synthetic mapper fixtures can omit the presentation list.
   if (!lists.length) return fallback
   const ids = lists[0].children.filter((node) => node.local === 'sldId' && P_URIS.has(node.uri))
-  const relFile = zip.file('ppt/_rels/presentation.xml.rels')
-  const rels = relFile
-    ? descendants(
-        { children: parseXml(await relFile.async('string')) },
-        (node) => node.local === 'Relationship'
-      )
-    : []
+  let rels = []
+  if (zipCache) {
+    const parsedRels = await zipCache.parseXml('ppt/_rels/presentation.xml.rels')
+    if (parsedRels) {
+      rels = descendants({ children: parsedRels.children }, (node) => node.local === 'Relationship')
+    }
+  } else {
+    const relFile = zip.file('ppt/_rels/presentation.xml.rels')
+    rels = relFile
+      ? descendants(
+          { children: parseXml(await relFile.async('string')) },
+          (node) => node.local === 'Relationship'
+        )
+      : []
+  }
   const parts = ids.map((node) => {
     const idAttribute = node.attrs.find(
       (item) =>
@@ -50,6 +65,11 @@ async function readSlideOrder(zip) {
   if (new Set(parts).size !== parts.length)
     throw new PptxImportError('Presentation contains duplicate slide relationships')
   return parts
+}
+
+async function readSlideOrder(zip, zipCache = null) {
+  if (zipCache) return zipCache.getSlideOrder(() => readSlideOrderUncached(zip, zipCache))
+  return readSlideOrderUncached(zip, null)
 }
 
 async function orderParserSlides(output, zip) {

@@ -1,11 +1,12 @@
 const {
   cloneTextData,
   cloneOwnedTextData,
+  isOwnedTextData,
   normalizeOwnedTextDocument,
   TEXT_PROPERTY_SCOPES,
 } = require('./pptx-text-document')
 const { expandTextContext } = require('./pptx-semantic-text-context-codec')
-const { resolveProperties } = require('./pptx-style-resolution')
+const { resolvePropertiesOwned } = require('./pptx-style-resolution')
 const { evaluateTextFieldPreviews } = require('./pptx-text-field-preview')
 const { resolveGeometryColorPaint } = require('./pptx-geometry-color')
 const { findInheritanceOverride } = require('./pptx-inheritance-targets')
@@ -44,20 +45,35 @@ function cacheOccurrence(document, instance, value) {
   }
 }
 const DIRECT_KIND = Object.freeze({ body: 'body', paragraph: 'paragraph', run: 'run' })
-
-function source(path) {
-  return { part: 'pptx-occurrence', path }
+const EFFECTIVE_SOURCE = Object.freeze({ part: 'pptx-occurrence', path: 'effective' })
+const SCOPE_PROPERTY_SETS = Object.freeze({
+  body: new Set(TEXT_PROPERTY_SCOPES.body),
+  paragraph: new Set(TEXT_PROPERTY_SCOPES.paragraph),
+  run: new Set(TEXT_PROPERTY_SCOPES.run),
+})
+const ownedKeyIds = new WeakMap()
+let nextOwnedKeyId = 0
+function ownedKeyId(value) {
+  let id = ownedKeyIds.get(value)
+  if (id === undefined) {
+    id = `@${++nextOwnedKeyId}`
+    ownedKeyIds.set(value, id)
+  }
+  return id
 }
 
 function canonicalResolved(property, result) {
+  if (result.resolved === null) {
+    if ((property === 'outline' || property === 'highlight') && result.authored !== null)
+      throw new TypeError(`Unresolved text ${property}: ${result.unsupportedReason}`)
+    return undefined
+  }
   if (
-    ['outline', 'highlight'].includes(property) &&
-    result.authored !== null &&
-    result.resolved === null
-  )
-    throw new TypeError(`Unresolved text ${property}: ${result.unsupportedReason}`)
-  if (result.resolved === null) return undefined
-  if (['fontLatin', 'fontEastAsian', 'fontComplexScript', 'bulletFont'].includes(property)) {
+    property === 'fontLatin' ||
+    property === 'fontEastAsian' ||
+    property === 'fontComplexScript' ||
+    property === 'bulletFont'
+  ) {
     if (result.resolved === 'text') return 'text'
     return {
       ...(result.authored && typeof result.authored === 'object' ? result.authored : {}),
@@ -65,7 +81,7 @@ function canonicalResolved(property, result) {
     }
   }
   if (property === 'highlight' && result.resolved.kind === 'none') return { kind: 'none' }
-  if (['color', 'bulletColor', 'highlight'].includes(property)) {
+  if (property === 'color' || property === 'bulletColor' || property === 'highlight') {
     if (result.resolved === 'text') return 'text'
     const alpha = Math.round(result.resolved.alpha * 100000)
     return {
@@ -100,55 +116,84 @@ function textTheme(theme, document, resourcesId) {
   return { ...theme, colors, ...(Object.keys(colorAlpha).length ? { colorAlpha } : {}) }
 }
 
-function materializeProperties(scope, layers, direct, path, additional = [], compositions) {
-  const ownerScoped = direct.owner
-    ? Object.fromEntries(
-        Object.entries(direct.owner).filter(([k]) => TEXT_PROPERTY_SCOPES[scope].includes(k))
-      )
-    : undefined
-  const localScoped = direct.local
-    ? Object.fromEntries(
-        Object.entries(direct.local).filter(([k]) => TEXT_PROPERTY_SCOPES[scope].includes(k))
-      )
-    : undefined
-  const sourceScoped = direct.source
-    ? Object.fromEntries(
-        Object.entries(direct.source).filter(([k]) => TEXT_PROPERTY_SCOPES[scope].includes(k))
-      )
-    : undefined
-  const own = { ...sourceScoped, ...ownerScoped, ...localScoped }
-  if (!layers) return cloneTextData(own ?? {})
+function materializeProperties(scope, layers, direct, _path, additional = [], compositions) {
+  const scopeSet = SCOPE_PROPERTY_SETS[scope]
+  const own = {}
+  for (const obj of [direct.source, direct.owner, direct.local]) {
+    if (!obj) continue
+    for (const [k, v] of Object.entries(obj)) {
+      if (scopeSet.has(k)) own[k] = v
+    }
+  }
+  if (!layers) return cloneTextData(own)
   const kind = DIRECT_KIND[scope]
-  const entries = layers.entries.filter(
-    (entry) => entry.kind !== kind && !additional.includes(entry.kind)
-  )
-  for (const entry of additional) {
+  const entries = []
+  for (let i = 0; i < layers.entries.length; i++) {
+    const entry = layers.entries[i]
+    if (entry.kind !== kind && !additional.includes(entry.kind)) entries.push(entry)
+  }
+  for (let i = 0; i < additional.length; i++) {
+    const entry = additional[i]
     const properties = entry === 'paragraph' ? direct.paragraph : direct.run
     if (properties && Object.keys(properties).length)
       entries.push({
         id: `effective-${entry}`,
         kind: entry,
-        source: source(path),
+        source: EFFECTIVE_SOURCE,
         properties,
       })
   }
-  if (own && Object.keys(own).length)
-    entries.unshift({ id: `effective-${kind}`, kind, source: source(path), properties: own })
-  const result = {}
+  if (Object.keys(own).length)
+    entries.unshift({ id: `effective-${kind}`, kind, source: EFFECTIVE_SOURCE, properties: own })
   // Invocation-local canonical tuples: full expanded source/decode context is
   // fixed for this materialization. Keep the complete value key: layers, target,
-  // generated source paths, scoped source/owner/local declarations, paragraph
-  // defaults and theme are not all owned identities. Raw identity shortcuts
-  // would hide mutable children or conflate provenance across occurrences.
-  const tuple = { layers: { ...layers, entries }, ...(direct.theme ? { theme: direct.theme } : {}) }
-  const key = JSON.stringify(tuple)
-  let admitted = compositions.get(key)
-  if (!admitted) {
-    admitted = cloneOwnedTextData(tuple)
-    compositions.set(key, admitted)
+  // scoped source/owner/local declarations, paragraph defaults and theme are
+  // not all owned identities. Raw identity shortcuts would hide mutable children;
+  // only proven-owned values use monotonic IDs, unowned inputs use full JSON.
+  let key
+  if (
+    Object.keys(layers).length === 2 &&
+    Object.hasOwn(layers, 'target') &&
+    Object.hasOwn(layers, 'entries')
+  ) {
+    const targetKey = isOwnedTextData(layers.target)
+      ? ownedKeyId(layers.target)
+      : JSON.stringify(layers.target)
+    const themeKey = !direct.theme
+      ? ''
+      : isOwnedTextData(direct.theme)
+        ? ownedKeyId(direct.theme)
+        : JSON.stringify(direct.theme)
+    let entryKeys = ''
+    for (let i = 0; i < entries.length; i++) {
+      const entry = entries[i]
+      const part = isOwnedTextData(entry) ? ownedKeyId(entry) : JSON.stringify(entry)
+      entryKeys += i === 0 ? part : `\0${part}`
+    }
+    key = `${targetKey}\0${themeKey}\0${entries.length}\0${entryKeys}`
+  } else {
+    key = JSON.stringify({
+      layers: { ...layers, entries },
+      ...(direct.theme ? { theme: direct.theme } : {}),
+    })
   }
-  const properties = resolveProperties({ scope, ...admitted })
-  for (const property of TEXT_PROPERTY_SCOPES[scope]) {
+  let cached = compositions.get(key)
+  if (!cached) {
+    const tuple = {
+      layers: { ...layers, entries },
+      ...(direct.theme ? { theme: direct.theme } : {}),
+    }
+    cached = { admitted: cloneOwnedTextData(tuple), byScope: {} }
+    compositions.set(key, cached)
+  }
+  const properties = (cached.byScope[scope] ??= resolvePropertiesOwned({
+    scope,
+    ...cached.admitted,
+  }))
+  const result = {}
+  const scopeProperties = TEXT_PROPERTY_SCOPES[scope]
+  for (let i = 0; i < scopeProperties.length; i++) {
+    const property = scopeProperties[i]
     const resolved = canonicalResolved(property, properties[property])
     if (resolved !== undefined) result[property] = resolved
   }

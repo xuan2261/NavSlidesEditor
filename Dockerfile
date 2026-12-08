@@ -14,7 +14,6 @@ COPY plugins/ ./plugins/
 COPY server/ ./server/
 COPY shared/ ./shared/
 COPY scripts/ ./scripts/
-COPY electron/server-package-lock.json ./electron/server-package-lock.json
 RUN npm run vendor
 
 FROM vendor-builder AS source-client
@@ -33,8 +32,7 @@ RUN SUBJECT="${BUILD_SUBJECT_SHA:-$(node -e 'console.log(JSON.parse(require("fs"
   --subject "${SUBJECT}" \
   --dirty false \
   --build-command "npm run build" \
-  --lock workspace=package-lock.json \
-  --lock electron-server=electron/server-package-lock.json
+  --lock workspace=package-lock.json
 
 FROM node:22.23.3-trixie-slim@sha256:b26b04c123d9ff8ab646ceb18b9d75a1173acf64b9a401094b906d27b29338d4 AS rclone-builder
 RUN apt-get update \
@@ -69,6 +67,20 @@ RUN set -eu; \
   RCLONE_CONFIG=/tmp/rclone-smoke.conf "$rclone_bin" sync /tmp/rclone-smoke/source smoke:/tmp/rclone-smoke/destination --progress; \
   cmp /tmp/rclone-smoke/source/file /tmp/rclone-smoke/destination/file; \
   rm -rf /tmp/rclone-package /tmp/rclone-smoke /tmp/rclone-smoke.conf /tmp/rclone-source.tar.gz
+
+FROM node:22.23.3-trixie-slim@sha256:b26b04c123d9ff8ab646ceb18b9d75a1173acf64b9a401094b906d27b29338d4 AS server-deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY vendor-overrides/ ./vendor-overrides/
+COPY server/package.json ./server/package.json
+COPY shared/ ./shared/
+COPY scripts/ci/artifact-manifest-runtime.cjs ./scripts/ci/artifact-manifest-runtime.cjs
+COPY scripts/derive-server-lock.js ./scripts/derive-server-lock.js
+COPY scripts/electron-local-image-size.js ./scripts/electron-local-image-size.js
+COPY scripts/electron-server-dependencies.js ./scripts/electron-server-dependencies.js
+COPY scripts/prepare-electron.js ./scripts/prepare-electron.js
+RUN node scripts/prepare-electron.js --profile docker
+
 FROM node:22.23.3-trixie-slim@sha256:b26b04c123d9ff8ab646ceb18b9d75a1173acf64b9a401094b906d27b29338d4 AS runtime
 WORKDIR /app
 
@@ -82,15 +94,9 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/* /tmp/rclone.deb
 
 COPY --from=rclone-builder /tmp/rclone-source/rclone-v1.75.1/COPYING /usr/share/doc/rclone/copyright
-COPY vendor-overrides/ ./vendor-overrides/
-COPY server/package.json ./server/package.json
 COPY shared/ ./shared/
-COPY electron/server-package-lock.json ./electron/server-package-lock.json
 COPY scripts/ci/artifact-manifest-runtime.cjs ./scripts/ci/artifact-manifest-runtime.cjs
-COPY scripts/electron-local-image-size.js ./scripts/electron-local-image-size.js
-COPY scripts/electron-server-dependencies.js ./scripts/electron-server-dependencies.js
-COPY scripts/prepare-electron.js ./scripts/prepare-electron.js
-RUN node scripts/prepare-electron.js
+COPY --from=server-deps /app/server/node_modules ./server/node_modules
 
 WORKDIR /app/server
 RUN set -x; \

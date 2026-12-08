@@ -5,7 +5,15 @@ const { parseSpTree } = require('./ooxml-scene-graph/parse-sptree')
 const { mapBox } = require('./geometry')
 const { readSlideOrder, relationshipPart } = require('./slide-order')
 
-async function readZipText(zip, entry) {
+async function readZipText(zip, entry, zipCache = null) {
+  if (!entry) return ''
+  if (zipCache) {
+    try {
+      return (await zipCache.readText(entry)) ?? ''
+    } catch {
+      return ''
+    }
+  }
   const file = zip?.file?.(entry)
   if (!file) return ''
   try {
@@ -18,13 +26,16 @@ async function readZipText(zip, entry) {
 /**
  * Find layout path for a slide via rels (slideLayout relationship).
  */
-async function findSlideLayoutPath(zip, slideIndex) {
+async function findSlideLayoutPath(zip, slideIndex, zipCache = null) {
+  const order = zipCache
+    ? await zipCache.getSlideOrder(() => readSlideOrder(zip, zipCache))
+    : await readSlideOrder(zip)
   const slidePath =
-    (await readSlideOrder(zip))[slideIndex] ||
+    order[slideIndex] ||
     (!zip?.file?.('ppt/presentation.xml') ? `ppt/slides/slide${slideIndex + 1}.xml` : null)
   if (!slidePath) return null
   const relPath = relationshipPart(slidePath)
-  const relXml = await readZipText(zip, relPath)
+  const relXml = await readZipText(zip, relPath, zipCache)
   const m = String(relXml).match(
     /Type="[^"]*slideLayout"[^>]*Target="([^"]+)"|Target="([^"]+)"[^>]*Type="[^"]*slideLayout"/i
   )
@@ -124,14 +135,26 @@ async function resolveLayoutFromZip(slide, zip, options = {}) {
   const elements = [...(slide?.elements || [])]
   if (!zip) return { elements, injected: 0, decorativeInjected: 0, layoutPath: null }
 
+  const zipCache = options.zipCache || null
   const slideIndex = options.slideIndex ?? 0
-  const layoutPath = options.layoutPath ?? (await findSlideLayoutPath(zip, slideIndex))
+  const layoutPath = options.layoutPath ?? (await findSlideLayoutPath(zip, slideIndex, zipCache))
   if (!layoutPath) return { elements, injected: 0, decorativeInjected: 0, layoutPath: null }
 
-  const layoutXml = await readZipText(zip, layoutPath)
-  if (!layoutXml) return { elements, injected: 0, decorativeInjected: 0, layoutPath }
-
-  const nodes = parseSpTree(layoutXml)
+  let nodes
+  if (zipCache) {
+    try {
+      nodes = await zipCache.parseSpTree(layoutPath)
+    } catch {
+      nodes = []
+    }
+    if (!nodes.length && !(await readZipText(zip, layoutPath, zipCache))) {
+      return { elements, injected: 0, decorativeInjected: 0, layoutPath }
+    }
+  } else {
+    const layoutXml = await readZipText(zip, layoutPath)
+    if (!layoutXml) return { elements, injected: 0, decorativeInjected: 0, layoutPath }
+    nodes = parseSpTree(layoutXml)
+  }
   const decorations = nodes
     .filter((node) => !options.nativeDecorationNodeIds?.has(String(node.id)))
     .map((node, index) =>

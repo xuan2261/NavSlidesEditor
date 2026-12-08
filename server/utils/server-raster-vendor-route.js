@@ -91,6 +91,27 @@ function vendorFilePath(vendorPath) {
   }
 }
 
+async function resolveVendorAsset(requestUrl) {
+  const vendorPath = resolveVendorPath(requestUrl)
+  if (!vendorPath) return { kind: 'none' }
+  const filePath = vendorFilePath(vendorPath)
+  if (!filePath) return { kind: 'blocked' }
+  try {
+    const [root, file] = await Promise.all([fs.realpath(VENDOR_DIR), fs.realpath(filePath)])
+    if (!file.startsWith(`${root}${path.sep}`)) return { kind: 'blocked' }
+    const body = await fs.readFile(file)
+    return {
+      kind: 'hit',
+      status: 200,
+      contentType:
+        CONTENT_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
+      body,
+    }
+  } catch {
+    return { kind: 'missing' }
+  }
+}
+
 async function installVendorRoute(page, baseUrl) {
   const normalizedBaseUrl = normalizeBaseUrl(baseUrl)
   if (typeof page.routeWebSocket === 'function') {
@@ -108,8 +129,8 @@ async function installVendorRoute(page, baseUrl) {
       })
       return
     }
-    const vendorPath = resolveVendorPath(requestUrl)
-    if (!vendorPath) {
+    const asset = await resolveVendorAsset(requestUrl)
+    if (asset.kind === 'none') {
       if (
         ['GET', 'HEAD'].includes(method.toUpperCase()) &&
         canPassThroughRequest(requestUrl, normalizedBaseUrl)
@@ -120,28 +141,21 @@ async function installVendorRoute(page, baseUrl) {
       }
       return
     }
-    const filePath = vendorFilePath(vendorPath)
-    if (!filePath) {
+    if (asset.kind === 'blocked') {
       await route.abort('blockedbyclient')
       return
     }
-    try {
-      const [root, file] = await Promise.all([fs.realpath(VENDOR_DIR), fs.realpath(filePath)])
-      if (!file.startsWith(`${root}${path.sep}`)) {
-        await route.abort('blockedbyclient')
-        return
-      }
-      await route.fulfill({
-        status: 200,
-        contentType:
-          CONTENT_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
-        headers: { 'access-control-allow-origin': '*' },
-        body: await fs.readFile(file),
-      })
-    } catch {
+    if (asset.kind === 'missing') {
       // Missing or unreadable pinned assets must fail, never fall back to the network.
       await route.abort('failed')
+      return
     }
+    await route.fulfill({
+      status: asset.status,
+      contentType: asset.contentType,
+      headers: { 'access-control-allow-origin': '*' },
+      body: asset.body,
+    })
   })
 }
 
@@ -153,9 +167,11 @@ async function loadRasterHTML(page, html, baseUrl) {
 }
 
 module.exports = {
+  RASTER_ORIGIN,
   canPassThroughRequest,
   installVendorRoute,
   loadRasterHTML,
   normalizeBaseUrl,
+  resolveVendorAsset,
   resolveVendorPath,
 }

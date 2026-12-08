@@ -336,7 +336,6 @@ export function stageSyntheticLinuxCli(root) {
     writeFileSync(target, typeof value === 'string' ? value : JSON.stringify(value))
   }
   put('package-lock.json', '{}')
-  put('electron/server-package-lock.json', '{}')
   put('package.json', { version: '1.17.0', type: 'module' })
   put('client/src/synthetic-entry.js', 'export const title = "Synthetic client"\n')
   const policy = { schemaVersion: 1, failSeverities: ['HIGH', 'CRITICAL'], exceptions: [] }
@@ -350,7 +349,7 @@ export function stageSyntheticLinuxCli(root) {
     dirty: false,
     buildCommand: 'npm run build',
     viteVersion: '6',
-    locks: ['electron=electron/server-package-lock.json', 'workspace=package-lock.json'],
+    locks: ['workspace=package-lock.json'],
     inputHash: createSubject(root).subjectHash,
   })
   const clientDigest = sha256(JSON.stringify(manifest))
@@ -455,7 +454,7 @@ export function stageSyntheticWindowsCli(root, options = {}) {
     policyVersion,
     subjectSha: syntheticSubject,
     clientDigest: fixture.clientDigest,
-    lockHashes: { workspace: sha256('{}'), electron: sha256('{}') },
+    lockHashes: { workspace: sha256('{}') },
   }
   base.qualificationId = createQualificationId(base)
   const linuxLeaf = syntheticLinuxLeaf(fixture.clientDigest)

@@ -127,10 +127,7 @@ export function createManifest(options) {
   if (!options.viteVersion) throw new Error('Vite version is required')
   if (!SHA256.test(options.inputHash || ''))
     throw new Error('Compilation source input hash is required')
-  const defaultLocks = [
-    'workspace=package-lock.json',
-    'electron-server=electron/server-package-lock.json',
-  ].filter((spec) =>
+  const defaultLocks = ['workspace=package-lock.json'].filter((spec) =>
     fs.existsSync(path.resolve(options.baseDir, spec.slice(spec.indexOf('=') + 1)))
   )
   const lockSpecs = options.locks?.length ? options.locks : defaultLocks

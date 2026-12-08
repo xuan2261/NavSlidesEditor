@@ -1,6 +1,11 @@
 const { fork } = require('child_process')
 const path = require('path')
-const { FAILURE_TYPES, PARSER_KILL_GRACE_MS, PARSER_MAX_OLD_SPACE_MB, PARSER_TIMEOUT_MS } = require('./constants')
+const {
+  FAILURE_TYPES,
+  PARSER_KILL_GRACE_MS,
+  PARSER_MAX_OLD_SPACE_MB,
+  PARSER_TIMEOUT_MS,
+} = require('./constants')
 const { sanitizeDiagnostic } = require('./diagnostics')
 const {
   getWorkerAckTimeoutMs,
@@ -77,7 +82,12 @@ function buildParserExecArgv(execArgv = process.execArgv) {
       index += 1
       continue
     }
-    if (arg.startsWith('--eval=') || arg.startsWith('--print=') || arg === '-c' || arg === '--check') {
+    if (
+      arg.startsWith('--eval=') ||
+      arg.startsWith('--print=') ||
+      arg === '-c' ||
+      arg === '--check'
+    ) {
       continue
     }
     // Drop any inherited heap cap so we can set our own deterministic ceiling.
@@ -111,6 +121,7 @@ function runParserWorker(filePath, options = {}) {
     const child = fork(workerPath, [], {
       silent: true,
       windowsHide: true,
+      serialization: 'advanced',
       execArgv: buildParserExecArgv(options.execArgv),
       env: buildParserWorkerEnv({ repoRoot }),
     })
@@ -143,7 +154,7 @@ function runParserWorker(filePath, options = {}) {
       if (deferKill) {
         const ackWaitMs = Math.min(
           Number.isFinite(options.abortAckTimeoutMs) ? options.abortAckTimeoutMs : 250,
-          options.killGraceMs || PARSER_KILL_GRACE_MS,
+          options.killGraceMs || PARSER_KILL_GRACE_MS
         )
         abortAckTimer = setTimeout(terminateAfterAbort, Math.max(1, ackWaitMs))
         abortAckTimer.unref?.()
@@ -160,14 +171,17 @@ function runParserWorker(filePath, options = {}) {
       } catch {
         // The bounded kill below remains the cancellation fallback.
       }
-      finish({
-        ok: false,
-        error: {
-          type: FAILURE_TYPES.importFailed,
-          message: 'PPTX import cancelled',
-          diagnostics: sanitizeDiagnostic(stderr || stdout || ignoredMessages),
+      finish(
+        {
+          ok: false,
+          error: {
+            type: FAILURE_TYPES.importFailed,
+            message: 'PPTX import cancelled',
+            diagnostics: sanitizeDiagnostic(stderr || stdout || ignoredMessages),
+          },
         },
-      }, { deferKill: true })
+        { deferKill: true }
+      )
     }
 
     const timer = setTimeout(() => {
