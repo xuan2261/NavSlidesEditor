@@ -1,6 +1,6 @@
 {
   "name": "revealjs-shared",
-  "version": "1.18.0",
+  "version": "1.19.0",
   "main": "src/index.js",
   "dependencies": {
     "clipper-lib": "6.4.2",

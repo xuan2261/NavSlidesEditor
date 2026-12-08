@@ -4,9 +4,8 @@
 
 NavSlides Editor is a self-hostable presentation editor built as a monorepo with
 four npm workspaces (`server/`, `client/`, `shared/`, `website/`) plus the
-`electron/` desktop wrapper. The current published release is `v1.18.0` (tag
-`v1.18.0` on `main` commit `acab1f24efcbd607c106a3944d4fc7730d1a762d`);
-`v1.16.0`–`v1.17.0` remain immutable prior published history. The repo also
+`electron/` desktop wrapper. The current release is `v1.19.0` (tag `v1.19.0` on
+`main`); `v1.16.0`–`v1.18.0` remain immutable prior published history. The repo also
 carries `docs/`, `plans/`, `scripts/`, `tests/`, and checked-in corpus / report
 artifacts used for verification. The editor shell uses the tab-based ribbon as
 the default controls surface.
@@ -235,22 +234,21 @@ navslides-editor/
 
 ## Repo Notes
 
-- Root package version is `1.18.0`, matching the current published release
-  (`v1.18.0`, `main` commit `acab1f24efcbd607c106a3944d4fc7730d1a762d`).
-- `v1.16.0`–`v1.17.0` remain immutable prior published release history.
+- Root package version is `1.19.0`, matching release tag `v1.19.0` on `main`.
+- `v1.16.0`–`v1.18.0` remain immutable prior published release history.
 - Product manifests and lock metadata own the product version;
   `runtime-versions.json` owns runtime/toolchain pins.
 - Release boundaries and qualification gates are in
   [`deployment-guide.md#release`](deployment-guide.md#release) and owned by
   [`release-target-policy.json`](../config/release-target-policy.json)
-  (`release-target-policy-v5`). Public deliverables for `v1.18.0` are the exact
+  (`release-target-policy-v5`). Public deliverables for `v1.19.0` are the exact
   prebuilt Docker image (with `user-risk-accepted` container vulnerability
   advisory for private single-user self-hosting, not a security pass) and
   GitHub-hosted Windows NSIS/portable EXEs (qualified by `electron-runtime-closure`,
   optional Authenticode signing or disclosed `authenticode-unsigned` + SHA-256,
   and GitHub Actions SLSA `attestation`). Physical Windows OfficeCLI
   (`officecli-physical`) and Microsoft PowerPoint visual-oracle G5
-  (`fidelity-powerpoint`) are **not selected** for `v1.18.0`: PPTX import/export
+  (`fidelity-powerpoint`) are **not selected** for `v1.19.0`: PPTX import/export
   is qualified by the automated Linux importer corpus and browser suite only,
   with no pixel-perfect PowerPoint compatibility claim. Linux and macOS desktop
   packages remain local source builds (`not-selected`). Workflows and exact-SHA

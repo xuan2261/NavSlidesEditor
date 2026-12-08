@@ -160,10 +160,10 @@ On Windows PowerShell, use `$env:PORT=8080; npm start` or run the command inside
 ### Pre-built Packages
 
 Under `release-target-policy-v5` ([`config/release-target-policy.json`](../config/release-target-policy.json)),
-the public deliverables for `v1.18.0` include the exact prebuilt Docker image
+the public deliverables for `v1.19.0` include the exact prebuilt Docker image
 (with `user-risk-accepted` container vulnerability advisory) and GitHub-hosted
-Windows NSIS installer (`NavSlides Editor Setup 1.18.0.exe`) and portable
-(`NavSlides Editor 1.18.0.exe`) packages on
+Windows NSIS installer (`NavSlides Editor Setup 1.19.0.exe`) and portable
+(`NavSlides Editor 1.19.0.exe`) packages on
 [Releases](https://github.com/xuan2261/NavSlidesEditor/releases). Windows
 Authenticode signing is optional: when `WINDOWS_SIGNING_*` credentials are not
 configured, unsigned Windows packages publish in `authenticode-unsigned` mode
@@ -302,14 +302,14 @@ CRC or resource-budget failures are fail-closed.
 
 Parser-relative corpus metrics and browser layout audits are regression signals,
 not native-complete or PowerPoint-fidelity claims. Under `release-target-policy-v5`
-in the [release contract](#release), PPTX import/export for `v1.18.0` is
+in the [release contract](#release), PPTX import/export for `v1.19.0` is
 qualified by the automated Linux importer corpus
 (`npm run test:pptx:importer-qualification` / `pptx-corpus-metrics`) and browser
 suite only. Both physical Windows OfficeCLI (`officecli-physical`) and Microsoft
 PowerPoint visual-oracle G5 (`fidelity-powerpoint`) in the
-[runbook](pptx-visual-evidence-runbook.md) are **not selected** for `v1.18.0`
+[runbook](pptx-visual-evidence-runbook.md) are **not selected** for `v1.19.0`
 (`officecliClaim: false`, `powerpointFidelityClaim: false`): their absence does
-not block `v1.18.0`, no pixel-perfect PowerPoint compatibility is claimed, and
+not block `v1.19.0`, no pixel-perfect PowerPoint compatibility is claimed, and
 neither corpus success nor a local diagnostic COM screenshot constitutes a G5
 pass.
 
@@ -492,10 +492,10 @@ The repository includes GitHub Actions workflows for validation and release qual
 
 - The active qualification policy is `release-target-policy-v5`, owned by
   [`config/release-target-policy.json`](../config/release-target-policy.json).
-  Public deliverables for `v1.18.0` are the exact prebuilt Docker image (with
+  Public deliverables for `v1.19.0` are the exact prebuilt Docker image (with
   `user-risk-accepted` container vulnerability advisory) and GitHub-hosted
-  Windows NSIS installer (`NavSlides Editor Setup 1.18.0.exe`) and portable
-  (`NavSlides Editor 1.18.0.exe`) executables.
+  Windows NSIS installer (`NavSlides Editor Setup 1.19.0.exe`) and portable
+  (`NavSlides Editor 1.19.0.exe`) executables.
 - Main CI builds the client once as `client-dist-v1-<full-sha>`. Playwright,
   load, Docker, and Windows Electron consumers download and verify those exact
   bytes before use. All 7 `linux-ci` gates (`client-manifest`, `unit-coverage`,
@@ -518,7 +518,7 @@ The repository includes GitHub Actions workflows for validation and release qual
     Actions SLSA provenance (`gh attestation verify`), and mandatory unsigned
     disclosure injected into the root receipt and GitHub Release notes.
 - Physical Windows OfficeCLI (`officecli-physical`) and Microsoft PowerPoint
-  visual-oracle G5 (`fidelity-powerpoint`) are **not selected** for `v1.18.0`
+  visual-oracle G5 (`fidelity-powerpoint`) are **not selected** for `v1.19.0`
   under `release-target-policy-v5` (`officecliClaim: false`,
   `powerpointFidelityClaim: false`). PPTX import/export in this release is
   qualified by the automated Linux importer corpus and browser suite only; no

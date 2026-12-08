@@ -1,15 +1,20 @@
 # Project Roadmap - NavSlides Editor
 
-## Current Status: v1.18.0 (Published)
+## Current Status: v1.19.0
 
-The current published release is **v1.18.0** (`2026-12-06`, tag `v1.18.0` on
-`main` commit `acab1f24efcbd607c106a3944d4fc7730d1a762d`), with
-**v1.16.0**–**v1.17.0** retained as immutable published history. Package
-manifests and checked-in lock metadata own the product version;
+The current release is **v1.19.0** (`2026-12-08`, tag `v1.19.0` on `main`),
+with **v1.16.0**–**v1.18.0** retained as immutable prior published history.
+Package manifests and checked-in lock metadata own the product version;
 `runtime-versions.json` separately owns runtime and toolchain pins. Shipped in
-`v1.18.0`: Duel Quiz (`duel-quiz`), Batch D template
-`digi-logic-gates-duel-quiz` (89 built-in templates), and dependency updates
-(see [v1.18.0 release notes](project-changelog.md#v1180-2026-12-06)).
+`v1.19.0`: Parallax `v1.1.0..v1.2.0` multilingual/chart/visual-preset sync,
+Word Cloud moderation & CSV export, 34 MCP/CLI tools, offscreen Electron raster
+
+- Rust launcher + derived single-lockfile packaging + PPTX import optimization,
+  and SVG/CSS/i18n hardening (see
+  [v1.19.0 release notes](project-changelog.md#v1190-2026-12-08)); previously
+  shipped in `v1.18.0`: Duel Quiz (`duel-quiz`), Batch D template
+  `digi-logic-gates-duel-quiz` (89 built-in templates), and dependency updates
+  (see [v1.18.0 release notes](project-changelog.md#v1180-2026-12-06)).
 
 Historical upstream parity material is retained for provenance only and is
 non-blocking; current source, local executable contracts, and named release

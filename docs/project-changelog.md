@@ -1,6 +1,8 @@
 # Project Changelog
 
-## Unreleased
+## v1.19.0 (2026-12-08)
+
+Release `v1.19.0` (`2026-12-08`):
 
 Synced selected features from [`jbirky/parallax-presentations`](https://github.com/jbirky/parallax-presentations) (`v1.1.0`..`v1.2.0`):
 
@@ -8,6 +10,8 @@ Synced selected features from [`jbirky/parallax-presentations`](https://github.c
 - **Reveal.js runtime & document rendering hardening:** Added `ADDRESS_GUARD_SCRIPT`, `SCROLL_VIEW_FIX_PLUGIN`, sandboxed `HTML_EMBED_DECK_SCRIPT` / `injectEmbedRuntime` step bridge with 0x0 resize reload guard, accessible floating language switcher (`language-switcher-html.js`), HTML + KaTeX rendering for LaTeX `tabular`/`tabularx`/`table` (`latex-table.js`), and deterministic inline SVG ID scoping (`svg-unique-ids.js`).
 - **Charts, interactive visual presets & authoring:** Added CSV/TSV/Markdown chart table parser (`chart-table-parser.js`), Waterfall, Horizontal Bar, and 100%-Stacked Bar authoring/rendering, 4 self-contained offline visual presets (`interactive-visual-presets.js` + `visual-presets/`: Gantt Mermaid, Ray Optics Simulator, Deep-Zoom/Compare Image Viewer, ABC Music Notation), and extended Find & Replace across chart/timeline/image/shape fields.
 - **Live education, server health & MCP tools:** Added formula-injection-safe game results CSV export (`GET /api/games/:gameId/results.csv`), optional word-cloud moderation (`moderationRequired`, approve/reject controls), resilient `LiveViewPage` reconnect/waiting states, `GET /api/health`, `/vendor` 404 JSON fallback, and 5 new MCP/CLI agent tools (`check_deck` with CJK-aware line-wrap overflow estimation, `preview_deck`, `list_languages`, `get_translatable`, `set_translations` -> 34 registered tools total alongside existing `upload_media`).
+- **Desktop rasterizer, Rust launcher & single-lockfile packaging (PR #88):** Added offscreen `BrowserWindow` raster provider (`electron/raster-*.js`, `server/utils/server-raster-provider.js`) for desktop PPTX export, derived single-lockfile server packaging by profile via `scripts/derive-server-lock.js` (removing `electron/server-package-lock.json`), migrated `windows-officecli-launcher` to Rust (`native/windows-officecli-launcher/`), enforced LF line endings via `.gitattributes`, and optimized PPTX import worker IPC, ZIP/XML caching, and semantic projection.
+- **SVG ID scoping, thumbnail CSS & i18n fallback hardening (PR #90, PR #91, PR #92):** Extended `scopeSvgIds` (`shared/src/svg-unique-ids.js`) to rewrite entity-quoted `url(#id)` references (`&quot;`, `&apos;`, decimal/hex numeric entities) using a strictly linear `O(n)` scanner (`replaceUrlFragments` + bounded `containsIgnoreCase`), enforced fail-closed CSS comment (`/*...*/`) and CSS4 function (`image()`, `src()`, vendor prefixes) sanitization in `thumbnail-markup-safety.js` while preserving quoted local SVG `url("#...")` paint servers, clamped direct `?lang=` fallbacks (`prepareDeckForOutput` and `/share/:token` `renderShareView`), and normalized omitted/invalid `deck.lang` to `'en'` in `translations.js` and `language-switcher-html.js`.
 
 ## v1.18.0 (2026-12-06)
 
