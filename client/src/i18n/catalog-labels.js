@@ -1,29 +1,34 @@
 import { translateUi } from './ui-locale'
 
-const AVAILABILITY_KEYS = Object.freeze({
-  'Select a slide first': 'selectSlideFirst',
-  'Select an element first': 'selectElementFirst',
-  'Slide is locked': 'slideLocked',
-  'Selection is locked': 'selectionLocked',
-  'Group contains locked or hidden elements': 'groupLockedOrHidden',
-  'Source objects can only be pasted into their owning presentation': 'sourceOwningPresentation',
-  'Clipboard is empty': 'clipboardEmpty',
-  'Select at least two elements': 'selectTwoElements',
-  'Select a grouped element': 'selectGroupedElement',
-  'Nothing to undo': 'nothingToUndo',
-  'Nothing to redo': 'nothingToRedo',
-  'Edit text to insert a link': 'editTextToInsertLink',
-  'Speaker notes are unavailable while editing a master': 'speakerNotesMaster',
-})
+const AVAILABILITY_KEYS = Object.freeze(
+  Object.assign(Object.create(null), {
+    'Select a slide first': 'selectSlideFirst',
+    'Select an element first': 'selectElementFirst',
+    'Slide is locked': 'slideLocked',
+    'Selection is locked': 'selectionLocked',
+    'Group contains locked or hidden elements': 'groupLockedOrHidden',
+    'Source objects can only be pasted into their owning presentation': 'sourceOwningPresentation',
+    'Clipboard is empty': 'clipboardEmpty',
+    'Select at least two elements': 'selectTwoElements',
+    'Select a grouped element': 'selectGroupedElement',
+    'Nothing to undo': 'nothingToUndo',
+    'Nothing to redo': 'nothingToRedo',
+    'Edit text to insert a link': 'editTextToInsertLink',
+    'Speaker notes are unavailable while editing a master': 'speakerNotesMaster',
+  })
+)
+
+const isPrototypeKey = (key) => Object.hasOwn(Object.prototype, key) || key === '__proto__'
 
 function lookupCatalog(namespace, id, tOrFallback, maybeT) {
   const hasFnSecond = typeof tOrFallback === 'function'
   const t = hasFnSecond ? tOrFallback : typeof maybeT === 'function' ? maybeT : null
   const fallback = hasFnSecond ? undefined : tOrFallback
-  if (!id) return fallback || ''
+  if (typeof id !== 'string' || !id) return fallback || ''
+  if (isPrototypeKey(id) || id.includes('.')) return fallback ?? id
   const key = `${namespace}.${id}`
   const translated = t ? t(key) : translateUi('en', key)
-  return translated === key ? (fallback ?? id) : translated
+  return typeof translated === 'string' && translated !== key ? translated : (fallback ?? id)
 }
 
 export const getLocalizedShapeLabel = (id, tOrFallback, t) =>
@@ -75,9 +80,10 @@ export const getLocalizedTemplateCategoryLabel = (category, tOrFallback, t) =>
   lookupCatalog('catalogs.templateCategories', category, tOrFallback, t)
 
 export function getLocalizedAvailabilityReason(reason, t) {
-  if (!reason) return ''
-  const suffix = AVAILABILITY_KEYS[reason]
+  if (typeof reason !== 'string' || !reason) return ''
+  const suffix = Object.hasOwn(AVAILABILITY_KEYS, reason) ? AVAILABILITY_KEYS[reason] : undefined
   if (!suffix) return reason
   const key = `ribbon.availability.${suffix}`
-  return typeof t === 'function' ? t(key) : translateUi('en', key)
+  const translated = typeof t === 'function' ? t(key) : translateUi('en', key)
+  return typeof translated === 'string' ? translated : reason
 }

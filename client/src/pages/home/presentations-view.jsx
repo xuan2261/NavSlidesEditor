@@ -38,10 +38,12 @@ export function PresentationsView({
 }) {
   const { locale, t } = useUiTranslation()
   const untitledLabel = t('home.views.presentations.untitled')
-  const slideCountText = (count) =>
-    count === 1
-      ? t('home.views.presentations.slideSingle', { count })
-      : t('home.views.presentations.slidePlural', { count })
+  const slideCountText = (count) => {
+    const safeCount = count ?? 0
+    return safeCount === 1
+      ? t('home.views.presentations.slideSingle', { count: safeCount })
+      : t('home.views.presentations.slidePlural', { count: safeCount })
+  }
 
   return (
     <>

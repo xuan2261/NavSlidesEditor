@@ -13,10 +13,12 @@ export function MyTemplatesView({
 }) {
   const { locale, t } = useUiTranslation()
   const untitledTemplate = t('home.views.myTemplates.untitledTemplate')
-  const slideCountText = (count) =>
-    count === 1
-      ? t('home.views.myTemplates.slideSingle', { count })
-      : t('home.views.myTemplates.slidePlural', { count })
+  const slideCountText = (count) => {
+    const safeCount = count ?? 0
+    return safeCount === 1
+      ? t('home.views.myTemplates.slideSingle', { count: safeCount })
+      : t('home.views.myTemplates.slidePlural', { count: safeCount })
+  }
 
   return (
     <>

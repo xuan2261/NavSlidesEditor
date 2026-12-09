@@ -6,10 +6,12 @@ import { DASHBOARD_CARD_CLASS, formatDate, getCardBg, isGradientOrImage } from '
 export function TrashView({ trashItems, onRestore, onPermanentDelete, onEmptyTrash }) {
   const { locale, t } = useUiTranslation()
   const untitledLabel = t('home.views.trash.untitled')
-  const slideCountText = (count) =>
-    count === 1
-      ? t('home.views.trash.slideSingle', { count })
-      : t('home.views.trash.slidePlural', { count })
+  const slideCountText = (count) => {
+    const safeCount = count ?? 0
+    return safeCount === 1
+      ? t('home.views.trash.slideSingle', { count: safeCount })
+      : t('home.views.trash.slidePlural', { count: safeCount })
+  }
 
   return (
     <>

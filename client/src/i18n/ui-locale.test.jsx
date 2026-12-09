@@ -6,6 +6,7 @@ import en from '../locales/en.json'
 import viDict from '../locales/vi.json'
 import SettingsPage from '../pages/SettingsPage'
 import { useUIStore } from '../stores/ui-store'
+import { getLocalizedAvailabilityReason, getLocalizedShapeLabel } from './catalog-labels'
 import {
   DEFAULT_UI_LOCALE,
   SUPPORTED_UI_LOCALES,
@@ -98,6 +99,25 @@ describe('ui-locale dictionary and utilities', () => {
     expect(useUIStore.getState().uiLocale).toBe('vi')
     expect(localStorage.getItem(UI_LOCALE_STORAGE_KEY)).toBe('vi')
     expect(document.documentElement.lang).toBe('vi')
+  })
+
+  it('guards prototype and non-string keys in catalog-labels helpers', () => {
+    const tVi = (k, v) => translateUi('vi', k, v)
+    const expectedEmpty = viDict.ribbon.availability.clipboardEmpty
+    expect(getLocalizedAvailabilityReason('Clipboard is empty', tVi)).toBe(expectedEmpty)
+    expect(getLocalizedAvailabilityReason('Clipboard is empty')).toBe('Clipboard is empty')
+    expect(getLocalizedAvailabilityReason('Custom reason', tVi)).toBe('Custom reason')
+    expect(getLocalizedAvailabilityReason('', tVi)).toBe('')
+    expect(getLocalizedAvailabilityReason(null, tVi)).toBe('')
+    expect(getLocalizedAvailabilityReason(Symbol('x'), tVi)).toBe('')
+    for (const key of ['toString', 'constructor', '__proto__', 'valueOf', 'hasOwnProperty']) {
+      expect(getLocalizedAvailabilityReason(key, tVi)).toBe(key)
+      expect(getLocalizedShapeLabel(key, tVi)).toBe(key)
+      expect(getLocalizedShapeLabel(key, 'Fallback', tVi)).toBe('Fallback')
+    }
+    expect(getLocalizedShapeLabel('rect', tVi)).toBe(viDict.catalogs.shapes.rect)
+    expect(getLocalizedShapeLabel(Symbol('x'), 'Fallback', tVi)).toBe('Fallback')
+    expect(getLocalizedShapeLabel(Symbol('x'), tVi)).toBe('')
   })
 })
 
