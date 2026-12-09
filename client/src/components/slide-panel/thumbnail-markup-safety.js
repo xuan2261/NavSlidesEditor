@@ -19,7 +19,7 @@ const SVG_TAGS = new Set(
   )
 )
 const SVG_ATTRS = new Set(
-  'xmlns xmlns:xlink viewbox preserveaspectratio width height x y x1 x2 y1 y2 cx cy r rx ry d points transform fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset stroke-miterlimit opacity color offset stop-color stop-opacity gradientunits gradienttransform spreadmethod fx fy fr clip-path mask patternunits patterncontentunits patterntransform markerwidth markerheight refx refy orient text-anchor dominant-baseline font-size font-family font-weight font-style letter-spacing id'.split(
+  'xmlns xmlns:xlink viewbox preserveaspectratio width height x y x1 x2 y1 y2 cx cy r rx ry d points transform fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset stroke-miterlimit opacity color offset stop-color stop-opacity gradientunits gradienttransform spreadmethod fx fy fr clip-path mask patternunits patterncontentunits patterntransform markerwidth markerheight refx refy orient marker-start marker-mid marker-end text-anchor dominant-baseline font-size font-family font-weight font-style letter-spacing id'.split(
     ' '
   )
 )
