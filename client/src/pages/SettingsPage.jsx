@@ -14,6 +14,7 @@ import {
   RotateCcw,
   AlertTriangle,
   CloudUpload,
+  Languages,
 } from 'lucide-react'
 import { testAIConnection } from '../utils/ai'
 import { Button } from '../components/ui'
@@ -30,6 +31,7 @@ import SyncModal from '../components/SyncModal'
 import useSettingsDraft from './use-settings-draft'
 import { DEFAULT_SETTINGS } from './settings-draft'
 import SettingsConflict from './SettingsConflict'
+import { useUiTranslation } from '../i18n/ui-locale'
 
 const TRANSITIONS = ['none', 'fade', 'slide', 'convex', 'concave', 'zoom']
 
@@ -48,6 +50,7 @@ const fieldClass =
 
 export default function SettingsPage() {
   const navigate = useNavigate()
+  const { locale, setLocale, t } = useUiTranslation()
   const draftState = useSettingsDraft()
   const {
     settings,
@@ -62,8 +65,8 @@ export default function SettingsPage() {
   } = draftState
   const [testStatus, setTestStatus] = useState(null) // null | 'testing' | 'ok' | 'fail'
   const [testError, setTestError] = useState('')
-  const [shortcuts, setShortcuts] = useState([])
-  const [overrides, setOverrides] = useState({})
+  const [overrides, setOverrides] = useState(() => loadOverrides())
+  const [shortcuts, setShortcuts] = useState(() => getShortcuts(overrides))
   const [recordingId, setRecordingId] = useState(null) // which shortcut id is being recorded
   const [conflictId, setConflictId] = useState(null) // shortcut id that has a conflict
   const [conflictWith, setConflictWith] = useState(null) // what it's conflicting with
@@ -72,22 +75,16 @@ export default function SettingsPage() {
   const recordCancelRef = useRef(null)
   const saveButtonRef = useRef(null)
 
-  // Load and refresh shortcut registry
+  // Refresh shortcut registry after override updates
   const refreshShortcuts = useCallback(() => {
     const loaded = loadOverrides()
     setOverrides(loaded)
     setShortcuts(getShortcuts(loaded))
   }, [])
-  useEffect(() => {
-    refreshShortcuts()
-  }, [refreshShortcuts])
 
   // Global key listener for shortcut recording
   useEffect(() => {
     if (recordingId === null) return
-    setConflictId(null)
-    setConflictWith(null)
-    setReservedWarning(null)
 
     const handleKeyDown = (e) => {
       e.preventDefault()
@@ -198,7 +195,7 @@ export default function SettingsPage() {
   if (loading) {
     return (
       <div className="h-screen flex items-center justify-center bg-panel">
-        <p className="text-text-muted">Loading settings...</p>
+        <p className="text-text-muted">{t('settings.loading')}</p>
       </div>
     )
   }
@@ -219,7 +216,7 @@ export default function SettingsPage() {
           </Button>
           <h1 className="text-xl">
             <Settings2 size={20} className="inline-block mr-2 align-middle" />
-            Settings
+            {t('settings.title')}
           </h1>
         </div>
         <div className="flex items-center gap-2">
@@ -235,7 +232,7 @@ export default function SettingsPage() {
               aria-label="Settings save status"
               aria-live={saveMsg.startsWith('Error') ? 'assertive' : 'polite'}
             >
-              {saveMsg || 'Unsaved changes'}
+              {saveMsg || t('settings.unsavedChanges')}
             </span>
           )}
           <Button
@@ -245,7 +242,7 @@ export default function SettingsPage() {
             disabled={saving || !!loadError || !!conflict}
           >
             <Save size={14} />
-            {saving ? 'Saving...' : 'Save'}
+            {saving ? t('settings.saving') : t('settings.save')}
           </Button>
         </div>
       </div>
@@ -256,6 +253,40 @@ export default function SettingsPage() {
           cancelShortcutRecording={cancelShortcutRecording}
           resolutionFocusRef={saveButtonRef}
         />
+        {/* Interface Language */}
+        <section className="mb-8" data-testid="settings-interface-language">
+          <h2 className="flex items-center gap-2 mb-4">
+            <Languages size={18} /> {t('settings.interfaceLanguageTitle')}
+          </h2>
+          <div className="rounded-lg border border-border bg-card p-4 flex flex-col gap-3">
+            <p className="text-[13px] text-text-muted">{t('settings.interfaceLanguageHint')}</p>
+            <div
+              className="flex flex-wrap gap-2"
+              role="group"
+              aria-label={t('settings.interfaceLanguageTitle')}
+            >
+              <Button
+                type="button"
+                variant={locale === 'en' ? 'primary' : 'secondary'}
+                data-testid="settings-locale-en"
+                aria-pressed={locale === 'en'}
+                onClick={() => setLocale('en')}
+              >
+                {t('settings.languageEnglish')}
+              </Button>
+              <Button
+                type="button"
+                variant={locale === 'vi' ? 'primary' : 'secondary'}
+                data-testid="settings-locale-vi"
+                aria-pressed={locale === 'vi'}
+                onClick={() => setLocale('vi')}
+              >
+                {t('settings.languageVietnamese')}
+              </Button>
+            </div>
+          </div>
+        </section>
+
         {/* AI Configuration */}
         <section className="mb-8">
           <h2 className="flex items-center gap-2 mb-4">

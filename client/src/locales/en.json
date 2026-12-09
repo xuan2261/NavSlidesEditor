@@ -1,0 +1,110 @@
+{
+  "statusBar": {
+    "zoomOut": "Zoom out",
+    "zoomIn": "Zoom in",
+    "zoomLevel": "Zoom level",
+    "fitToWindow": "Fit to window",
+    "fit": "Fit",
+    "normalView": "Normal view",
+    "slideSorter": "Slide Sorter",
+    "present": "Present",
+    "editingMaster": "Editing master: {{name}}",
+    "slideOf": "Slide {{current}} / {{total}}",
+    "version": "Version",
+    "switchLanguage": "Switch interface language (EN / VI)"
+  },
+  "settings": {
+    "loading": "Loading settings...",
+    "title": "Settings",
+    "unsavedChanges": "Unsaved changes",
+    "saving": "Saving...",
+    "save": "Save",
+    "interfaceLanguageTitle": "Interface Language",
+    "interfaceLanguageHint": "Switch editor menus, toolbar labels, and dashboard chrome between English and Vietnamese immediately.",
+    "languageEnglish": "English",
+    "languageVietnamese": "Tiếng Việt"
+  },
+  "editorHeader": {
+    "back": "Back",
+    "templateBadge": "TEMPLATE",
+    "presentationTitle": "Presentation title",
+    "untitledTemplate": "Untitled Template",
+    "untitledPresentation": "Untitled Presentation"
+  },
+  "quickAccess": {
+    "toolbarLabel": "Quick actions",
+    "save": "Save",
+    "saveShortcut": "Save (Ctrl+S)",
+    "noChanges": "No changes",
+    "saved": "Saved",
+    "saving": "Saving...",
+    "saveFailed": "Save failed",
+    "saveFailedDetail": "Save failed: {{error}}",
+    "unknownError": "Unknown error",
+    "retry": "Retry",
+    "undo": "Undo",
+    "undoShortcut": "Undo (Ctrl+Z)",
+    "redo": "Redo",
+    "redoShortcut": "Redo (Ctrl+Y)"
+  },
+  "ribbon": {
+    "tabs": {
+      "home": "Home",
+      "insert": "Insert",
+      "design": "Design",
+      "format": "Format",
+      "transitions": "Transitions",
+      "animations": "Animations",
+      "view": "View"
+    },
+    "formatLabels": {
+      "image": "Picture Format",
+      "shape": "Shape Format",
+      "line": "Shape Format",
+      "code": "Code",
+      "chart": "Chart Design",
+      "video": "Media",
+      "audio": "Media",
+      "table": "Table Design",
+      "default": "Format"
+    },
+    "actions": {
+      "ai": "AI",
+      "aiCopywriter": "AI Copywriter",
+      "aiSlideGenerator": "AI Slide Generator",
+      "translate": "Translate",
+      "share": "Share",
+      "shareLink": "Share Link",
+      "presentLive": "Present Live",
+      "viewAnalytics": "View Analytics",
+      "present": "Present",
+      "fromBeginning": "From beginning (F5)",
+      "fromCurrentSlide": "From current slide (Shift+F5)",
+      "menuSuffix": "{{label}} menu"
+    }
+  },
+  "home": {
+    "searchPlaceholder": "Search presentations...",
+    "clearSearch": "Clear search",
+    "switchToLight": "Switch to light theme",
+    "switchToDark": "Switch to dark theme",
+    "settings": "Settings",
+    "newPresentation": "New presentation",
+    "new": "New",
+    "sidebar": {
+      "all": "All Presentations",
+      "recent": "Recent",
+      "templatesHeading": "Templates",
+      "builtIn": "Built-in",
+      "myTemplates": "My Templates",
+      "marketplace": "Marketplace",
+      "importHeading": "Import",
+      "importPptx": "Import PPTX",
+      "importPdf": "Import PDF",
+      "importMarkdown": "Import Markdown",
+      "importProject": "Import Project",
+      "explore": "Explore",
+      "trash": "Trash"
+    }
+  }
+}

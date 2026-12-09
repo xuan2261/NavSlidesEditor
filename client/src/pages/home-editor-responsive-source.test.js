@@ -34,7 +34,7 @@ describe('responsive source contracts', () => {
     expect(src).toContain('min-h-10 w-10')
     expect(src).toContain('sm:min-h-8 sm:w-8')
     expect(src).toContain('min-h-10 px-3 sm:min-h-8')
-    expect(src).toContain('aria-label="New presentation"')
+    expect(src).toContain("aria-label={t('home.newPresentation')}")
     expect(src).toContain('min-[360px]:inline')
   })
 

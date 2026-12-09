@@ -1,6 +1,7 @@
 import * as Tabs from '@radix-ui/react-tabs'
 import { BarChart3, Bot, FileText, Languages, Play, Radio, Share2, Sparkles } from 'lucide-react'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useUiTranslation } from '../../i18n/ui-locale'
 import { resolveRibbonActiveTab, useUIStore } from '../../stores/ui-store'
 import { Button } from '../ui'
 import FileDropdown from './ribbon-file-dropdown-menu'
@@ -8,7 +9,7 @@ import RibbonFloatingOverlay from './ribbon-floating-overlay'
 import TabBar from './tab-bar-with-scroll-and-icons'
 import { EditLanguageSwitch } from '../editor-language-switcher'
 
-function RibbonActionDropdown({ label, icon: Icon, items }) {
+function RibbonActionDropdown({ label, popupId, menuAriaLabel, icon: Icon, items }) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef(null)
   const entryFocusRef = useRef(null)
@@ -62,14 +63,14 @@ function RibbonActionDropdown({ label, icon: Icon, items }) {
           align="right"
           className="w-[190px] rounded-lg border border-border bg-card py-1 shadow-xl"
           role="menu"
-          ariaLabel={`${label} menu`}
-          dataRibbonPopup={`${label.toLowerCase()}-menu`}
+          ariaLabel={menuAriaLabel}
+          dataRibbonPopup={popupId}
         >
           {items.map((item, index) => {
             const ItemIcon = item.icon
             return (
               <button
-                key={item.label}
+                key={item.key || item.label}
                 ref={(node) => {
                   itemRefs.current[index] = node
                 }}
@@ -137,6 +138,7 @@ export default function RibbonHeaderBar({
   onChangeEditLanguage,
   onOpenTranslations,
 }) {
+  const { t } = useUiTranslation()
   const activeTab = useUIStore((s) => s.activeTab)
   const setActiveTab = useUIStore((s) => s.setActiveTab)
   const formatContext = useUIStore((s) => s.formatContext)
@@ -147,6 +149,9 @@ export default function RibbonHeaderBar({
   const handleChangeEditLang = onChangeEditLanguage || storeSetEditLang
 
   const effectiveTab = resolveRibbonActiveTab(activeTab, formatContext, lastNonContextualTab)
+  const aiLabel = t('ribbon.actions.ai')
+  const shareLabel = t('ribbon.actions.share')
+  const presentLabel = t('ribbon.actions.present')
 
   return (
     <Tabs.Root
@@ -187,29 +192,75 @@ export default function RibbonHeaderBar({
             />
           )}
           <RibbonActionDropdown
-            label="AI"
+            label={aiLabel}
+            popupId="ai-menu"
+            menuAriaLabel={t('ribbon.actions.menuSuffix', { label: aiLabel })}
             icon={Bot}
             items={[
-              { label: 'AI Copywriter', icon: Sparkles, onClick: onAICopywriter },
-              { label: 'AI Slide Generator', icon: FileText, onClick: onAIGenerator },
-              { label: 'Translate', icon: Languages, onClick: onAITranslate },
+              {
+                key: 'aiCopywriter',
+                label: t('ribbon.actions.aiCopywriter'),
+                icon: Sparkles,
+                onClick: onAICopywriter,
+              },
+              {
+                key: 'aiSlideGenerator',
+                label: t('ribbon.actions.aiSlideGenerator'),
+                icon: FileText,
+                onClick: onAIGenerator,
+              },
+              {
+                key: 'translate',
+                label: t('ribbon.actions.translate'),
+                icon: Languages,
+                onClick: onAITranslate,
+              },
             ]}
           />
           <RibbonActionDropdown
-            label="Share"
+            label={shareLabel}
+            popupId="share-menu"
+            menuAriaLabel={t('ribbon.actions.menuSuffix', { label: shareLabel })}
             icon={Share2}
             items={[
-              { label: 'Share Link', icon: Share2, onClick: onShare },
-              { label: 'Present Live', icon: Radio, onClick: onLive },
-              { label: 'View Analytics', icon: BarChart3, onClick: onAnalytics },
+              {
+                key: 'shareLink',
+                label: t('ribbon.actions.shareLink'),
+                icon: Share2,
+                onClick: onShare,
+              },
+              {
+                key: 'presentLive',
+                label: t('ribbon.actions.presentLive'),
+                icon: Radio,
+                onClick: onLive,
+              },
+              {
+                key: 'viewAnalytics',
+                label: t('ribbon.actions.viewAnalytics'),
+                icon: BarChart3,
+                onClick: onAnalytics,
+              },
             ]}
           />
           <RibbonActionDropdown
-            label="Present"
+            label={presentLabel}
+            popupId="present-menu"
+            menuAriaLabel={t('ribbon.actions.menuSuffix', { label: presentLabel })}
             icon={Play}
             items={[
-              { label: 'From beginning (F5)', icon: Play, onClick: onPresent },
-              { label: 'From current slide (Shift+F5)', icon: Play, onClick: onPresentCurrent },
+              {
+                key: 'fromBeginning',
+                label: t('ribbon.actions.fromBeginning'),
+                icon: Play,
+                onClick: onPresent,
+              },
+              {
+                key: 'fromCurrentSlide',
+                label: t('ribbon.actions.fromCurrentSlide'),
+                icon: Play,
+                onClick: onPresentCurrent,
+              },
             ]}
           />
         </div>

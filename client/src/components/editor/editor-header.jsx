@@ -1,4 +1,5 @@
 import { ChevronLeft } from 'lucide-react'
+import { useUiTranslation } from '../../i18n/ui-locale'
 import { Button, Input } from '../ui'
 
 export default function EditorHeader({
@@ -9,6 +10,8 @@ export default function EditorHeader({
   quickAccessToolbar,
   ribbonHeader,
 }) {
+  const { t } = useUiTranslation()
+
   return (
     <div className="relative z-[200] flex min-w-0 flex-wrap items-center gap-x-2 overflow-hidden px-2 py-1.5 min-h-[44px] bg-secondary border-b border-border shrink-0 md:flex-nowrap lg:gap-x-3 lg:px-4">
       <div className="flex w-full min-w-0 items-center gap-2 md:contents">
@@ -18,19 +21,21 @@ export default function EditorHeader({
           onClick={onGoHome}
         >
           <ChevronLeft size={16} />
-          Back
+          {t('editorHeader.back')}
         </Button>
         {isTemplate && (
           <span className="mr-1 shrink-0 rounded bg-amber-500 px-2 py-0.5 text-[11px] font-semibold text-black">
-            TEMPLATE
+            {t('editorHeader.templateBadge')}
           </span>
         )}
         <Input
-          aria-label="Presentation title"
+          aria-label={t('editorHeader.presentationTitle')}
           className="min-w-0 flex-1 md:w-[120px] md:flex-none md:shrink-0 lg:w-[200px]"
           value={title}
           onChange={onTitleChange}
-          placeholder={isTemplate ? 'Untitled Template' : 'Untitled Presentation'}
+          placeholder={
+            isTemplate ? t('editorHeader.untitledTemplate') : t('editorHeader.untitledPresentation')
+          }
         />
         {quickAccessToolbar}
       </div>

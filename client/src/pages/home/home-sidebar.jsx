@@ -11,8 +11,14 @@ import {
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '../../components/ui'
+import { useUiTranslation } from '../../i18n/ui-locale'
 import { PRESET_THEMES } from './home-page-presets'
 import { SIDEBAR_VIEWS } from './home-page-utils'
+
+const SIDEBAR_LABEL_KEYS = {
+  all: 'home.sidebar.all',
+  recent: 'home.sidebar.recent',
+}
 
 export function HomeSidebar({
   sidebarView,
@@ -28,6 +34,7 @@ export function HomeSidebar({
   onImportMarkdown,
   onImportProject,
 }) {
+  const { t } = useUiTranslation()
   const navigate = useNavigate()
   const pptxInputRef = useRef(null)
   const pdfInputRef = useRef(null)
@@ -44,7 +51,9 @@ export function HomeSidebar({
             onClick={() => onSidebarViewChange(item.key)}
           >
             <item.icon size={16} />
-            <span>{item.label}</span>
+            <span>
+              {SIDEBAR_LABEL_KEYS[item.key] ? t(SIDEBAR_LABEL_KEYS[item.key]) : item.label}
+            </span>
             {item.key === 'all' && (
               <span className="ml-auto text-[11px] text-text-muted bg-hover px-[7px] py-[1px] rounded-[10px]">
                 {presentationsCount}
@@ -58,7 +67,7 @@ export function HomeSidebar({
 
       <div className="px-3 mb-2">
         <div className="text-[10px] font-semibold uppercase tracking-wider text-text-muted px-3 pt-2 pb-1.5">
-          Templates
+          {t('home.sidebar.templatesHeading')}
         </div>
         <Button
           variant="ghost"
@@ -66,7 +75,7 @@ export function HomeSidebar({
           onClick={() => onSidebarViewChange('templates')}
         >
           <LayoutTemplate size={16} />
-          <span>Built-in</span>
+          <span>{t('home.sidebar.builtIn')}</span>
           <span className="ml-auto text-[11px] text-text-muted bg-hover px-[7px] py-[1px] rounded-[10px]">
             {PRESET_THEMES.length}
           </span>
@@ -77,7 +86,7 @@ export function HomeSidebar({
           onClick={() => onSidebarViewChange('my-templates')}
         >
           <Layout size={16} />
-          <span>My Templates</span>
+          <span>{t('home.sidebar.myTemplates')}</span>
           <span className="ml-auto text-[11px] text-text-muted bg-hover px-[7px] py-[1px] rounded-[10px]">
             {templatesCount}
           </span>
@@ -88,7 +97,7 @@ export function HomeSidebar({
           onClick={() => onSidebarViewChange('marketplace')}
         >
           <Sparkles size={16} />
-          <span>Marketplace</span>
+          <span>{t('home.sidebar.marketplace')}</span>
         </Button>
       </div>
 
@@ -96,7 +105,7 @@ export function HomeSidebar({
 
       <div className="px-3 mb-2">
         <div className="text-[10px] font-semibold uppercase tracking-wider text-text-muted px-3 pt-2 pb-1.5">
-          Import
+          {t('home.sidebar.importHeading')}
         </div>
         <Button
           type="button"
@@ -107,7 +116,7 @@ export function HomeSidebar({
           onClick={() => pptxInputRef.current?.click()}
         >
           <FileUp size={16} />
-          <span>Import PPTX</span>
+          <span>{t('home.sidebar.importPptx')}</span>
         </Button>
         <input
           ref={pptxInputRef}
@@ -128,7 +137,7 @@ export function HomeSidebar({
           onClick={() => pdfInputRef.current?.click()}
         >
           <BookOpen size={16} />
-          <span>Import PDF</span>
+          <span>{t('home.sidebar.importPdf')}</span>
         </Button>
         <input
           ref={pdfInputRef}
@@ -149,7 +158,7 @@ export function HomeSidebar({
           onClick={() => markdownInputRef.current?.click()}
         >
           <BookOpen size={16} />
-          <span>Import Markdown</span>
+          <span>{t('home.sidebar.importMarkdown')}</span>
         </Button>
         <input
           ref={markdownInputRef}
@@ -170,7 +179,7 @@ export function HomeSidebar({
           onClick={() => projectInputRef.current?.click()}
         >
           <FolderOpen size={16} />
-          <span>Import Project</span>
+          <span>{t('home.sidebar.importProject')}</span>
         </Button>
         <input
           ref={projectInputRef}
@@ -194,7 +203,7 @@ export function HomeSidebar({
           onClick={() => navigate('/explore')}
         >
           <Globe size={16} />
-          <span>Explore</span>
+          <span>{t('home.sidebar.explore')}</span>
         </Button>
       </div>
 
@@ -208,7 +217,7 @@ export function HomeSidebar({
           onClick={() => onSidebarViewChange('trash')}
         >
           <Trash size={16} />
-          <span>Trash</span>
+          <span>{t('home.sidebar.trash')}</span>
           {trashCount > 0 && (
             <span className="ml-auto text-[11px] text-text-muted bg-hover px-[7px] py-[1px] rounded-[10px]">
               {trashCount}

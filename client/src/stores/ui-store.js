@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { readStoredUiLocale, syncDocumentUiLocale, writeStoredUiLocale } from '../i18n/ui-locale'
 
 const VALID_RIBBON_TABS = new Set([
   'home',
@@ -247,4 +248,15 @@ export const useUIStore = create((set, get) => ({
   setActiveEditLanguage: (lang) => set({ activeEditLanguage: lang || null }),
   exportHtmlHandler: null,
   setExportHtmlHandler: (fn) => set({ exportHtmlHandler: fn }),
+  uiLocale: readStoredUiLocale(),
+  setUiLocale: (locale) => {
+    const next = syncDocumentUiLocale(writeStoredUiLocale(locale))
+    set({ uiLocale: next })
+    return next
+  },
+  toggleUiLocale: () => {
+    const next = syncDocumentUiLocale(writeStoredUiLocale(get().uiLocale === 'vi' ? 'en' : 'vi'))
+    set({ uiLocale: next })
+    return next
+  },
 }))
