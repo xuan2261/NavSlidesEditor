@@ -2,10 +2,12 @@ import { Grid3x3, Magnet, Ruler, ZoomIn, ZoomOut, Maximize } from 'lucide-react'
 import { Button } from '../../ui'
 import { useEditorStore } from '../../../stores/editor-store'
 import { useUIStore } from '../../../stores/ui-store'
+import { useUiTranslation } from '../../../i18n/ui-locale'
 
 const clampGridSize = (value) => Math.min(120, Math.max(5, parseInt(value, 10) || 40))
 
 export default function CanvasControls({ onGridSizeChange }) {
+  const { t } = useUiTranslation()
   const showGrid = useEditorStore((s) => s.showGrid)
   const setShowGrid = useEditorStore((s) => s.setShowGrid)
   const gridSize = useEditorStore((s) => s.gridSize)
@@ -29,8 +31,8 @@ export default function CanvasControls({ onGridSizeChange }) {
         variant="icon"
         className={`h-7 w-7 ${showGrid ? 'bg-primary-light text-accent' : ''}`}
         onClick={() => setShowGrid(!showGrid)}
-        title="Toggle grid"
-        aria-label="Toggle grid"
+        title={t('ribbon.home.canvas.toggleGrid')}
+        aria-label={t('ribbon.home.canvas.toggleGrid')}
         aria-pressed={showGrid}
       >
         <Grid3x3 size={14} />
@@ -44,16 +46,16 @@ export default function CanvasControls({ onGridSizeChange }) {
         value={gridSize || 40}
         onMouseDown={(e) => e.stopPropagation()}
         onChange={(e) => updateGridSize(e.target.value)}
-        title="Grid size"
-        aria-label="Grid size"
+        title={t('ribbon.home.canvas.gridSize')}
+        aria-label={t('ribbon.home.canvas.gridSize')}
       />
       <Button
         variant="icon"
         data-testid="canvas-controls-toggle-smart-guides"
         className={`h-7 w-7 ${smartGuidesEnabled ? 'bg-primary-light text-accent' : ''}`}
         onClick={() => setSmartGuidesEnabled(!smartGuidesEnabled)}
-        title="Toggle smart guides"
-        aria-label="Toggle smart guides"
+        title={t('ribbon.home.canvas.toggleSmartGuides')}
+        aria-label={t('ribbon.home.canvas.toggleSmartGuides')}
         aria-pressed={smartGuidesEnabled}
       >
         <Magnet size={14} />
@@ -62,8 +64,8 @@ export default function CanvasControls({ onGridSizeChange }) {
         variant="icon"
         className={`h-7 w-7 ${showRulers ? 'bg-primary-light text-accent' : ''}`}
         onClick={() => setShowRulers(!showRulers)}
-        title="Toggle rulers"
-        aria-label="Toggle rulers"
+        title={t('ribbon.home.canvas.toggleRulers')}
+        aria-label={t('ribbon.home.canvas.toggleRulers')}
         aria-pressed={showRulers}
       >
         <Ruler size={14} />
@@ -75,8 +77,8 @@ export default function CanvasControls({ onGridSizeChange }) {
         variant="icon"
         className="h-7 w-7"
         onClick={zoomIn}
-        title="Zoom in"
-        aria-label="Zoom in"
+        title={t('ribbon.home.canvas.zoomIn')}
+        aria-label={t('ribbon.home.canvas.zoomIn')}
       >
         <ZoomIn size={14} />
       </Button>
@@ -84,8 +86,8 @@ export default function CanvasControls({ onGridSizeChange }) {
         variant="icon"
         className="h-7 w-7"
         onClick={zoomOut}
-        title="Zoom out"
-        aria-label="Zoom out"
+        title={t('ribbon.home.canvas.zoomOut')}
+        aria-label={t('ribbon.home.canvas.zoomOut')}
       >
         <ZoomOut size={14} />
       </Button>
@@ -93,8 +95,8 @@ export default function CanvasControls({ onGridSizeChange }) {
         variant="icon"
         className="h-7 w-7"
         onClick={fitZoom}
-        title="Fit to window"
-        aria-label="Fit to window"
+        title={t('ribbon.home.canvas.fitToWindow')}
+        aria-label={t('ribbon.home.canvas.fitToWindow')}
       >
         <Maximize size={14} />
       </Button>

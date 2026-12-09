@@ -11,8 +11,18 @@ import {
   semanticCaretMarks,
 } from '../../utils/pptx-semantic-text-bridge'
 import { semanticInstance } from 'revealjs-shared/src/pptx-semantic-records.js'
+import { useUiTranslation } from '../../i18n/ui-locale'
 
-function RichLabelDocument({ element, enabled, onUpdate, semanticDocument, paintDocument, equationContext }) {
+function RichLabelDocument({
+  element,
+  enabled,
+  onUpdate,
+  semanticDocument,
+  paintDocument,
+  equationContext,
+}) {
+  const { t } = useUiTranslation()
+  const richLabelAria = t('properties.shape.shapeRichLabelAria')
   const extensions = useMemo(() => createEditorRichTextExtensions(), [])
   const [initialContent] = useState(() =>
     semanticDocument
@@ -40,7 +50,7 @@ function RichLabelDocument({ element, enabled, onUpdate, semanticDocument, paint
     editorProps: {
       attributes: {
         role: 'textbox',
-        'aria-label': 'Shape rich label',
+        'aria-label': richLabelAria,
         'aria-multiline': 'true',
         'aria-readonly': enabled ? 'false' : 'true',
         'data-testid': 'prop-shape-rich-label',
@@ -93,6 +103,11 @@ function RichLabelDocument({ element, enabled, onUpdate, semanticDocument, paint
 
   useLayoutEffect(() => {
     if (!editor || editor.isDestroyed) return
+    editor.view.dom.setAttribute('aria-label', richLabelAria)
+  }, [editor, richLabelAria])
+
+  useLayoutEffect(() => {
+    if (!editor || editor.isDestroyed) return
     if (semanticDocument) {
       if (JSON.stringify(sourceDocument.current) === JSON.stringify(semanticDocument)) return
       sourceDocument.current = semanticDocument
@@ -120,13 +135,13 @@ function RichLabelDocument({ element, enabled, onUpdate, semanticDocument, paint
 
   return (
     <div className="flex flex-col gap-1 mb-2.5">
-      <div className="text-[11px] text-text-muted">Label Text</div>
+      <div className="text-[11px] text-text-muted">{t('properties.shape.labelText')}</div>
       <div className="rounded-sm border border-border bg-card text-text-primary">
         <EditorContent editor={editor} />
       </div>
       {!enabled && (
         <p className="m-0 text-[11px] text-text-muted">
-          Select one unlocked shape to edit its rich label.
+          {t('properties.shape.richLabelDisabledTitle')}
         </p>
       )}
     </div>

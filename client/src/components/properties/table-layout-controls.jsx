@@ -3,6 +3,7 @@ import { clampNumber, parseFiniteNumber } from '../../utils/number-input'
 import FocusedAuthoringTextInput from './focused-authoring-text-input'
 import { computeMixedValues } from '../../utils/selection-mixed-values'
 import { ELEMENT_DEFAULTS } from '../../data/element-defaults'
+import { useUiTranslation } from '../../i18n/ui-locale'
 
 const INPUT_CLASS =
   'w-full bg-card border border-border text-text-primary px-2 py-1.5 rounded-sm text-xs focus:outline-none focus:border-accent'
@@ -13,6 +14,7 @@ export default function TableLayoutControls({
   elements = [element],
   selectedElementIds = [element.id],
 }) {
+  const { t } = useUiTranslation()
   const data = element.data || [['']]
   const columns = Math.max(1, ...data.map((row) => (row || []).length))
   const fields = ['cellPadding', 'borderWidth', 'cellBgColor', 'headerIsBold']
@@ -41,11 +43,14 @@ export default function TableLayoutControls({
       return normalized
     })
   const mixed = computeMixedValues(tables, selectedElementIds, [...fields, ...dimensionFields])
-  const dimensionInput = (key, count, extent, noun) =>
+  const dimensionInput = (key, count, extent) =>
     Array.from({ length: count }, (_, index) => {
       const fallback = extent > 0 ? extent / count : 1
       const value = element[key]?.[index] ?? fallback
-      const label = `Table ${noun} ${index + 1} ${key === 'colWidths' ? 'width' : 'height'}`
+      const label =
+        key === 'colWidths'
+          ? t('properties.table.columnWidth', { num: index + 1 })
+          : t('properties.table.rowHeight', { num: index + 1 })
       const isMixed = mixed[`${key}${index}`]?.isMixed
       return (
         <label key={`${key}-${index}`} className="text-[11px] text-text-muted">
@@ -60,7 +65,7 @@ export default function TableLayoutControls({
             step="any"
             disabled={element.locked}
             data-mixed={isMixed ? 'true' : undefined}
-            placeholder={isMixed ? 'Multiple values' : undefined}
+            placeholder={isMixed ? t('common.multipleValues') : undefined}
             value={isMixed ? '' : value}
             onChange={(event) => {
               const nextValue = parseFiniteNumber(event.target.value, null)
@@ -79,8 +84,8 @@ export default function TableLayoutControls({
   return (
     <div className="grid grid-cols-2 gap-2 mb-2">
       {[
-        ['Table cell padding', 'cellPadding', 8],
-        ['Table border width', 'borderWidth', 1],
+        [t('properties.table.cellPadding'), 'cellPadding', 8],
+        [t('properties.table.borderWidth'), 'borderWidth', 1],
       ].map(([label, key, fallback]) => (
         <label key={key} className="text-[11px] text-text-muted">
           {label}
@@ -94,7 +99,7 @@ export default function TableLayoutControls({
             step="any"
             value={mixed[key]?.isMixed ? '' : (element[key] ?? fallback)}
             data-mixed={mixed[key]?.isMixed ? 'true' : undefined}
-            placeholder={mixed[key]?.isMixed ? 'Multiple values' : undefined}
+            placeholder={mixed[key]?.isMixed ? t('common.multipleValues') : undefined}
             disabled={element.locked}
             onChange={(event) => {
               const value = clampNumber(event.target.value, 0, null, null)
@@ -104,9 +109,9 @@ export default function TableLayoutControls({
         </label>
       ))}
       <label className="text-[11px] text-text-muted">
-        Table cell background color
+        {t('properties.table.cellBgColor')}
         <ColorPicker
-          aria-label="Table cell background color"
+          aria-label={t('properties.table.cellBgColor')}
           data-testid="prop-table-cell-background-color"
           className="w-full h-7 border border-border rounded cursor-pointer bg-card"
           value={element.cellBgColor || '#1e1e2e'}
@@ -118,7 +123,7 @@ export default function TableLayoutControls({
       <label className="flex items-center gap-1.5 text-xs text-text-secondary">
         <input
           type="checkbox"
-          aria-label="Table header bold"
+          aria-label={t('properties.table.headerBold')}
           data-testid="prop-table-header-bold"
           checked={element.headerIsBold ?? true}
           disabled={element.locked}
@@ -129,13 +134,11 @@ export default function TableLayoutControls({
           }}
           onChange={(event) => onUpdate({ headerIsBold: event.target.checked })}
         />
-        Table header bold
+        {t('properties.table.headerBold')}
       </label>
-      <p className="col-span-2 text-[11px] text-text-muted">
-        Column widths and row heights are relative weights within the table size.
-      </p>
-      {dimensionInput('colWidths', columns, element.width, 'column')}
-      {dimensionInput('rowHeights', data.length, element.height, 'row')}
+      <p className="col-span-2 text-[11px] text-text-muted">{t('properties.table.weightsHint')}</p>
+      {dimensionInput('colWidths', columns, element.width)}
+      {dimensionInput('rowHeights', data.length, element.height)}
     </div>
   )
 }

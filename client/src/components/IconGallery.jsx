@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import RibbonFloatingOverlay from './ribbon/ribbon-floating-overlay'
 import { Button, Input } from './ui'
+import { useUiTranslation } from '../i18n/ui-locale'
 
 const INITIAL_LIMIT = 240
 const SEARCH_LIMIT = 600
@@ -56,6 +57,7 @@ export default function IconGallery({
   onClose,
   iconPaths: injectedPaths,
 }) {
+  const { t } = useUiTranslation()
   const [search, setSearch] = useState('')
   const fetched = useIconPaths()
   const paths = injectedPaths || fetched
@@ -97,30 +99,36 @@ export default function IconGallery({
       className="bg-card border border-border rounded-lg p-3 shadow-xl w-[360px]"
     >
       <div className="flex items-center justify-between mb-2">
-        <div className="text-xs font-semibold text-text-primary">Icons</div>
+        <div className="text-xs font-semibold text-text-primary">
+          {t('ribbon.insert.iconGallery.title')}
+        </div>
         {totalCount > 0 && (
-          <div className="text-[10px] text-text-muted">{totalCount} available</div>
+          <div className="text-[10px] text-text-muted">
+            {t('ribbon.insert.iconGallery.availableCount', { count: totalCount })}
+          </div>
         )}
       </div>
 
       <Input
         ref={searchRef}
         type="text"
-        placeholder="Search icons (e.g. arrow, heart, check)..."
+        placeholder={t('ribbon.insert.iconGallery.searchPlaceholder')}
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         onKeyDown={(e) => e.stopPropagation()}
         className="mb-2 w-full text-xs"
-        aria-label="Search icons"
+        aria-label={t('ribbon.insert.iconGallery.searchLabel')}
         data-testid="icon-gallery-search"
       />
 
       <div className="overflow-y-auto max-h-80" data-testid="icon-gallery-grid">
         {totalCount === 0 ? (
-          <div className="text-[11px] text-text-muted p-4 text-center">Loading icons...</div>
+          <div className="text-[11px] text-text-muted p-4 text-center">
+            {t('ribbon.insert.iconGallery.loading')}
+          </div>
         ) : noMatch ? (
           <div className="text-[11px] text-text-muted p-4 text-center">
-            No icons match &quot;{search}&quot;
+            {t('ribbon.insert.iconGallery.noMatch', { query: search })}
           </div>
         ) : (
           <div className="grid grid-cols-8 gap-1">
@@ -130,7 +138,7 @@ export default function IconGallery({
                 variant="ghost"
                 className="ribbon-icon-gallery-button p-0 h-8 w-8 flex items-center justify-center border border-border bg-secondary hover:border-primary text-text-primary"
                 title={name}
-                aria-label={`Insert ${name} icon`}
+                aria-label={t('ribbon.insert.iconGallery.insertIcon', { name })}
                 data-testid={`icon-gallery-item-${name}`}
                 onMouseDown={(e) => {
                   e.preventDefault()
@@ -154,7 +162,10 @@ export default function IconGallery({
 
       {truncated && (
         <div className="text-[10px] text-text-muted mt-1.5 text-center">
-          Showing first {INITIAL_LIMIT}. Type to search all {totalCount}.
+          {t('ribbon.insert.iconGallery.showingSubset', {
+            limit: INITIAL_LIMIT,
+            total: totalCount,
+          })}
         </div>
       )}
     </RibbonFloatingOverlay>

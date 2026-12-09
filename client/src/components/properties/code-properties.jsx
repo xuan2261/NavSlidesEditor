@@ -2,12 +2,13 @@ import { Input, Select } from '../../components/ui'
 import { Button } from '../../components/ui'
 import { clampNumber } from '../../utils/number-input'
 import FocusedAuthoringTextInput from './focused-authoring-text-input'
+import { useUiTranslation } from '../../i18n/ui-locale'
 /**
  * Code block properties: edit button, language, font size, border radius.
  */
 
 const CODE_LANGUAGES = [
-  { id: 'plaintext', label: 'Plain Text' },
+  { id: 'plaintext', labelKey: 'properties.code.plainText' },
   { id: 'javascript', label: 'JavaScript' },
   { id: 'typescript', label: 'TypeScript' },
   { id: 'python', label: 'Python' },
@@ -27,13 +28,14 @@ const CODE_LANGUAGES = [
   { id: 'css', label: 'CSS' },
   { id: 'json', label: 'JSON' },
   { id: 'yaml', label: 'YAML' },
-  { id: 'bash', label: 'Bash/Shell' },
+  { id: 'bash', labelKey: 'properties.code.bashShell' },
   { id: 'sql', label: 'SQL' },
   { id: 'markdown', label: 'Markdown' },
   { id: 'latex', label: 'LaTeX' },
 ]
 
 export default function CodeProperties({ element, onUpdate, onEditCode }) {
+  const { t } = useUiTranslation()
   const steps = Array.isArray(element.walkthroughSteps) ? element.walkthroughSteps : []
   const defaultStepIndex = Number.isInteger(element.defaultStepIndex) ? element.defaultStepIndex : 0
 
@@ -48,7 +50,11 @@ export default function CodeProperties({ element, onUpdate, onEditCode }) {
     onUpdate({
       walkthroughSteps: [
         ...steps,
-        { label: `Step ${nextIndex}`, startLine: nextIndex, endLine: nextIndex },
+        {
+          label: t('properties.code.stepLabel', { num: nextIndex }),
+          startLine: nextIndex,
+          endLine: nextIndex,
+        },
       ],
       defaultStepIndex: steps.length,
     })
@@ -73,31 +79,31 @@ export default function CodeProperties({ element, onUpdate, onEditCode }) {
         className="w-full justify-center text-xs mb-2"
         onClick={onEditCode}
       >
-        Edit Code
+        {t('properties.code.editCode')}
       </Button>
       <div className="grid grid-cols-[1fr_80px] gap-2">
         <div>
-          <div className="text-[11px] text-text-muted mb-0.5">Language</div>
+          <div className="text-[11px] text-text-muted mb-0.5">{t('properties.code.language')}</div>
           <Select
             data-testid="prop-code-language"
-            aria-label="Code language"
+            aria-label={t('properties.code.languageAria')}
             className="w-full bg-card border border-border text-text-primary px-1.5 py-1 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted"
             value={element.language || 'plaintext'}
             onChange={(e) => onUpdate({ language: e.target.value })}
           >
             {CODE_LANGUAGES.map((l) => (
               <option key={l.id} value={l.id}>
-                {l.label}
+                {l.labelKey ? t(l.labelKey) : l.label}
               </option>
             ))}
           </Select>
         </div>
         <div>
-          <div className="text-[11px] text-text-muted mb-0.5">Font Size</div>
+          <div className="text-[11px] text-text-muted mb-0.5">{t('properties.code.fontSize')}</div>
           <FocusedAuthoringTextInput
             key={`${element.id}-code-font`}
             data-testid="prop-code-font-size"
-            aria-label="Code font size"
+            aria-label={t('properties.code.fontSizeAria')}
             className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted"
             type="number"
             min="8"
@@ -114,11 +120,11 @@ export default function CodeProperties({ element, onUpdate, onEditCode }) {
       </div>
       <div className="mt-2">
         <div className="text-[11px] text-text-muted mb-0.5">
-          Round Corners: {element.borderRadius || 0}px
+          {t('properties.code.roundCorners', { radius: element.borderRadius || 0 })}
         </div>
         <input
           data-testid="prop-code-border-radius"
-          aria-label="Code corner radius"
+          aria-label={t('properties.code.cornerRadiusAria')}
           type="range"
           className="w-full accent-accent"
           min="0"
@@ -133,29 +139,33 @@ export default function CodeProperties({ element, onUpdate, onEditCode }) {
       </div>
       <div className="mt-3 space-y-2">
         <div className="flex items-center justify-between">
-          <div className="text-[11px] text-text-muted font-semibold">Walkthrough Steps</div>
+          <div className="text-[11px] text-text-muted font-semibold">
+            {t('properties.code.walkthroughSteps')}
+          </div>
           <Button
             data-testid="prop-code-walkthrough-add"
             variant="secondary"
             className="px-2 py-1 text-[10px]"
             onClick={addStep}
           >
-            + Add
+            {t('properties.code.addStep')}
           </Button>
         </div>
         {steps.length > 0 && (
           <div>
-            <div className="text-[11px] text-text-muted mb-0.5">Default Step</div>
+            <div className="text-[11px] text-text-muted mb-0.5">
+              {t('properties.code.defaultStep')}
+            </div>
             <Select
               data-testid="prop-code-walkthrough-default"
-              aria-label="Default walkthrough step"
+              aria-label={t('properties.code.defaultStepAria')}
               className="w-full bg-card border border-border text-text-primary px-1.5 py-1 rounded-sm text-xs"
               value={defaultStepIndex}
               onChange={(e) => onUpdate({ defaultStepIndex: Number(e.target.value) || 0 })}
             >
               {steps.map((step, index) => (
                 <option key={step.id || `${element.id || 'code'}-option-${index}`} value={index}>
-                  {step.label || `Step ${index + 1}`}
+                  {step.label || t('properties.code.stepLabel', { num: index + 1 })}
                 </option>
               ))}
             </Select>
@@ -170,16 +180,16 @@ export default function CodeProperties({ element, onUpdate, onEditCode }) {
               <div className="flex items-center gap-1">
                 <Input
                   data-testid={`prop-code-walkthrough-label-${index}`}
-                  aria-label={`Walkthrough step ${index + 1} label`}
+                  aria-label={t('properties.code.stepLabelAria', { num: index + 1 })}
                   className="flex-1 px-1.5 py-1 text-[11px]"
                   value={step.label || ''}
                   onChange={(e) => updateStep(index, { label: e.target.value })}
-                  placeholder={`Step ${index + 1}`}
+                  placeholder={t('properties.code.stepLabel', { num: index + 1 })}
                 />
                 <button
                   data-testid={`prop-code-walkthrough-remove-${index}`}
                   type="button"
-                  aria-label={`Remove walkthrough step ${index + 1}`}
+                  aria-label={t('properties.code.removeStepAria', { num: index + 1 })}
                   className="text-[10px] text-text-muted hover:text-red-400 px-1"
                   onClick={() => removeStep(index)}
                 >
@@ -189,7 +199,7 @@ export default function CodeProperties({ element, onUpdate, onEditCode }) {
               <div className="grid grid-cols-2 gap-1">
                 <Input
                   data-testid={`prop-code-walkthrough-start-${index}`}
-                  aria-label={`Walkthrough step ${index + 1} start line`}
+                  aria-label={t('properties.code.startLineAria', { num: index + 1 })}
                   className="px-1.5 py-1 text-[11px]"
                   type="number"
                   min="1"
@@ -200,7 +210,7 @@ export default function CodeProperties({ element, onUpdate, onEditCode }) {
                 />
                 <Input
                   data-testid={`prop-code-walkthrough-end-${index}`}
-                  aria-label={`Walkthrough step ${index + 1} end line`}
+                  aria-label={t('properties.code.endLineAria', { num: index + 1 })}
                   className="px-1.5 py-1 text-[11px]"
                   type="number"
                   min="1"

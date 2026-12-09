@@ -28,21 +28,19 @@ describe('sparkles semantic separation', () => {
 
   it('Animations Effect picker icon source uses Wand2 (not Sparkles)', () => {
     const content = readSrc(
-      'components/ribbon/ribbon-element-animation-effect-controls-tab-content.jsx',
+      'components/ribbon/ribbon-element-animation-effect-controls-tab-content.jsx'
     )
     expect(content).toMatch(/\bWand2\b/)
     expect(content).not.toMatch(/\bSparkles\b/)
   })
 
   it('Insert tab Advanced "Kinetic Text" direct action uses Wand2 (not Sparkles)', () => {
-    const content = readSrc(
-      'components/ribbon/ribbon-insert-tab-element-galleries-panel.jsx',
-    )
+    const content = readSrc('components/ribbon/ribbon-insert-tab-element-galleries-panel.jsx')
     expect(content).toMatch(
-      /<AdvancedActionButton\s+label="Add kinetic text"\s+title="Kinetic Text"\s+icon=\{Wand2\}/,
+      /<AdvancedActionButton\s+label=(?:"Add kinetic text"|\{t\('ribbon\.insert\.buttons\.addKineticText'\)\})\s+title=(?:"Kinetic Text"|\{t\('ribbon\.insert\.buttons\.kineticText'\)\})\s+icon=\{Wand2\}/
     )
     expect(content).not.toMatch(
-      /<AdvancedActionButton\s+label="Add kinetic text"[^>]*icon=\{Sparkles\}/,
+      /<AdvancedActionButton\s+label=(?:"Add kinetic text"|\{t\('ribbon\.insert\.buttons\.addKineticText'\)\})[^>]*icon=\{Sparkles\}/
     )
   })
 

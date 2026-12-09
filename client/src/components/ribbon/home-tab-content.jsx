@@ -6,6 +6,7 @@ import ParagraphCompactControls from './controls/paragraph-compact-dropdown-cont
 import CanvasControls from './controls/canvas-controls'
 import ArrangeControls from './controls/arrange-controls'
 import { useSelectionPreservation } from '../../hooks/use-selection-preservation'
+import { useUiTranslation } from '../../i18n/ui-locale'
 
 export default function HomeTabContent({
   editor,
@@ -25,11 +26,17 @@ export default function HomeTabContent({
   onUpdatePresentation,
   availability,
 }) {
-  const { rememberSelection, runTextCommand, handleTextCommandMouseDown } = useSelectionPreservation(editor)
+  const { t } = useUiTranslation()
+  const { rememberSelection, runTextCommand, handleTextCommandMouseDown } =
+    useSelectionPreservation(editor)
 
   return (
     <RibbonTabContentRow>
-      <RibbonSection label="Clipboard" className="border-r border-border">
+      <RibbonSection
+        label={t('ribbon.home.sections.clipboard')}
+        popupId="clipboard"
+        className="border-r border-border"
+      >
         <ClipboardButtons
           onPaste={onPaste}
           onCut={onCut}
@@ -40,7 +47,11 @@ export default function HomeTabContent({
       </RibbonSection>
 
       {editor && (
-        <RibbonSection label="Font" className="border-r border-border">
+        <RibbonSection
+          label={t('ribbon.home.sections.font')}
+          popupId="font"
+          className="border-r border-border"
+        >
           <FontControls
             editor={editor}
             element={selectedElement}
@@ -52,15 +63,23 @@ export default function HomeTabContent({
       )}
 
       {!editor && (
-        <RibbonSection label="Text" className="border-r border-border">
+        <RibbonSection
+          label={t('ribbon.home.sections.text')}
+          popupId="text"
+          className="border-r border-border"
+        >
           <span className="text-[11px] text-text-muted whitespace-nowrap">
-            Double-click a text box to edit
+            {t('ribbon.home.editHint')}
           </span>
         </RibbonSection>
       )}
 
       {editor && (
-        <RibbonSection label="Paragraph" className="border-r border-border">
+        <RibbonSection
+          label={t('ribbon.home.sections.paragraph')}
+          popupId="paragraph"
+          className="border-r border-border"
+        >
           <ParagraphCompactControls
             editor={editor}
             rememberSelection={rememberSelection}
@@ -70,11 +89,19 @@ export default function HomeTabContent({
         </RibbonSection>
       )}
 
-      <RibbonSection label="Canvas" className="border-r border-border">
+      <RibbonSection
+        label={t('ribbon.home.sections.canvas')}
+        popupId="canvas"
+        className="border-r border-border"
+      >
         <CanvasControls onGridSizeChange={(gridSize) => onUpdatePresentation?.({ gridSize })} />
       </RibbonSection>
 
-      <RibbonSection label="Arrange" className="border-r border-border">
+      <RibbonSection
+        label={t('ribbon.home.sections.arrange')}
+        popupId="arrange"
+        className="border-r border-border"
+      >
         <ArrangeControls
           selectedCount={selectedCount}
           onGroup={onGroup}

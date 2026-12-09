@@ -51,6 +51,15 @@ import { resolveUrlEntry } from '../../utils/url-safety'
 import StemSimulationPresetModal from '../stem-simulation-preset-modal'
 import BlockLibraryDialog from '../education/block-library-dialog'
 import { getTechnicalSymbolPacks } from '../../data/technical-symbol-packs'
+import { useUiTranslation } from '../../i18n/ui-locale'
+import {
+  getLocalizedGameLabel,
+  getLocalizedShapeGroupLabel,
+  getLocalizedShapeLabel,
+  getLocalizedTechPackLabel,
+  getLocalizedTechSymbolLabel,
+  getLocalizedVisualPresetLabel,
+} from '../../i18n/catalog-labels'
 
 const { SHAPES = [], shapeSvgString = () => '', INTERACTIVE_VISUAL_PRESET_CATALOG = [] } = shared
 
@@ -81,6 +90,7 @@ function renderShapePreviewMarkup(shapeType) {
 }
 
 function ShapeGallery({ open, anchorRef, onSelect, onClose }) {
+  const { t } = useUiTranslation()
   return (
     <RibbonFloatingOverlay
       open={open}
@@ -89,14 +99,22 @@ function ShapeGallery({ open, anchorRef, onSelect, onClose }) {
       dataRibbonPopup="shape-gallery"
       className="bg-card border border-border rounded-lg p-3 shadow-xl w-[280px]"
     >
-      <div className="text-xs font-semibold text-text-primary mb-2">Shapes</div>
+      <div className="text-xs font-semibold text-text-primary mb-2">
+        {t('ribbon.insert.shapeGallery.title')}
+      </div>
       {Object.entries(SHAPE_GROUPS).map(([group, shapes]) => (
         <div key={group} className="mb-2">
-          <div className="text-[10px] text-text-muted mb-1">{group}</div>
+          <div className="text-[10px] text-text-muted mb-1">
+            {getLocalizedShapeGroupLabel(group, t)}
+          </div>
           <div className="grid grid-cols-7 gap-1">
             {shapes.map((shapeType) => {
               const shape = SHAPES.find((s) => (s.type || s.id) === shapeType)
-              const shapeLabel = shape?.label || shape?.name || shapeType
+              const shapeLabel = getLocalizedShapeLabel(
+                shapeType,
+                shape?.label || shape?.name || shapeType,
+                t
+              )
               return (
                 <Button
                   key={shapeType}
@@ -132,6 +150,7 @@ function ShapeGallery({ open, anchorRef, onSelect, onClose }) {
 }
 
 function TechnicalSymbolGallery({ open, anchorRef, onSelect, onClose }) {
+  const { t } = useUiTranslation()
   const packs = getTechnicalSymbolPacks()
   const firstSymbolButtonRef = useRef(null)
 
@@ -155,33 +174,40 @@ function TechnicalSymbolGallery({ open, anchorRef, onSelect, onClose }) {
       dataRibbonPopup="technical-symbol-gallery"
       className="bg-card border border-border rounded-lg p-3 shadow-xl w-[360px]"
     >
-      <div className="text-xs font-semibold text-text-primary mb-2">Technical symbols</div>
+      <div className="text-xs font-semibold text-text-primary mb-2">
+        {t('ribbon.insert.symbolGallery.title')}
+      </div>
       <div className="grid grid-cols-2 gap-3">
         {packs.map((pack) => (
           <section key={pack.id}>
-            <div className="text-[10px] text-text-muted mb-1">{pack.label}</div>
+            <div className="text-[10px] text-text-muted mb-1">
+              {getLocalizedTechPackLabel(pack.id, pack.label, t)}
+            </div>
             <div className="flex flex-col gap-1">
-              {pack.symbols.map((symbol) => (
-                <Button
-                  key={symbol.id}
-                  ref={symbolIndex++ === 0 ? firstSymbolButtonRef : undefined}
-                  variant="ghost"
-                  className="justify-start h-7 px-2 text-[11px] border border-border bg-secondary"
-                  aria-label={symbol.label}
-                  title={symbol.label}
-                  onMouseDown={(e) => {
-                    e.preventDefault()
-                    handleSelect(symbol.id)
-                  }}
-                  onKeyDown={(e) =>
-                    handleKeyboardActivation(e, () => {
+              {pack.symbols.map((symbol) => {
+                const symbolLabel = getLocalizedTechSymbolLabel(symbol.id, symbol.label, t)
+                return (
+                  <Button
+                    key={symbol.id}
+                    ref={symbolIndex++ === 0 ? firstSymbolButtonRef : undefined}
+                    variant="ghost"
+                    className="justify-start h-7 px-2 text-[11px] border border-border bg-secondary"
+                    aria-label={symbolLabel}
+                    title={symbolLabel}
+                    onMouseDown={(e) => {
+                      e.preventDefault()
                       handleSelect(symbol.id)
-                    })
-                  }
-                >
-                  {symbol.label}
-                </Button>
-              ))}
+                    }}
+                    onKeyDown={(e) =>
+                      handleKeyboardActivation(e, () => {
+                        handleSelect(symbol.id)
+                      })
+                    }
+                  >
+                    {symbolLabel}
+                  </Button>
+                )
+              })}
             </div>
           </section>
         ))}
@@ -199,6 +225,7 @@ const handleKeyboardActivation = (event, action) => {
 }
 
 function GameGalleryDropdown({ open, anchorRef, onSelect, onClose }) {
+  const { t } = useUiTranslation()
   const firstGameButtonRef = useRef(null)
 
   useEffect(() => {
@@ -220,7 +247,9 @@ function GameGalleryDropdown({ open, anchorRef, onSelect, onClose }) {
       dataRibbonPopup="games-gallery"
       className="bg-card border border-border rounded-lg p-2 shadow-xl w-[160px]"
     >
-      <div className="text-[10px] font-semibold text-text-primary mb-1.5">Games</div>
+      <div className="text-[10px] font-semibold text-text-primary mb-1.5">
+        {t('ribbon.insert.gamesGallery.title')}
+      </div>
       <div className="flex flex-col gap-0.5">
         {shared.CANONICAL_GAME_TYPES.map((type, index) => (
           <button
@@ -238,7 +267,7 @@ function GameGalleryDropdown({ open, anchorRef, onSelect, onClose }) {
             }
           >
             <Gamepad2 size={12} />
-            {shared.GAME_CATALOG[type].label}
+            {getLocalizedGameLabel(type, shared.GAME_CATALOG[type].label, t)}
           </button>
         ))}
       </div>
@@ -247,6 +276,7 @@ function GameGalleryDropdown({ open, anchorRef, onSelect, onClose }) {
 }
 
 function TableSizePicker({ open, anchorRef, onSelect, onClose }) {
+  const { t } = useUiTranslation()
   const [active, setActive] = useState({ row: 3, column: 3 })
   const gridRef = useRef(null)
 
@@ -295,7 +325,10 @@ function TableSizePicker({ open, anchorRef, onSelect, onClose }) {
           ref={gridRef}
           role="grid"
           tabIndex={0}
-          aria-label={`Table size ${active.row} by ${active.column}`}
+          aria-label={t('ribbon.insert.tablePicker.tableSize', {
+            rows: active.row,
+            cols: active.column,
+          })}
           aria-activedescendant={`table-cell-${active.row}-${active.column}`}
           className="grid grid-cols-8 gap-0.5 outline-none"
           onKeyDown={handleGridKeyDown}
@@ -325,7 +358,10 @@ function TableSizePicker({ open, anchorRef, onSelect, onClose }) {
                     anchorRef?.current?.focus?.()
                     onClose()
                   }}
-                  aria-label={`Insert ${r + 1} by ${c + 1} table`}
+                  aria-label={t('ribbon.insert.tablePicker.insertTable', {
+                    rows: r + 1,
+                    cols: c + 1,
+                  })}
                 />
               </div>
             ))
@@ -393,6 +429,7 @@ export default function InsertTabContent({
   pluginTypes = [],
   onAddPluginElement,
 }) {
+  const { t } = useUiTranslation()
   const [showShapeGallery, setShowShapeGallery] = useState(false)
   const [showIconGallery, setShowIconGallery] = useState(false)
   const [showTablePicker, setShowTablePicker] = useState(false)
@@ -449,8 +486,8 @@ export default function InsertTabContent({
         console.error('Upload failed:', err)
         setUploadError(
           err?.message === 'Upload canceled because the active slide changed'
-            ? err.message
-            : 'Upload failed. Check your connection.'
+            ? t('ribbon.insert.uploadErrors.canceledSlideChanged')
+            : t('ribbon.insert.uploadErrors.checkConnection')
         )
       }
     }
@@ -462,18 +499,18 @@ export default function InsertTabContent({
       setUploadError(null)
       const result = await api.uploadFile(file)
       if (!result?.url) {
-        setUploadError(result?.error || 'Upload failed')
+        setUploadError(result?.error || t('ribbon.insert.uploadErrors.failed'))
         return
       }
       if (targetSlideId && targetSlideId !== activeSlideIdRef.current) {
-        setUploadError('Upload canceled because the active slide changed')
+        setUploadError(t('ribbon.insert.uploadErrors.canceledSlideChanged'))
         return
       }
       if (file.type.startsWith('video/')) onAddVideo?.(result.url, targetSlideId)
       else onAddAudio?.(result.url, targetSlideId)
     } catch (err) {
       console.error('Upload failed:', err)
-      setUploadError('Upload failed. Check your connection.')
+      setUploadError(t('ribbon.insert.uploadErrors.checkConnection'))
     }
   }
 
@@ -495,8 +532,8 @@ export default function InsertTabContent({
         console.error('SVG upload failed:', err)
         setUploadError(
           err?.message === 'Upload canceled because the active slide changed'
-            ? err.message
-            : 'Upload failed. Check your connection.'
+            ? t('ribbon.insert.uploadErrors.canceledSlideChanged')
+            : t('ribbon.insert.uploadErrors.checkConnection')
         )
       }
     }
@@ -506,47 +543,56 @@ export default function InsertTabContent({
   return (
     <RibbonTabContentRow>
       <span id="insert-help-technical-symbols" className="sr-only">
-        Insert UML, network, circuit, and cloud symbols as editable SVG elements.
+        {t('ribbon.insert.help.technicalSymbols')}
       </span>
       <span id="insert-help-latex" className="sr-only">
-        Add math formulas and TikZ diagrams with KaTeX and TikZJax.
+        {t('ribbon.insert.help.latex')}
       </span>
       <span id="insert-help-mermaid" className="sr-only">
-        Add Mermaid flowcharts and sequence diagrams through the trusted HTML embed pipeline.
+        {t('ribbon.insert.help.mermaid')}
       </span>
       <span id="insert-help-stem" className="sr-only">
-        Add online STEM simulations from PhET, GeoGebra, Desmos, or CircuitJS.
+        {t('ribbon.insert.help.stem')}
       </span>
       <span id="insert-help-games" className="sr-only">
-        Open classroom games and plugin inserts, including live poll, word cloud, and matching.
+        {t('ribbon.insert.help.games')}
       </span>
-      <RibbonSection label="Education" alwaysDirect className="border-r border-border px-1">
+      <RibbonSection
+        label={t('ribbon.insert.sections.education')}
+        popupId="education"
+        alwaysDirect
+        className="border-r border-border px-1"
+      >
         <RibbonBigButton
           icon={Library}
-          label="Library"
-          title="Education Library"
-          aria-label="Education Library"
+          label={t('ribbon.insert.buttons.library')}
+          title={t('ribbon.insert.buttons.educationLibrary')}
+          aria-label={t('ribbon.insert.buttons.educationLibrary')}
           data-testid="ribbon-insert-library"
           disabled={!onInsertEducationPreset}
           onClick={openBlockLibrary}
         />
       </RibbonSection>
-      <RibbonSection label="Basic" className="border-r border-border px-1">
+      <RibbonSection
+        label={t('ribbon.insert.sections.basic')}
+        popupId="basic"
+        className="border-r border-border px-1"
+      >
         <div className="flex items-center gap-0.5">
           <RibbonBigButton
             icon={Type}
-            label="Text Box"
-            title="Add text"
-            aria-label="Add text"
+            label={t('ribbon.insert.buttons.textBox')}
+            title={t('ribbon.insert.buttons.addText')}
+            aria-label={t('ribbon.insert.buttons.addText')}
             data-testid="ribbon-insert-text"
             onMouseDown={(e) => e.preventDefault()}
             onClick={onAddText}
           />
           <RibbonBigButton
             icon={ImageIcon}
-            label="Picture"
-            title="Insert picture"
-            aria-label="Picture"
+            label={t('ribbon.insert.buttons.picture')}
+            title={t('ribbon.insert.buttons.insertPicture')}
+            aria-label={t('ribbon.insert.buttons.picture')}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() =>
               handleFileUpload('image/*', (f, targetSlideId) =>
@@ -557,8 +603,8 @@ export default function InsertTabContent({
           <Button
             variant="icon"
             className="h-7 w-7"
-            title="Add image from URL"
-            aria-label="Add image from URL"
+            title={t('ribbon.insert.buttons.addImageUrl')}
+            aria-label={t('ribbon.insert.buttons.addImageUrl')}
             onMouseDown={(e) => {
               e.preventDefault()
               onAddImage?.()
@@ -570,12 +616,16 @@ export default function InsertTabContent({
         </div>
       </RibbonSection>
 
-      <RibbonSection label="Shapes" className="border-r border-border px-1">
+      <RibbonSection
+        label={t('ribbon.insert.sections.shapes')}
+        popupId="shapes"
+        className="border-r border-border px-1"
+      >
         <div className="flex items-center gap-0.5 relative">
           <Button
             variant="ribbon"
-            title="Shapes"
-            aria-label="Insert shape"
+            title={t('ribbon.insert.buttons.shapes')}
+            aria-label={t('ribbon.insert.buttons.insertShape')}
             data-testid="ribbon-insert-shape"
             ref={shapeTriggerRef}
             onMouseDown={(e) => {
@@ -597,8 +647,8 @@ export default function InsertTabContent({
           <Button
             variant="icon"
             className="h-7 w-7"
-            title="Line"
-            aria-label="Add line"
+            title={t('ribbon.insert.buttons.line')}
+            aria-label={t('ribbon.insert.buttons.addLine')}
             onMouseDown={(e) => {
               e.preventDefault()
               onAddLine?.({ arrowEnd: 'none' })
@@ -610,8 +660,8 @@ export default function InsertTabContent({
           <Button
             variant="icon"
             className="h-7 w-7"
-            title="Arrow"
-            aria-label="Add arrow"
+            title={t('ribbon.insert.buttons.arrow')}
+            aria-label={t('ribbon.insert.buttons.addArrow')}
             onMouseDown={(e) => {
               e.preventDefault()
               onAddLine?.({ arrowEnd: 'arrow' })
@@ -623,8 +673,8 @@ export default function InsertTabContent({
           <Button
             variant="icon"
             className="h-7 w-7"
-            title="Callout"
-            aria-label="Add callout"
+            title={t('ribbon.insert.buttons.callout')}
+            aria-label={t('ribbon.insert.buttons.addCallout')}
             onMouseDown={(e) => {
               e.preventDefault()
               onAddCallout?.()
@@ -636,8 +686,8 @@ export default function InsertTabContent({
           <Button
             variant="icon"
             className="h-7 w-7"
-            title="Icon"
-            aria-label="Add icon"
+            title={t('ribbon.insert.buttons.icon')}
+            aria-label={t('ribbon.insert.buttons.addIcon')}
             ref={iconTriggerRef}
             onMouseDown={(e) => {
               e.preventDefault()
@@ -658,8 +708,8 @@ export default function InsertTabContent({
           <Button
             variant="icon"
             className="h-7 w-7"
-            title="Technical symbols"
-            aria-label="Technical symbols"
+            title={t('ribbon.insert.buttons.technicalSymbols')}
+            aria-label={t('ribbon.insert.buttons.technicalSymbols')}
             aria-describedby="insert-help-technical-symbols"
             ref={technicalSymbolTriggerRef}
             onMouseDown={(e) => {
@@ -681,13 +731,17 @@ export default function InsertTabContent({
         </div>
       </RibbonSection>
 
-      <RibbonSection label="Content" className="border-r border-border px-1">
+      <RibbonSection
+        label={t('ribbon.insert.sections.content')}
+        popupId="content"
+        className="border-r border-border px-1"
+      >
         <div className="flex items-center gap-0.5">
           <Button
             variant="icon"
             className="h-7 w-7"
-            title="Chart"
-            aria-label="Add chart"
+            title={t('ribbon.insert.buttons.chart')}
+            aria-label={t('ribbon.insert.buttons.addChart')}
             onMouseDown={(e) => {
               e.preventDefault()
               onAddChart?.()
@@ -700,8 +754,8 @@ export default function InsertTabContent({
             <Button
               variant="icon"
               className="h-7 w-7"
-              title="Table"
-              aria-label="Add table"
+              title={t('ribbon.insert.buttons.table')}
+              aria-label={t('ribbon.insert.buttons.addTable')}
               ref={tableTriggerRef}
               onMouseDown={(e) => {
                 e.preventDefault()
@@ -723,8 +777,8 @@ export default function InsertTabContent({
           <Button
             variant="icon"
             className="h-7 w-7"
-            title="Code block"
-            aria-label="Add code block"
+            title={t('ribbon.insert.buttons.codeBlock')}
+            aria-label={t('ribbon.insert.buttons.addCodeBlock')}
             onMouseDown={(e) => {
               e.preventDefault()
               onAddCode?.()
@@ -736,8 +790,8 @@ export default function InsertTabContent({
           <Button
             variant="icon"
             className="h-7 w-7"
-            title="Markdown"
-            aria-label="Add markdown"
+            title={t('ribbon.insert.buttons.markdown')}
+            aria-label={t('ribbon.insert.buttons.addMarkdown')}
             onMouseDown={(e) => {
               e.preventDefault()
               onAddMarkdown?.()
@@ -749,8 +803,8 @@ export default function InsertTabContent({
           <Button
             variant="icon"
             className="h-7 w-7"
-            title="Add LaTeX / TikZ"
-            aria-label="Add LaTeX / TikZ"
+            title={t('ribbon.insert.buttons.addLatex')}
+            aria-label={t('ribbon.insert.buttons.addLatex')}
             aria-describedby="insert-help-latex"
             onMouseDown={(e) => {
               e.preventDefault()
@@ -763,8 +817,8 @@ export default function InsertTabContent({
           <Button
             variant="icon"
             className="h-7 w-7"
-            title="QR Code"
-            aria-label="Add QR code"
+            title={t('ribbon.insert.buttons.qrCode')}
+            aria-label={t('ribbon.insert.buttons.addQrCode')}
             onMouseDown={(e) => {
               e.preventDefault()
               onAddQrCode?.()
@@ -776,13 +830,17 @@ export default function InsertTabContent({
         </div>
       </RibbonSection>
 
-      <RibbonSection label="Media" className="border-r border-border px-1">
+      <RibbonSection
+        label={t('ribbon.insert.sections.media')}
+        popupId="media"
+        className="border-r border-border px-1"
+      >
         <div className="flex items-center gap-0.5">
           <Button
             variant="icon"
             className="h-7 w-7"
-            title="Add video from URL"
-            aria-label="Add video from URL"
+            title={t('ribbon.insert.buttons.addVideoUrl')}
+            aria-label={t('ribbon.insert.buttons.addVideoUrl')}
             onMouseDown={(e) => {
               e.preventDefault()
               setShowVideoPrompt(true)
@@ -794,8 +852,8 @@ export default function InsertTabContent({
           <Button
             variant="icon"
             className="h-7 w-7"
-            title="Audio / Upload"
-            aria-label="Audio / Upload"
+            title={t('ribbon.insert.buttons.audioUpload')}
+            aria-label={t('ribbon.insert.buttons.audioUpload')}
             onMouseDown={(e) => {
               e.preventDefault()
               handleFileUpload('audio/*,video/*', handleMediaUpload)
@@ -811,8 +869,8 @@ export default function InsertTabContent({
           <Button
             variant="icon"
             className="h-7 w-7"
-            title="Open media library"
-            aria-label="Open media library"
+            title={t('ribbon.insert.buttons.openMediaLibrary')}
+            aria-label={t('ribbon.insert.buttons.openMediaLibrary')}
             onMouseDown={(e) => {
               e.preventDefault()
               onOpenMediaLibrary?.()
@@ -825,8 +883,8 @@ export default function InsertTabContent({
             <Button
               variant="icon"
               className="h-7 w-7"
-              title="Open file browser"
-              aria-label="Open file browser"
+              title={t('ribbon.insert.buttons.openFileBrowser')}
+              aria-label={t('ribbon.insert.buttons.openFileBrowser')}
               onMouseDown={(e) => {
                 e.preventDefault()
                 onOpenFileBrowser?.()
@@ -839,13 +897,17 @@ export default function InsertTabContent({
         </div>
       </RibbonSection>
 
-      <RibbonSection label="Embed" className="border-r border-border px-1">
+      <RibbonSection
+        label={t('ribbon.insert.sections.embed')}
+        popupId="embed"
+        className="border-r border-border px-1"
+      >
         <div className="flex items-center gap-0.5">
           <Button
             variant="icon"
             className="h-7 w-7"
-            title="Add HTML embed"
-            aria-label="Add HTML embed"
+            title={t('ribbon.insert.buttons.addHtmlEmbed')}
+            aria-label={t('ribbon.insert.buttons.addHtmlEmbed')}
             onMouseDown={(e) => {
               e.preventDefault()
               onAddHtml?.()
@@ -857,8 +919,8 @@ export default function InsertTabContent({
           <Button
             variant="icon"
             className="h-7 w-7"
-            title="Add Mermaid diagram"
-            aria-label="Add Mermaid diagram"
+            title={t('ribbon.insert.buttons.addMermaid')}
+            aria-label={t('ribbon.insert.buttons.addMermaid')}
             aria-describedby="insert-help-mermaid"
             onMouseDown={(e) => {
               e.preventDefault()
@@ -871,8 +933,8 @@ export default function InsertTabContent({
           <Button
             variant="icon"
             className="h-7 w-7"
-            title="Add STEM simulation"
-            aria-label="Add STEM simulation"
+            title={t('ribbon.insert.buttons.addStem')}
+            aria-label={t('ribbon.insert.buttons.addStem')}
             aria-describedby="insert-help-stem"
             onMouseDown={(e) => {
               e.preventDefault()
@@ -885,8 +947,8 @@ export default function InsertTabContent({
           <Button
             variant="icon"
             className="h-7 w-7"
-            title="Add SVG"
-            aria-label="Add SVG"
+            title={t('ribbon.insert.buttons.addSvg')}
+            aria-label={t('ribbon.insert.buttons.addSvg')}
             onMouseDown={(e) => {
               e.preventDefault()
               handleSvgFileUpload()
@@ -898,8 +960,8 @@ export default function InsertTabContent({
           <Button
             variant="icon"
             className="h-7 w-7"
-            title="Add drawing"
-            aria-label="Add drawing"
+            title={t('ribbon.insert.buttons.addDrawing')}
+            aria-label={t('ribbon.insert.buttons.addDrawing')}
             onMouseDown={(e) => {
               e.preventDefault()
               onAddDrawing?.()
@@ -911,8 +973,8 @@ export default function InsertTabContent({
           <Button
             variant="icon"
             className="h-7 w-7"
-            title="Add divider"
-            aria-label="Add divider"
+            title={t('ribbon.insert.buttons.addDivider')}
+            aria-label={t('ribbon.insert.buttons.addDivider')}
             onMouseDown={(e) => {
               e.preventDefault()
               onAddDivider?.()
@@ -924,35 +986,40 @@ export default function InsertTabContent({
         </div>
       </RibbonSection>
 
-      <RibbonSection label="Advanced" alwaysDirect className="px-1">
+      <RibbonSection
+        label={t('ribbon.insert.sections.advanced')}
+        popupId="advanced"
+        alwaysDirect
+        className="px-1"
+      >
         <div className="flex items-center gap-0.5">
           <AdvancedActionButton
-            label="Add kinetic text"
-            title="Kinetic Text"
+            label={t('ribbon.insert.buttons.addKineticText')}
+            title={t('ribbon.insert.buttons.kineticText')}
             icon={Wand2}
             onAction={onAddKineticText}
           />
           <AdvancedActionButton
-            label="Add math grid"
-            title="Math Grid"
+            label={t('ribbon.insert.buttons.addMathGrid')}
+            title={t('ribbon.insert.buttons.mathGrid')}
             icon={Grid3x3}
             onAction={onAddMathGrid}
           />
           <AdvancedActionButton
-            label="Add Anime.js"
-            title="Anime.js"
+            label={t('ribbon.insert.buttons.addAnime')}
+            title={t('ribbon.insert.buttons.anime')}
             icon={Clapperboard}
             onAction={onAddAnime}
           />
           <AdvancedActionButton
-            label="Add Three.js"
-            title="Three.js"
+            label={t('ribbon.insert.buttons.addThree')}
+            title={t('ribbon.insert.buttons.three')}
             icon={Box}
             onAction={onAddThree}
           />
           <AdvancedActionButton
-            label="Add timeline"
-            title="Timeline"
+            label={t('ribbon.insert.buttons.addTimeline')}
+            title={t('ribbon.insert.buttons.timeline')}
             icon={Clock}
             onAction={onAddTimeline}
           />
@@ -960,7 +1027,8 @@ export default function InsertTabContent({
             triggerRef={advancedLauncherRef}
             triggerTestId="ribbon-insert-game"
             icon={Package}
-            label="More advanced insert options"
+            label={t('ribbon.insert.buttons.moreAdvanced')}
+            dataRibbonPopup="More advanced insert options"
             triggerDescribedBy="insert-help-games"
             triggerVariant="icon"
             triggerClassName="h-6 w-6"
@@ -968,13 +1036,13 @@ export default function InsertTabContent({
               {
                 id: 'games',
                 icon: Gamepad2,
-                label: 'Games...',
+                label: t('ribbon.insert.buttons.gamesMenuItem'),
                 onAction: () => setShowGameGallery(true),
               },
               ...INTERACTIVE_VISUAL_PRESET_CATALOG.map((preset) => ({
                 id: `visual-preset-${preset.id}`,
                 icon: INTERACTIVE_PRESET_ICONS[preset.id] || Package,
-                label: preset.label,
+                label: getLocalizedVisualPresetLabel(preset.id, preset.label, t),
                 onAction: () => handleInsertVisualPreset(preset),
               })),
               ...pluginTypes.map((plugin) => ({
@@ -997,9 +1065,9 @@ export default function InsertTabContent({
         )}
       {showVideoPrompt && (
         <PromptPopover
-          title="Video URL"
-          label="Video source URL"
-          description="Use an HTTP(S), project-relative, upload, or video data URL."
+          title={t('ribbon.insert.videoPrompt.title')}
+          label={t('ribbon.insert.videoPrompt.label')}
+          description={t('ribbon.insert.videoPrompt.description')}
           defaultValue=""
           placeholder="https://..."
           validate={(url) => resolveUrlEntry(url, 'video').error}

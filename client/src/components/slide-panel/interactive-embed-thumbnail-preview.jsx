@@ -1,3 +1,5 @@
+import { useUiTranslation } from '../../i18n/ui-locale'
+
 const KINDS = ['ray-optics', 'image-viewer', 'music-notation', 'mermaid', 'stem-simulation']
 const STEM = { phet: 'PhET', geogebra: 'GeoGebra', desmos: 'Desmos' }
 const MK = { gantt: 'g', flowchart: 'f', graph: 'f', sequencediagram: 's' }
@@ -18,33 +20,35 @@ const clip = (v, m = 26) => {
   return s.length > m ? `${s.slice(0, m - 1)}…` : s
 }
 
-function parseMusicMeta(content) {
+function parseMusicMeta(content, t) {
   const raw = typeof content === 'string' ? content : ''
   const ta = raw.match(/<textarea[^>]*id=["']abcInput["'][^>]*>([\s\S]*?)<\/textarea>/i)
   const ent = { lt: '<', gt: '>', quot: '"', '#39': "'", amp: '&' }
   const abc = ta ? ta[1].replace(/&(lt|gt|quot|#39|amp);/g, (_, k) => ent[k]) : raw
   const get = (re, fb, n = 10) => clip(abc.match(re)?.[1], n) || fb
-  const title = get(/^T:([^\r\n]+)/im, 'Music Notation', 26)
+  const title = get(/^T:([^\r\n]+)/im, t('slidePanel.embedPreview.musicNotation'), 26)
   const meter = get(/^M:([^\r\n]+)/im, '4/4')
   return { title, meter, meta: `${meter} · K:${get(/^K:([^\r\n]+)/im, 'C')}` }
 }
 
-function parseStemInfo(el) {
+function parseStemInfo(el, t) {
   const pk = `${el?.provider || ''}`.trim().toLowerCase()
   const p = STEM[pk] || clip(el?.provider, 22)
-  const provider = pk === 'circuitjs' ? 'CircuitJS / Falstad' : p || 'STEM Simulation'
+  const provider =
+    pk === 'circuitjs' ? 'CircuitJS / Falstad' : p || t('slidePanel.embedPreview.stemSimulation')
+  const fallbackLab = t('slidePanel.embedPreview.interactiveLab')
   try {
     const u = new URL(`${el?.sourceUrl || ''}`.trim())
-    if (!/^https?:$/.test(u.protocol)) return { provider, slug: 'Interactive Lab' }
+    if (!/^https?:$/.test(u.protocol)) return { provider, slug: fallbackLab }
     const segs = u.pathname.split('/').filter(Boolean)
     const s = segs.length > 2 && segs.at(-2) === 'latest' ? segs.at(-3) : segs.at(-1) || u.hostname
-    return { provider, slug: clip(decodeURIComponent(s), 28) || 'Interactive Lab' }
+    return { provider, slug: clip(decodeURIComponent(s), 28) || fallbackLab }
   } catch {
-    return { provider, slug: 'Interactive Lab' }
+    return { provider, slug: fallbackLab }
   }
 }
 
-function parseMermaid(src) {
+function parseMermaid(src, t) {
   const lines = `${src || ''}`.split(/\r?\n/)
   const h = (lines.find((s) => M_RE.test(s))?.match(M_RE)?.[1] || '').toLowerCase()
   const kind = MK[h] || 'o'
@@ -53,9 +57,9 @@ function parseMermaid(src) {
   const [tasks, sec] = [new Set(), new Set()]
   const add = (s, v) => clip(v, 25) && s.add(clip(v, 25))
   for (const raw of lines) {
-    const t = raw.trim()
-    if (!t || t.startsWith('%%') || t === '---') continue
-    const l = t.replace(M_RE, '').replace(/^\s*(?:LR|RL|TB|TD|BT|showData)?\s*;?\s*/i, '')
+    const lineTrimmed = raw.trim()
+    if (!lineTrimmed || lineTrimmed.startsWith('%%') || lineTrimmed === '---') continue
+    const l = lineTrimmed.replace(M_RE, '').replace(/^\s*(?:LR|RL|TB|TD|BT|showData)?\s*;?\s*/i, '')
     if (!l || SKIP.test(l)) continue
     const tm = l.match(/^title(?::\s*|\s+)(.+)$/i)
     if (tm) title ||= clip(tm[1], 28)
@@ -78,19 +82,21 @@ function parseMermaid(src) {
     } else if (!/^[{}]$/.test(l))
       add(tasks, l.match(/^"([^"]+)"\s*:/)?.[1] || l.replace(/[:{}"]/g, ' '))
   }
-  const fb = `${badge[0]}${badge.slice(1).toLowerCase()} Diagram`
+  const fb = t('slidePanel.embedPreview.diagramFallback', {
+    badge: `${badge[0]}${badge.slice(1).toLowerCase()}`,
+  })
   return { kind, badge, title: title || fb, labels: [...tasks, ...sec].slice(0, 3) }
 }
 
 const SPECS = {
   'ray-optics':
-    'T|16|24|Ray Optics|#e2e8f0|12|start\nT|104|113|F|#fde047|10|middle\nT|216|113|F′|#fde047|10|middle\n' +
+    'T|104|113|F|#fde047|10|middle\nT|216|113|F′|#fde047|10|middle\n' +
     'P|M16 98 H304 M160 38 V158|#64748b|1.2|4 4|none|1\nP|M160 40 Q182 98 160 156 Q138 98 160 40Z|#38bdf8|2||#38bdf8|0.2\n' +
     'P|M101 98a3 3 0 1 0 6 0a3 3 0 1 0-6 0M213 98a3 3 0 1 0 6 0a3 3 0 1 0-6 0|#facc15|0||#facc15|1\n' +
     'P|M54 98 V58 M49 63 L54 55 L59 63|#22c55e|2||none|1\nP|M266 98 V131 M261 126 L266 134 L271 126|#ec4899|2||none|1\n' +
     'P|M54 58 L160 58 L266 134|#38bdf8|1.8||none|1\nP|M54 58 L160 98 L266 134|#f59e0b|1.8||none|1\nP|M54 58 L160 134 L266 134|#a78bfa|1.8||none|1',
   'image-viewer':
-    'T|16|24|Image Compare|#e2e8f0|12|start\nT|28|50|BEFORE|#94a3b8|9|start\nT|292|50|AFTER|#4ade80|9|end\n' +
+    'T|28|50|BEFORE|#94a3b8|9|start\nT|292|50|AFTER|#4ade80|9|end\n' +
     'R|18|34|284|130|#0b1d2e|#475569|6|1\nR|18|34|142|130|#1e293b|#475569|6|1\n' +
     'P|M28 138 Q84 114 160 116|#38bdf8|2.5||none|1\nP|M160 92 Q226 66 290 54|#22c55e|2.5||none|1\n' +
     'P|M160 34 V164M216 88 H236 M226 78 V98 M242 104 L256 118|#38bdf8|2.2||none|1\n' +
@@ -137,24 +143,30 @@ export const isInteractiveEmbedThumbnail = (el) =>
   Boolean(el?.type === 'html' && KINDS.includes(el.embedKind))
 
 export function InteractiveEmbedThumbnailPreview({ element }) {
+  const { t } = useUiTranslation()
   if (!isInteractiveEmbedThumbnail(element)) return null
   const k = element.embedKind
-  let label = k === 'ray-optics' ? 'Ray Optics' : 'Image Compare',
+  let label =
+      k === 'ray-optics'
+        ? t('slidePanel.embedPreview.rayOptics')
+        : t('slidePanel.embedPreview.imageCompare'),
     specKey = k,
     extra = []
-  if (k === 'music-notation') {
-    const { title, meter, meta } = parseMusicMeta(element.content)
-    label = `Music Notation: ${title}`
+  if (k === 'ray-optics' || k === 'image-viewer') {
+    extra.push(tx(16, 24, label, '#e2e8f0', 12, 'start'))
+  } else if (k === 'music-notation') {
+    const { title, meter, meta } = parseMusicMeta(element.content, t)
+    label = t('slidePanel.embedPreview.musicNotationTitle', { title })
     extra.push(tx(16, 25, title, '#f8fafc', 12))
     extra.push(tx(260, 24, meta, '#c7d2fe', 9.5, 'middle'))
     extra.push(tx(64, 98, meter, '#94a3b8', 12))
   } else if (k === 'stem-simulation') {
-    const { provider, slug } = parseStemInfo(element)
-    label = `${provider} simulation: ${slug}`
+    const { provider, slug } = parseStemInfo(element, t)
+    label = t('slidePanel.embedPreview.stemAria', { provider, slug })
     extra.push(tx(88, 28, provider, '#e0e7ff', 10.5, 'middle'))
     extra.push(tx(160, 159, slug, '#cbd5e1', 11, 'middle'))
   } else if (k === 'mermaid') {
-    const m = parseMermaid(element.mermaidSource)
+    const m = parseMermaid(element.mermaidSource, t)
     specKey = `mermaid-${m.kind}`
     label = `${m.title} (${m.badge})`
     const [x0, y0, dx, dy, a, fb] = M_CFG[m.kind]
@@ -168,9 +180,9 @@ export function InteractiveEmbedThumbnailPreview({ element }) {
   return (
     <svg viewBox="0 0 320 180" className="h-full w-full block" role="img" aria-label={label}>
       <rect x="2" y="2" width="316" height="176" rx="10" fill="#0f172a" stroke="#334155" />
-      {[...SPECS[specKey].split('\n').map(parseSpec), ...extra].map(([T, p, t], i) => (
+      {[...SPECS[specKey].split('\n').map(parseSpec), ...extra].map(([T, p, text], i) => (
         <T key={i} {...p}>
-          {t}
+          {text}
         </T>
       ))}
     </svg>

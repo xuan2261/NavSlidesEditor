@@ -1,6 +1,7 @@
 import { memo, useCallback } from 'react'
 import { Copy, Lock, Trash2, Wand2 } from 'lucide-react'
 import { SlideThumbnailPreview } from './slide-thumbnail-preview'
+import { useUiTranslation } from '../../i18n/ui-locale'
 
 const ITEM_CLASS =
   'slide-item group relative rounded-md border-2 transition-colors focus-within:ring-2 focus-within:ring-focus/25'
@@ -31,6 +32,7 @@ export const SlideNavigatorItem = memo(function SlideNavigatorItem({
   onChildContextMenu,
   buttonRef,
 }) {
+  const { t } = useUiTranslation()
   const handleItemClick = useCallback(
     (event) => {
       if (event.target === event.currentTarget && onActivate) {
@@ -111,7 +113,7 @@ export const SlideNavigatorItem = memo(function SlideNavigatorItem({
         type="button"
         ref={handleButtonRef}
         className="block w-full cursor-pointer text-left"
-        aria-label={`Select slide ${index + 1}`}
+        aria-label={t('slidePanel.item.selectSlide', { num: index + 1 })}
         aria-current={current ? 'true' : undefined}
         aria-pressed={selected}
         tabIndex={focused ? 0 : -1}
@@ -135,17 +137,13 @@ export const SlideNavigatorItem = memo(function SlideNavigatorItem({
         {slide.section && (
           <span className="block truncate pl-1 text-[9px] text-white/50">§ {slide.section}</span>
         )}
-        <SlideThumbnailPreview
-          slide={slide}
-          renderView={renderViews.view}
-          className="m-1.5"
-        />
+        <SlideThumbnailPreview slide={slide} renderView={renderViews.view} className="m-1.5" />
       </button>
       <div className="absolute right-1 top-1 z-20 flex gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100">
         <button
           type="button"
-          title="Duplicate"
-          aria-label={`Duplicate slide ${index + 1}`}
+          title={t('slidePanel.item.duplicate')}
+          aria-label={t('slidePanel.item.duplicateSlide', { num: index + 1 })}
           tabIndex={actionsActive ? 0 : -1}
           onClick={handleButtonDuplicate}
           className="flex min-h-11 min-w-11 items-center justify-center rounded bg-black/60 p-1 text-white"
@@ -154,8 +152,14 @@ export const SlideNavigatorItem = memo(function SlideNavigatorItem({
         </button>
         <button
           type="button"
-          title={slideCount <= 1 ? 'Cannot delete last slide' : 'Delete'}
-          aria-label={slideCount <= 1 ? 'Cannot delete last slide' : `Delete slide ${index + 1}`}
+          title={
+            slideCount <= 1 ? t('slidePanel.item.cannotDeleteLast') : t('slidePanel.item.delete')
+          }
+          aria-label={
+            slideCount <= 1
+              ? t('slidePanel.item.cannotDeleteLast')
+              : t('slidePanel.item.deleteSlide', { num: index + 1 })
+          }
           disabled={slideCount <= 1}
           tabIndex={actionsActive ? 0 : -1}
           onClick={handleButtonDelete}
@@ -174,7 +178,10 @@ export const SlideNavigatorItem = memo(function SlideNavigatorItem({
                 <button
                   type="button"
                   className={`relative block w-full rounded border-2 ${childCurrent ? 'border-accent' : 'border-transparent'}`}
-                  aria-label={`Select vertical slide ${index + 1}.${childIndex + 1}`}
+                  aria-label={t('slidePanel.item.selectVerticalSlide', {
+                    parent: index + 1,
+                    child: childIndex + 1,
+                  })}
                   aria-current={childCurrent ? 'true' : undefined}
                   onClick={() => onSelectVertical?.({ parent: index, child: childIndex })}
                   onContextMenu={(event) => onChildContextMenu?.(event, index, childIndex)}

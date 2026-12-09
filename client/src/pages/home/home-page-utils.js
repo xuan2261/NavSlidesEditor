@@ -1,10 +1,12 @@
 import { Clock, FolderOpen } from 'lucide-react'
+import { translateUi } from '../../i18n/ui-locale'
 import { LIGHT_PRESET_COLORS, THEMES, TRANSITIONS } from './home-page-presets'
 
-export function formatDate(dateStr) {
+export function formatDate(dateStr, locale) {
   if (!dateStr) return ''
   const date = new Date(dateStr)
-  return date.toLocaleDateString(navigator.language, { month: 'short', day: 'numeric', year: 'numeric' })
+  const dateLocale = locale === 'vi' ? 'vi-VN' : navigator.language
+  return date.toLocaleDateString(dateLocale, { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 export function getCardBg(thumbnail) {
@@ -44,10 +46,14 @@ export function handleKeyboardClick(event, callback) {
   callback(event)
 }
 
-export function getPresetTeachingBadge(preset) {
-  const haystack = `${preset.title || ''} ${preset.description || ''} ${preset.category || ''}`.toLowerCase()
+export function getPresetTeachingBadge(preset, localeOrT) {
+  const haystack =
+    `${preset.title || ''} ${preset.description || ''} ${preset.category || ''}`.toLowerCase()
   if (/code|engineering|academic|circuit|điện|kỹ thuật|vi xử lý/.test(haystack)) {
-    return 'Teaching starter'
+    if (typeof localeOrT === 'function') {
+      return localeOrT('home.views.templateGallery.teachingStarter')
+    }
+    return translateUi(localeOrT || 'en', 'home.views.templateGallery.teachingStarter')
   }
   return null
 }

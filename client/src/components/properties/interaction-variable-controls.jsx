@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { normalizeInteractionVariables } from 'revealjs-shared'
 import { Action, TextField, newId } from './game-authoring-fields'
+import { useUiTranslation } from '../../i18n/ui-locale'
 
 const numericFields = ['initialValue', 'min', 'max']
 function validateDrafts(drafts) {
@@ -15,6 +16,7 @@ function validateDrafts(drafts) {
 
 /** Invalid drafts remain editable locally; only a complete valid set is persisted. */
 export default function InteractionVariableControls({ variables = [], onChange }) {
+  const { t } = useUiTranslation()
   const signature = JSON.stringify(variables)
   const published = useRef(signature)
   const [drafts, setDrafts] = useState(variables)
@@ -38,27 +40,26 @@ export default function InteractionVariableControls({ variables = [], onChange }
   }
   return (
     <div className="space-y-2" data-interaction-variable-editor>
-      <p className="text-xs text-text-muted">
-        Scores belong to this presentation document. Resetting a slide keeps scores unless
-        explicitly configured otherwise.
-      </p>
+      <p className="text-xs text-text-muted">{t('properties.variables.description')}</p>
       {drafts.map((item, index) => (
         <fieldset key={item.id} className="space-y-1 rounded border border-border p-2">
-          <legend className="text-xs text-text-muted">Variable {index + 1}</legend>
+          <legend className="text-xs text-text-muted">
+            {t('properties.variables.legend', { num: index + 1 })}
+          </legend>
           <TextField
-            label={`Variable ${index + 1} name`}
+            label={t('properties.variables.nameLabel', { num: index + 1 })}
             value={item.name}
             maxLength={80}
             onChange={(value) => patch(index, 'name', value)}
           />
           {[
-            ['initialValue', 'initial value'],
-            ['min', 'minimum'],
-            ['max', 'maximum'],
-          ].map(([key, label]) => (
+            ['initialValue', 'initialValueLabel'],
+            ['min', 'minLabel'],
+            ['max', 'maxLabel'],
+          ].map(([key, labelKey]) => (
             <TextField
               key={key}
-              label={`Variable ${index + 1} ${label}`}
+              label={t(`properties.variables.${labelKey}`, { num: index + 1 })}
               type="number"
               step="any"
               min={-1_000_000_000}
@@ -68,10 +69,10 @@ export default function InteractionVariableControls({ variables = [], onChange }
             />
           ))}
           <Action
-            label={`Remove variable ${index + 1}`}
+            label={t('properties.variables.removeAria', { num: index + 1 })}
             onClick={() => update(drafts.filter((_, at) => at !== index))}
           >
-            Remove
+            {t('common.remove')}
           </Action>
         </fieldset>
       ))}
@@ -81,14 +82,14 @@ export default function InteractionVariableControls({ variables = [], onChange }
         </p>
       )}
       <Action
-        label="Add variable"
+        label={t('properties.variables.addVariable')}
         disabled={drafts.length >= 32}
         onClick={() =>
           update([
             ...drafts,
             {
               id: newId(),
-              name: `Score ${drafts.length + 1}`,
+              name: t('properties.variables.scorePrefix', { num: drafts.length + 1 }),
               initialValue: 0,
               min: 0,
               max: 1_000_000_000,
@@ -96,7 +97,7 @@ export default function InteractionVariableControls({ variables = [], onChange }
           ])
         }
       >
-        Add variable
+        {t('properties.variables.addVariable')}
       </Action>
     </div>
   )

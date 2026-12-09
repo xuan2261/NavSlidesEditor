@@ -7,20 +7,28 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import en from '../../locales/en.json'
+
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const FILE = path.resolve(HERE, 'design-tab-content.jsx')
+
+function getSection(content, literalLabel, key) {
+  const literalIdx = content.indexOf(`label="${literalLabel}"`)
+  const i18nIdx = content.indexOf(`label={t('${key}')}`)
+  const start = literalIdx >= 0 ? literalIdx : i18nIdx
+  expect(start, `section ${literalLabel} (${key}) should exist`).toBeGreaterThan(0)
+  const end = content.indexOf('</RibbonSection>', start)
+  expect(end).toBeGreaterThan(start)
+  return content.slice(start, end)
+}
 
 describe('Design tab icon consistency', () => {
   it('Footer toggle uses PanelBottom', () => {
     const content = readFileSync(FILE, 'utf8')
-    // Locate the Footer RibbonSection and assert the icon used for the
-    // "Toggle footer" button is PanelBottom.
-    const start = content.indexOf('label="Footer"')
-    expect(start).toBeGreaterThan(0)
-    const end = content.indexOf('</RibbonSection>', start)
-    const section = content.slice(start, end)
+    const section = getSection(content, 'Footer', 'ribbon.design.sections.footer')
+    expect(en.ribbon.design.footer.toggleFooter).toBe('Toggle footer')
     const m = section.match(
-      /aria-label="Toggle footer"[\s\S]*?<([A-Z][A-Za-z0-9]+)\s+size=\{14\}/,
+      /aria-label=(?:"Toggle footer"|\{t\('ribbon\.design\.footer\.toggleFooter'\)\})[\s\S]*?<([A-Z][A-Za-z0-9]+)\s+size=\{14\}/
     )
     expect(m).toBeTruthy()
     expect(m[1]).toBe('PanelBottom')
@@ -28,7 +36,6 @@ describe('Design tab icon consistency', () => {
 
   it('SIZE_PRESETS map renders 4 distinct Lucide icons', () => {
     const content = readFileSync(FILE, 'utf8')
-    // Inspect SIZE_PRESETS array
     const presetsBlock = content.match(/const SIZE_PRESETS = \[([\s\S]+?)\]/)
     expect(presetsBlock).toBeTruthy()
     const lines = presetsBlock[1]
@@ -44,14 +51,15 @@ describe('Design tab icon consistency', () => {
     }
     expect(new Set(icons).size).toBe(4)
     expect(icons).toEqual(
-      expect.arrayContaining(['Monitor', 'Square', 'MonitorPlay', 'MonitorSpeaker']),
+      expect.arrayContaining(['Monitor', 'Square', 'MonitorPlay', 'MonitorSpeaker'])
     )
   })
 
   it('Kiosk-mode button keeps MonitorSmartphone (orphan ok)', () => {
     const content = readFileSync(FILE, 'utf8')
+    expect(en.ribbon.design.navigation.toggleKiosk).toBe('Toggle kiosk mode')
     const m = content.match(
-      /aria-label="Toggle kiosk mode"[\s\S]*?<([A-Z][A-Za-z0-9]+)\s+size=\{14\}/,
+      /aria-label=(?:"Toggle kiosk mode"|\{t\('ribbon\.design\.navigation\.toggleKiosk'\)\})[\s\S]*?<([A-Z][A-Za-z0-9]+)\s+size=\{14\}/
     )
     expect(m).toBeTruthy()
     expect(m[1]).toBe('MonitorSmartphone')
@@ -59,10 +67,7 @@ describe('Design tab icon consistency', () => {
 
   it('Slide Size buttons render the per-preset icon, not a hard-coded MonitorSmartphone', () => {
     const content = readFileSync(FILE, 'utf8')
-    const start = content.indexOf('label="Slide Size"')
-    expect(start).toBeGreaterThan(0)
-    const end = content.indexOf('</RibbonSection>', start)
-    const section = content.slice(start, end)
+    const section = getSection(content, 'Slide Size', 'ribbon.design.sections.slideSize')
     expect(section).not.toMatch(/<MonitorSmartphone\s+size=\{12\}/)
     expect(section).toMatch(/<\w+\.icon\s+size=\{12\}/)
   })
@@ -70,24 +75,24 @@ describe('Design tab icon consistency', () => {
 
 describe('Design tab Navigation icon consistency', () => {
   function getNavigationSection(content) {
-    const start = content.indexOf('label="Navigation"')
-    expect(start).toBeGreaterThan(0)
-    const end = content.indexOf('</RibbonSection>', start)
-    expect(end).toBeGreaterThan(start)
-    return content.slice(start, end)
+    return getSection(content, 'Navigation', 'ribbon.design.sections.navigation')
   }
 
   function extractNavButtons(section) {
-    const re = /aria-label="(Toggle [^"]+)"[\s\S]*?<([A-Z][A-Za-z0-9]+)\s+size=\{14\}/g
+    const re =
+      /aria-label=(?:"(Toggle [^"]+)"|\{t\('ribbon\.design\.navigation\.([^']+)'\)\})[\s\S]*?<([A-Z][A-Za-z0-9]+)\s+size=\{14\}/g
     const out = []
     let m
-    while ((m = re.exec(section)) !== null) out.push({ label: m[1], icon: m[2] })
+    while ((m = re.exec(section)) !== null) {
+      const label = m[1] || en.ribbon.design.navigation[m[2]]
+      out.push({ label, icon: m[3] })
+    }
     return out
   }
 
   function navIconByLabel(content) {
     return Object.fromEntries(
-      extractNavButtons(getNavigationSection(content)).map((b) => [b.label, b.icon]),
+      extractNavButtons(getNavigationSection(content)).map((b) => [b.label, b.icon])
     )
   }
 
@@ -107,7 +112,9 @@ describe('Design tab Navigation icon consistency', () => {
   })
 
   it('no two Navigation buttons share an icon', () => {
-    const icons = extractNavButtons(getNavigationSection(readFileSync(FILE, 'utf8'))).map((b) => b.icon)
+    const icons = extractNavButtons(getNavigationSection(readFileSync(FILE, 'utf8'))).map(
+      (b) => b.icon
+    )
     expect(icons.length).toBeGreaterThanOrEqual(5)
     expect(new Set(icons).size).toBe(icons.length)
   })

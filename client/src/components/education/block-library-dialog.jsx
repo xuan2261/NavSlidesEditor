@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { listEducationPresets, PRESET_CATEGORIES } from 'revealjs-shared'
 import { Button, useModalFocusTrap } from '../ui'
 import { isBackdropClick, useEscapeClose } from '../../lib/utils'
+import { useUIStore } from '../../stores/ui-store'
 
 const TEXT = {
   en: {
@@ -51,9 +52,12 @@ const TEXT = {
 }
 
 export default function BlockLibraryDialog({ onInsert, onClose, locale: initialLocale }) {
-  const [locale, setLocale] = useState(() =>
-    initialLocale === 'vi' || (!initialLocale && navigator.language?.startsWith('vi')) ? 'vi' : 'en'
-  )
+  const uiLocale = useUIStore((s) => s.uiLocale)
+  const fallbackLocale =
+    initialLocale === 'vi' || (!initialLocale && uiLocale === 'vi') ? 'vi' : 'en'
+  const [localeOverride, setLocaleOverride] = useState(null)
+  const locale =
+    localeOverride && localeOverride.base === fallbackLocale ? localeOverride.value : fallbackLocale
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('all')
   const [selectedId, setSelectedId] = useState('')
@@ -147,7 +151,9 @@ export default function BlockLibraryDialog({ onInsert, onClose, locale: initialL
               {text.language}
               <select
                 value={locale}
-                onChange={(event) => setLocale(event.target.value)}
+                onChange={(event) =>
+                  setLocaleOverride({ base: fallbackLocale, value: event.target.value })
+                }
                 className="mt-1 w-full rounded-md border border-border bg-hover px-3 py-2 text-sm text-text-primary"
               >
                 <option value="vi">Tiếng Việt</option>

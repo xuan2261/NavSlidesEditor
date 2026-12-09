@@ -18,6 +18,7 @@ import {
   FileText,
   Sigma,
 } from 'lucide-react'
+import { useUiTranslation } from '../i18n/ui-locale'
 
 const TYPE_ICONS = {
   text: Type,
@@ -61,15 +62,17 @@ export default function SelectionPane({
   onRename,
   onReorder,
 }) {
+  const { t } = useUiTranslation()
   const orderedElements = [...elements].sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0))
   const [renamingId, setRenamingId] = useState(null)
   const [renameValue, setRenameValue] = useState('')
   const dragItem = useRef(null)
   const dragOverIdx = useRef(null)
+  const fallbackElement = t('properties.selectionPaneUi.fallbackElement')
 
   const handleDoubleClick = (el) => {
     setRenamingId(el.id)
-    setRenameValue(el.name || el.type || 'Element')
+    setRenameValue(el.name || el.type || fallbackElement)
   }
 
   const cancelRename = () => {
@@ -148,10 +151,15 @@ export default function SelectionPane({
   }
 
   return (
-    <div className="selection-pane select-none" role="list" aria-label="Slide layers" tabIndex={-1}>
+    <div
+      className="selection-pane select-none"
+      role="list"
+      aria-label={t('properties.selectionPaneUi.slideLayers')}
+      tabIndex={-1}
+    >
       {elements.length === 0 && (
         <div className="px-1.5 py-2 text-[11px] italic text-text-muted">
-          No elements on this slide
+          {t('properties.selectionPaneUi.empty')}
         </div>
       )}
       {orderedElements.map((el, idx) => {
@@ -159,15 +167,32 @@ export default function SelectionPane({
         const isRenaming = renamingId === el.id
         const isHidden = el.hidden || false
         const isLocked = el.locked || false
-        const label = el.name || el.type || 'Element'
+        const label = el.name || el.type || fallbackElement
         const typeLabel = el.type ? el.type.charAt(0).toUpperCase() + el.type.slice(1) : '?'
+        const lockedText = t('properties.selectionPaneUi.lockedState')
+        const hiddenText = t('properties.selectionPaneUi.hiddenState')
+        const lockedAria = isLocked ? `, ${lockedText}` : ''
+        const hiddenAria = isHidden ? `, ${hiddenText}` : ''
+        const lockedTitle = isLocked ? ` (${lockedText})` : ''
+        const hiddenTitle = isHidden ? ` (${hiddenText})` : ''
+        const visibilityLabel = isHidden
+          ? t('properties.selectionPaneUi.showElement')
+          : t('properties.selectionPaneUi.hideElement')
+        const lockLabel = isLocked
+          ? t('properties.selectionPaneUi.unlockElement')
+          : t('properties.selectionPaneUi.lockElement')
 
         return (
           <div
             key={el.id}
             role="listitem"
             tabIndex={0}
-            aria-label={`${label}, ${typeLabel}${isLocked ? ', locked' : ''}${isHidden ? ', hidden' : ''}`}
+            aria-label={t('properties.selectionPaneUi.itemAria', {
+              label,
+              type: typeLabel,
+              locked: lockedAria,
+              hidden: hiddenAria,
+            })}
             aria-selected={isSelected}
             className={`ui-coarse-target selection-pane-item flex items-center gap-1 px-1 py-[3px] rounded text-xs cursor-pointer transition-colors ${isSelected ? 'bg-accent/15 border-l-2 border-accent' : 'bg-transparent border-l-2 border-transparent'} ${isHidden ? 'opacity-45' : 'opacity-100'}`}
             draggable={!isLocked}
@@ -178,7 +203,12 @@ export default function SelectionPane({
             onClick={(e) => handleItemClick(e, el)}
             onKeyDown={(e) => handleItemKeyDown(e, el, idx)}
             onDoubleClick={() => handleDoubleClick(el)}
-            title={`${label} — ${typeLabel}${isLocked ? ' (locked)' : ''}${isHidden ? ' (hidden)' : ''}`}
+            title={t('properties.selectionPaneUi.itemTitle', {
+              label,
+              type: typeLabel,
+              locked: lockedTitle,
+              hidden: hiddenTitle,
+            })}
           >
             {/* Drag handle */}
             <GripVertical size={11} className="shrink-0 cursor-grab opacity-35" />
@@ -200,7 +230,7 @@ export default function SelectionPane({
                   e.stopPropagation()
                 }}
                 onClick={(e) => e.stopPropagation()}
-                aria-label={`Rename ${label}`}
+                aria-label={t('properties.selectionPaneUi.renameAria', { label })}
                 className="min-w-0 flex-1 rounded-sm border border-accent bg-input px-[3px] text-xs text-text-primary"
               />
             ) : (
@@ -216,8 +246,8 @@ export default function SelectionPane({
                 e.stopPropagation()
                 onToggleVisibility(el.id)
               }}
-              title={isHidden ? 'Show element' : 'Hide element'}
-              aria-label={isHidden ? 'Show element' : 'Hide element'}
+              title={visibilityLabel}
+              aria-label={visibilityLabel}
               className={`ui-coarse-target flex items-center justify-center rounded-sm border-none bg-transparent px-0.5 py-px ${
                 isHidden ? 'text-text-muted' : 'text-text-secondary'
               }`}
@@ -232,8 +262,8 @@ export default function SelectionPane({
                 e.stopPropagation()
                 onToggleLock(el.id)
               }}
-              title={isLocked ? 'Unlock element' : 'Lock element'}
-              aria-label={isLocked ? 'Unlock element' : 'Lock element'}
+              title={lockLabel}
+              aria-label={lockLabel}
               className={`ui-coarse-target flex items-center justify-center rounded-sm border-none bg-transparent px-0.5 py-px ${
                 isLocked ? 'text-accent' : 'text-text-muted'
               }`}

@@ -6,6 +6,8 @@ import { ArrowDown, ArrowUp, Lock, Unlock } from 'lucide-react'
 import { FRAGMENT_ANIMATION_TYPES } from '../../constants/fragment-animation-types'
 import geometryRecords from 'revealjs-shared/src/pptx-geometry-style-records.js'
 import { semanticInstance, semanticDefinition } from 'revealjs-shared/src/pptx-semantic-records.js'
+import { useUiTranslation } from '../../i18n/ui-locale'
+import { getLocalizedAnimationLabel } from '../../i18n/catalog-labels'
 
 /**
  * Common element controls shared across all element types:
@@ -22,11 +24,15 @@ export default function CommonElementControls({
   selectedElementIds,
   pptxSemantic,
 }) {
-  const canonicalPictureSelected = [element,
+  const { t } = useUiTranslation()
+  const canonicalPictureSelected = [
+    element,
     ...(elements || []).filter((candidate) => selectedElementIds?.includes(candidate.id)),
   ].some((candidate) => {
     const instance = semanticInstance(pptxSemantic, candidate.pptxInstanceId)
-    return Boolean(semanticDefinition(pptxSemantic, instance?.definitionId)?.content?.pictureDocument)
+    return Boolean(
+      semanticDefinition(pptxSemantic, instance?.definitionId)?.content?.pictureDocument
+    )
   })
   const canonicalGeometrySelected = [
     element,
@@ -65,10 +71,10 @@ export default function CommonElementControls({
       {/* Position */}
       <div className="grid grid-cols-3 gap-2 mb-2.5">
         <div className="flex flex-col gap-1">
-          <div className="text-[11px] text-text-muted">X</div>
+          <div className="text-[11px] text-text-muted">{t('properties.common.x')}</div>
           <Input
             data-testid="prop-x"
-            aria-label="Horizontal position"
+            aria-label={t('properties.common.horizontalPosition')}
             className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted"
             type="number"
             {...numProps('x', Math.round(element.x))}
@@ -76,10 +82,10 @@ export default function CommonElementControls({
           />
         </div>
         <div className="flex flex-col gap-1">
-          <div className="text-[11px] text-text-muted">Y</div>
+          <div className="text-[11px] text-text-muted">{t('properties.common.y')}</div>
           <Input
             data-testid="prop-y"
-            aria-label="Vertical position"
+            aria-label={t('properties.common.verticalPosition')}
             className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted"
             type="number"
             {...numProps('y', Math.round(element.y))}
@@ -87,10 +93,10 @@ export default function CommonElementControls({
           />
         </div>
         <div className="flex flex-col gap-1">
-          <div className="text-[11px] text-text-muted">Rot</div>
+          <div className="text-[11px] text-text-muted">{t('properties.common.rot')}</div>
           <Input
             data-testid="prop-rotation"
-            aria-label="Rotation"
+            aria-label={t('properties.common.rotation')}
             className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted"
             type="number"
             step="1"
@@ -100,14 +106,14 @@ export default function CommonElementControls({
               if (value === null) return
               onUpdate({ rotation: normalizeRotation(value) })
             }}
-            title="Rotation angle in degrees"
+            title={t('properties.common.rotationTitle')}
           />
         </div>
         <div className="flex flex-col gap-1">
-          <div className="text-[11px] text-text-muted">W</div>
+          <div className="text-[11px] text-text-muted">{t('properties.common.w')}</div>
           <Input
             data-testid="prop-width"
-            aria-label="Width"
+            aria-label={t('properties.common.width')}
             className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted"
             type="number"
             {...numProps('width', Math.round(element.width))}
@@ -115,10 +121,10 @@ export default function CommonElementControls({
           />
         </div>
         <div className="flex flex-col gap-1">
-          <div className="text-[11px] text-text-muted">H</div>
+          <div className="text-[11px] text-text-muted">{t('properties.common.h')}</div>
           <Input
             data-testid="prop-height"
-            aria-label="Height"
+            aria-label={t('properties.common.height')}
             className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted"
             type="number"
             {...numProps('height', Math.round(element.height))}
@@ -131,15 +137,16 @@ export default function CommonElementControls({
       {element.type !== 'shape' && element.type !== 'line' && !canonicalPictureSelected && (
         <div className="mb-2.5">
           <div className="text-[11px] text-text-muted mb-1">
-            Opacity:{' '}
-            {mixed.opacity?.isMixed
-              ? 'Multiple values'
-              : `${Math.round((element.opacity ?? 1) * 100)}%`}
+            {t('properties.common.opacityLabel', {
+              value: mixed.opacity?.isMixed
+                ? t('common.multipleValues')
+                : `${Math.round((element.opacity ?? 1) * 100)}%`,
+            })}
           </div>
           <input
             data-testid="prop-opacity"
             data-mixed={mixed.opacity?.isMixed ? 'true' : undefined}
-            aria-label="Opacity"
+            aria-label={t('properties.common.opacity')}
             type="range"
             className="w-full accent-accent"
             min="0"
@@ -175,7 +182,7 @@ export default function CommonElementControls({
           ) : (
             <Unlock size={13} aria-hidden="true" />
           )}
-          Lock element
+          {t('properties.common.lockElement')}
         </span>
       </label>
 
@@ -194,15 +201,17 @@ export default function CommonElementControls({
             }
             className="accent-accent cursor-pointer"
           />
-          <span className="text-xs text-text-secondary">Fragment (animate in)</span>
+          <span className="text-xs text-text-secondary">
+            {t('properties.common.fragmentAnimate')}
+          </span>
         </label>
         {element.fragment && (
           <div className="grid grid-cols-2 gap-2">
             <div className="flex flex-col gap-1">
-              <div className="text-[11px] text-text-muted">Order</div>
+              <div className="text-[11px] text-text-muted">{t('properties.common.order')}</div>
               <Input
                 data-testid="prop-fragment-index"
-                aria-label="Fragment order"
+                aria-label={t('properties.common.fragmentOrder')}
                 className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted"
                 type="number"
                 min="1"
@@ -212,17 +221,17 @@ export default function CommonElementControls({
               />
             </div>
             <div className="flex flex-col gap-1">
-              <div className="text-[11px] text-text-muted">Animation</div>
+              <div className="text-[11px] text-text-muted">{t('properties.common.animation')}</div>
               <Select
                 data-testid="prop-fragment-animation"
-                aria-label="Fragment animation"
+                aria-label={t('properties.common.fragmentAnimation')}
                 className="w-full bg-card border border-border text-text-primary px-1.5 py-1 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted"
                 value={element.fragmentAnimation || 'fade-in'}
                 onChange={(e) => onUpdate({ fragmentAnimation: e.target.value })}
               >
                 {FRAGMENT_ANIMATION_TYPES.map(({ value, label }) => (
                   <option key={value} value={value}>
-                    {label}
+                    {getLocalizedAnimationLabel(value, label, t)}
                   </option>
                 ))}
               </Select>
@@ -234,13 +243,15 @@ export default function CommonElementControls({
       {/* Drop Shadow */}
       {!canonicalGeometrySelected && element.type !== 'html' && element.type !== 'code' && (
         <div className="mb-2.5">
-          <div className="text-[11px] text-text-muted mb-1">Drop Shadow</div>
+          <div className="text-[11px] text-text-muted mb-1">
+            {t('properties.common.dropShadow')}
+          </div>
           <div className="grid grid-cols-2 gap-x-2 gap-y-2 items-start mt-2">
             <div className="flex flex-col gap-1">
-              <div className="text-[10px] text-text-muted">X</div>
+              <div className="text-[10px] text-text-muted">{t('properties.common.x')}</div>
               <Input
                 data-testid="prop-shadow-x"
-                aria-label="Shadow horizontal offset"
+                aria-label={t('properties.common.shadowX')}
                 className="w-full bg-card border border-border text-text-primary px-2 py-1.5 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted"
                 type="number"
                 value={element.shadowX ?? 0}
@@ -248,10 +259,10 @@ export default function CommonElementControls({
               />
             </div>
             <div className="flex flex-col gap-1">
-              <div className="text-[10px] text-text-muted">Y</div>
+              <div className="text-[10px] text-text-muted">{t('properties.common.y')}</div>
               <Input
                 data-testid="prop-shadow-y"
-                aria-label="Shadow vertical offset"
+                aria-label={t('properties.common.shadowY')}
                 className="w-full bg-card border border-border text-text-primary px-2 py-1.5 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted"
                 type="number"
                 value={element.shadowY ?? 0}
@@ -259,10 +270,10 @@ export default function CommonElementControls({
               />
             </div>
             <div className="flex flex-col gap-1">
-              <div className="text-[10px] text-text-muted">Blur</div>
+              <div className="text-[10px] text-text-muted">{t('properties.common.blur')}</div>
               <Input
                 data-testid="prop-shadow-blur"
-                aria-label="Shadow blur"
+                aria-label={t('properties.common.shadowBlur')}
                 className="w-full bg-card border border-border text-text-primary px-2 py-1.5 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted"
                 type="number"
                 min="0"
@@ -271,10 +282,10 @@ export default function CommonElementControls({
               />
             </div>
             <div className="flex flex-col gap-1">
-              <div className="text-[10px] text-text-muted">Color</div>
+              <div className="text-[10px] text-text-muted">{t('properties.common.color')}</div>
               <ColorPicker
                 data-testid="prop-shadow-color"
-                aria-label="Shadow color"
+                aria-label={t('properties.common.shadowColor')}
                 className="w-full h-8 border border-border rounded cursor-pointer shrink-0"
                 value={element.shadowColor || '#000000'}
                 onChange={(e) => onUpdate({ shadowColor: e.target.value })}
@@ -293,7 +304,7 @@ export default function CommonElementControls({
           onClick={onBringForward}
         >
           <ArrowUp size={13} aria-hidden="true" />
-          Forward
+          {t('properties.common.forward')}
         </Button>
         <Button
           data-testid="prop-layer-backward"
@@ -302,7 +313,7 @@ export default function CommonElementControls({
           onClick={onSendBackward}
         >
           <ArrowDown size={13} aria-hidden="true" />
-          Backward
+          {t('properties.common.backward')}
         </Button>
       </div>
 
@@ -313,7 +324,7 @@ export default function CommonElementControls({
         className="w-full justify-center text-xs"
         onClick={onDelete}
       >
-        Delete Element
+        {t('properties.common.deleteElement')}
       </Button>
     </>
   )

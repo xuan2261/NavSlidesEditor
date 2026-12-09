@@ -8,14 +8,18 @@ import TableLayoutControls from './table-layout-controls'
 import TableMergeControls from './table-merge-controls'
 import TableCellInsetsControls from './table-cell-insets-controls'
 import NativeTableProperties from '../native-table-properties'
+import { useUiTranslation } from '../../i18n/ui-locale'
 
 export default function TableProperties(props) {
-  return props.element.tableDocument
-    ? <NativeTableProperties key={props.element.pptxInstanceId || props.element.id} {...props} />
-    : <LegacyTableProperties {...props} />
+  return props.element.tableDocument ? (
+    <NativeTableProperties key={props.element.pptxInstanceId || props.element.id} {...props} />
+  ) : (
+    <LegacyTableProperties {...props} />
+  )
 }
 
 function LegacyTableProperties({ element, onUpdate, elements, selectedElementIds }) {
+  const { t } = useUiTranslation()
   const data = element.data || [['']]
   const [selectedCell, setSelectedCell] = useState({ row: 0, col: 0 })
   const { spans, covered } = resolveMergedCells(element.mergedCells, {
@@ -58,7 +62,8 @@ function LegacyTableProperties({ element, onUpdate, elements, selectedElementIds
       <div className="flex gap-1.5 mb-2">
         {[
           [
-            '+Row',
+            t('properties.table.addRowShort'),
+            t('properties.table.addRowAria'),
             'prop-table-add-row',
             () => {
               const d = [...data]
@@ -67,7 +72,8 @@ function LegacyTableProperties({ element, onUpdate, elements, selectedElementIds
             },
           ],
           [
-            '-Row',
+            t('properties.table.removeRowShort'),
+            t('properties.table.removeRowAria'),
             'prop-table-remove-row',
             () => {
               if (data.length > 1)
@@ -75,12 +81,14 @@ function LegacyTableProperties({ element, onUpdate, elements, selectedElementIds
             },
           ],
           [
-            '+Col',
+            t('properties.table.addColShort'),
+            t('properties.table.addColAria'),
             'prop-table-add-col',
             () => onUpdate(normalizeTableShape({ data: data.map((r) => [...r, '']) }, element)),
           ],
           [
-            '-Col',
+            t('properties.table.removeColShort'),
+            t('properties.table.removeColAria'),
             'prop-table-remove-col',
             () => {
               if ((data[0] || []).length > 1) {
@@ -88,20 +96,13 @@ function LegacyTableProperties({ element, onUpdate, elements, selectedElementIds
               }
             },
           ],
-        ].map(([label, testId, fn]) => (
+        ].map(([label, ariaLabel, testId, fn]) => (
           <Button
             data-testid={testId}
             variant="secondary"
-            key={label}
+            key={testId}
             className="flex-1 text-[11px] px-1.5 py-1 justify-center"
-            aria-label={
-              {
-                '+Row': 'Add table row',
-                '-Row': 'Remove last table row',
-                '+Col': 'Add table column',
-                '-Col': 'Remove last table column',
-              }[label]
-            }
+            aria-label={ariaLabel}
             onClick={fn}
           >
             {label}
@@ -116,20 +117,25 @@ function LegacyTableProperties({ element, onUpdate, elements, selectedElementIds
           onChange={(e) => onUpdate({ headerRow: e.target.checked })}
           className="accent-accent"
         />
-        <span className="text-xs text-text-secondary">Header row</span>
+        <span className="text-xs text-text-secondary">{t('properties.table.headerRow')}</span>
       </label>
       <div className="grid grid-cols-2 gap-2 mb-2">
         {[
-          ['Header BG', 'headerBgColor', '#6366f1', 'prop-table-header-bg'],
-          ['Header Text', 'headerTextColor', '#ffffff', 'prop-table-header-text-color'],
-          ['Text Color', 'textColor', '#ffffff', 'prop-table-text-color'],
-          ['Border', 'borderColor', '#555555', 'prop-table-border-color'],
+          [t('properties.table.headerBg'), 'headerBgColor', '#6366f1', 'prop-table-header-bg'],
+          [
+            t('properties.table.headerText'),
+            'headerTextColor',
+            '#ffffff',
+            'prop-table-header-text-color',
+          ],
+          [t('properties.table.textColor'), 'textColor', '#ffffff', 'prop-table-text-color'],
+          [t('properties.table.border'), 'borderColor', '#555555', 'prop-table-border-color'],
         ].map(([l, k, d, testId]) => (
           <div key={k}>
             <div className="text-[11px] text-text-muted mb-0.5">{l}</div>
             <ColorPicker
               data-testid={testId}
-              aria-label={`Table ${l}`}
+              aria-label={t('properties.table.tableFieldAria', { label: l })}
               className="w-full h-7 border border-border rounded cursor-pointer bg-card"
               value={element[k] || d}
               onChange={(e) => onUpdate({ [k]: e.target.value })}
@@ -137,27 +143,29 @@ function LegacyTableProperties({ element, onUpdate, elements, selectedElementIds
           </div>
         ))}
         <div>
-          <div className="text-[11px] text-text-muted mb-0.5">Border Style</div>
+          <div className="text-[11px] text-text-muted mb-0.5">
+            {t('properties.table.borderStyle')}
+          </div>
           <Select
             data-testid="prop-table-border-style"
-            aria-label="Table border style"
+            aria-label={t('properties.table.borderStyleAria')}
             className="w-full bg-card border border-border text-text-primary px-1.5 py-1 rounded-sm text-xs"
             value={element.borderStyle || 'solid'}
             onChange={(e) => onUpdate({ borderStyle: e.target.value })}
           >
             {['solid', 'dashed', 'dotted', 'double'].map((s) => (
               <option key={s} value={s}>
-                {s}
+                {t(`catalogs.borderStyles.${s}`)}
               </option>
             ))}
           </Select>
         </div>
         <div>
-          <div className="text-[11px] text-text-muted mb-0.5">Font Size</div>
+          <div className="text-[11px] text-text-muted mb-0.5">{t('properties.table.fontSize')}</div>
           <FocusedAuthoringTextInput
             key={`${element.id}-table-font`}
             data-testid="prop-table-font-size"
-            aria-label="Table font size"
+            aria-label={t('properties.table.fontSizeAria')}
             className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted"
             type="number"
             min="8"
@@ -177,21 +185,19 @@ function LegacyTableProperties({ element, onUpdate, elements, selectedElementIds
         elements={elements}
         selectedElementIds={selectedElementIds}
       />
-      <div className="text-[11px] text-text-muted mb-1">Edit Cells</div>
+      <div className="text-[11px] text-text-muted mb-1">{t('properties.table.editCells')}</div>
       <div className="max-h-[200px] overflow-auto border border-border rounded">
         {data.map((row, ri) => (
           <div key={ri} className="flex">
             {(row || []).map((cell, ci) => (
               <textarea
                 data-testid={`prop-table-cell-${ri}-${ci}`}
-                aria-label={`Table cell row ${ri + 1} column ${ci + 1}`}
+                aria-label={t('properties.table.cellAria', { row: ri + 1, col: ci + 1 })}
                 key={ci}
                 value={covered.has(`${ri}:${ci}`) ? '' : tableCellText(cell)}
                 disabled={covered.has(`${ri}:${ci}`)}
                 title={
-                  covered.has(`${ri}:${ci}`)
-                    ? 'Covered by a merged cell; edit the leading cell instead'
-                    : undefined
+                  covered.has(`${ri}:${ci}`) ? t('properties.table.mergedCoveredTitle') : undefined
                 }
                 onFocus={() => setSelectedCell({ row: ri, col: ci })}
                 onChange={(e) => {
@@ -208,7 +214,10 @@ function LegacyTableProperties({ element, onUpdate, elements, selectedElementIds
         ))}
       </div>
       <div className="text-[11px] text-text-muted mt-2 mb-1">
-        Selected Cell R{clampedCell.row + 1}C{clampedCell.col + 1}
+        {t('properties.table.selectedCell', {
+          row: clampedCell.row + 1,
+          col: clampedCell.col + 1,
+        })}
       </div>
       <TableMergeControls
         element={element}
@@ -218,20 +227,26 @@ function LegacyTableProperties({ element, onUpdate, elements, selectedElementIds
       />
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <div className="text-[11px] text-text-muted mb-0.5">Cell BG</div>
+          <div className="text-[11px] text-text-muted mb-0.5">{t('properties.table.cellBg')}</div>
           <ColorPicker
             data-testid="prop-table-cell-bg"
-            aria-label={`Selected cell row ${clampedCell.row + 1} column ${clampedCell.col + 1} background color`}
+            aria-label={t('properties.table.cellBgAria', {
+              row: clampedCell.row + 1,
+              col: clampedCell.col + 1,
+            })}
             className="w-full h-7 border border-border rounded cursor-pointer bg-card"
             value={getCellStyle('bgColors', element.cellBgColor || '#1e1e2e')}
             onChange={(e) => updateCellStyle('bgColors', e.target.value)}
           />
         </div>
         <div>
-          <div className="text-[11px] text-text-muted mb-0.5">Cell Text</div>
+          <div className="text-[11px] text-text-muted mb-0.5">{t('properties.table.cellText')}</div>
           <ColorPicker
             data-testid="prop-table-cell-text"
-            aria-label={`Selected cell row ${clampedCell.row + 1} column ${clampedCell.col + 1} text color`}
+            aria-label={t('properties.table.cellTextAria', {
+              row: clampedCell.row + 1,
+              col: clampedCell.col + 1,
+            })}
             className="w-full h-7 border border-border rounded cursor-pointer bg-card"
             value={getCellStyle('textColors', element.textColor || '#ffffff')}
             onChange={(e) => updateCellStyle('textColors', e.target.value)}
@@ -241,41 +256,54 @@ function LegacyTableProperties({ element, onUpdate, elements, selectedElementIds
           <input
             data-testid="prop-table-cell-bold"
             type="checkbox"
-            aria-label={`Selected cell row ${clampedCell.row + 1} column ${clampedCell.col + 1} bold`}
+            aria-label={t('properties.table.cellBoldAria', {
+              row: clampedCell.row + 1,
+              col: clampedCell.col + 1,
+            })}
             checked={Boolean(getCellStyle('isBold', false))}
             onChange={(e) => updateCellStyle('isBold', e.target.checked)}
             className="accent-accent"
           />
-          <span>Cell Bold</span>
+          <span>{t('properties.table.cellBold')}</span>
         </label>
         <div>
-          <div className="text-[11px] text-text-muted mb-0.5">Cell Align</div>
+          <div className="text-[11px] text-text-muted mb-0.5">
+            {t('properties.table.cellAlign')}
+          </div>
           <Select
             data-testid="prop-table-cell-align"
-            aria-label={`Selected cell row ${clampedCell.row + 1} column ${clampedCell.col + 1} horizontal alignment`}
+            aria-label={t('properties.table.cellAlignAria', {
+              row: clampedCell.row + 1,
+              col: clampedCell.col + 1,
+            })}
             className="w-full bg-card border border-border text-text-primary px-1.5 py-1 rounded-sm text-xs"
             value={getCellStyle('aligns', 'left')}
             onChange={(e) => updateCellStyle('aligns', e.target.value)}
           >
             {['left', 'center', 'right', 'justify'].map((align) => (
               <option key={align} value={align}>
-                {align}
+                {t(`common.${align}`)}
               </option>
             ))}
           </Select>
         </div>
         <div>
-          <div className="text-[11px] text-text-muted mb-0.5">Cell VAlign</div>
+          <div className="text-[11px] text-text-muted mb-0.5">
+            {t('properties.table.cellVAlign')}
+          </div>
           <Select
             data-testid="prop-table-cell-valign"
-            aria-label={`Selected cell row ${clampedCell.row + 1} column ${clampedCell.col + 1} vertical alignment`}
+            aria-label={t('properties.table.cellVAlignAria', {
+              row: clampedCell.row + 1,
+              col: clampedCell.col + 1,
+            })}
             className="w-full bg-card border border-border text-text-primary px-1.5 py-1 rounded-sm text-xs"
             value={getCellStyle('vAligns', 'middle')}
             onChange={(e) => updateCellStyle('vAligns', e.target.value)}
           >
             {['top', 'middle', 'bottom'].map((align) => (
               <option key={align} value={align}>
-                {align}
+                {t(`common.${align}`)}
               </option>
             ))}
           </Select>

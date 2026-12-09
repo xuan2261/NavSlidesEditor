@@ -21,14 +21,11 @@ import FlashcardsProperties from './flashcards-properties'
 import SortingProperties from './sorting-properties'
 import WordPuzzleProperties from './word-puzzle-properties'
 import DuelQuizProperties from './duel-quiz-properties'
-
-const HOT_POTATO_FLAGS = [
-  ['shuffleQuestions', 'Shuffle questions'],
-  ['allowLate', 'Allow late answers'],
-  ['showLeaderboard', 'Show leaderboard'],
-]
+import { useUiTranslation } from '../../i18n/ui-locale'
+import { getLocalizedGameLabel } from '../../i18n/catalog-labels'
 
 export default function GameProperties({ element, onUpdate, onDelete, variables = [] }) {
+  const { t } = useUiTranslation()
   const [activeTab, setActiveTab] = useState('Content')
   const [editing, setEditing] = useState(null)
   const [highlightedQuestionIndex, setHighlightedQuestionIndex] = useState(null)
@@ -59,23 +56,29 @@ export default function GameProperties({ element, onUpdate, onDelete, variables 
   }
   const validation = validateGameConfig(gameType, config)
   const tabs = ['Content', 'Display']
+  const tabLabels = {
+    Content: t('properties.game.tabContent'),
+    Display: t('properties.game.tabDisplay'),
+  }
   return (
     <div className="mb-2.5 space-y-2.5">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] text-text-muted font-semibold">Game Settings</span>
+        <span className="text-[11px] text-text-muted font-semibold">
+          {t('properties.game.gameSettings')}
+        </span>
         <button
           type="button"
           onClick={onDelete}
-          aria-label="Delete game"
+          aria-label={t('properties.game.deleteGameAria')}
           className="text-[10px] text-red-400"
         >
-          Delete
+          {t('common.delete')}
         </button>
       </div>
       <label className="block text-[11px] text-text-muted">
-        Game Type
+        {t('properties.game.gameType')}
         <select
-          aria-label="Game type"
+          aria-label={t('properties.game.gameTypeAria')}
           value={gameType}
           className="w-full min-h-8 rounded border border-border bg-card text-text-primary"
           onChange={(event) => {
@@ -88,14 +91,14 @@ export default function GameProperties({ element, onUpdate, onDelete, variables 
         >
           {CANONICAL_GAME_TYPES.map((type) => (
             <option key={type} value={type}>
-              {GAME_CATALOG[type].label}
+              {getLocalizedGameLabel(type, GAME_CATALOG[type].label, t)}
             </option>
           ))}
         </select>
       </label>
       <div
         role="tablist"
-        aria-label="Game property sections"
+        aria-label={t('properties.game.sectionsAria')}
         className="flex border-b border-border"
       >
         {tabs.map((tab) => (
@@ -116,11 +119,14 @@ export default function GameProperties({ element, onUpdate, onDelete, variables 
             }}
             className={`flex-1 px-2 py-1.5 text-[11px] ${activeTab === tab ? 'text-accent border-b-2 border-accent' : 'text-text-muted'}`}
           >
-            {tab}
+            {tabLabels[tab]}
           </button>
         ))}
       </div>
-      <div role="tabpanel" aria-label={`${activeTab} game properties`}>
+      <div
+        role="tabpanel"
+        aria-label={t('properties.game.tabPanelAria', { tab: tabLabels[activeTab] })}
+      >
         {activeTab === 'Display' ? (
           <GameDisplayFields {...props} element={element} onUpdateElement={onUpdate} />
         ) : (
@@ -169,7 +175,13 @@ export default function GameProperties({ element, onUpdate, onDelete, variables 
 }
 
 function ContentFields(props) {
+  const { t } = useUiTranslation()
   const { gameType, config, onChange, onEditQuestion, highlightedQuestionIndex } = props
+  const hotPotatoFlags = [
+    ['shuffleQuestions', t('properties.game.shuffleQuestions')],
+    ['allowLate', t('properties.game.allowLate')],
+    ['showLeaderboard', t('properties.game.showLeaderboard')],
+  ]
   switch (gameType) {
     case 'name-picker':
       return <PickerAuthoring {...props} />
@@ -183,7 +195,7 @@ function ContentFields(props) {
             onChange={(questions) => onChange({ questions })}
             onEditQuestion={onEditQuestion}
           />
-          {HOT_POTATO_FLAGS.map(([key, label]) => (
+          {hotPotatoFlags.map(([key, label]) => (
             <label key={key} className="flex items-center gap-2 text-xs">
               <input
                 type="checkbox"

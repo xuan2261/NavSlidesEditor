@@ -1,7 +1,9 @@
 import { useId, useState } from 'react'
 import { parseDrawingPathsDraft } from './drawing-path-data'
+import { useUiTranslation } from '../../i18n/ui-locale'
 
 export default function DrawingPathProperties({ element, onUpdate }) {
+  const { t } = useUiTranslation()
   const id = useId()
   const [draft, setDraft] = useState(null)
   const [error, setError] = useState(null)
@@ -9,11 +11,11 @@ export default function DrawingPathProperties({ element, onUpdate }) {
   return (
     <div className="mb-2.5">
       <label htmlFor={id} className="block text-[11px] text-text-muted mb-1">
-        Drawing path data
+        {t('properties.misc.drawingPathData')}
       </label>
       <textarea
         id={id}
-        aria-label="Drawing path data"
+        aria-label={t('properties.misc.drawingPathData')}
         data-testid="prop-drawing-path-data"
         aria-describedby={`${id}-help${error ? ` ${id}-error` : ''}`}
         aria-invalid={error ? 'true' : undefined}
@@ -40,12 +42,11 @@ export default function DrawingPathProperties({ element, onUpdate }) {
         }}
       />
       <p id={`${id}-help`} className="text-[10px] text-text-muted">
-        JSON array of SVG paths: {'[{"d":"M0 0 L100 100"}]'}. Optional stroke, strokeWidth and
-        opacity override the drawing style. Coordinates are local pixels; [] clears the drawing.
+        {t('properties.misc.drawingPathHelp')}
       </p>
       {error && (
         <p id={`${id}-error`} role="alert" className="text-[11px] text-red-400">
-          {error} The last valid drawing is unchanged.
+          {t('properties.misc.drawingPathError', { error })}
         </p>
       )}
     </div>

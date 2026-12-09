@@ -1,5 +1,6 @@
 import React from 'react'
 import { NumberField, TextField, ToggleField } from './game-authoring-fields'
+import { useUiTranslation } from '../../i18n/ui-locale'
 
 export default function GameDisplayFields({
   element,
@@ -8,52 +9,53 @@ export default function GameDisplayFields({
   onChange,
   onUpdateElement,
 }) {
+  const { t } = useUiTranslation()
   return (
     <div className="space-y-2.5">
       <TextField
-        label="Game title"
+        label={t('properties.game.gameTitle')}
         value={config.title}
         onChange={(title) => onChange({ title })}
       />
       <TextField
-        label="Game background color"
+        label={t('properties.game.gameBgColor')}
         type="color"
         value={element.backgroundColor || '#1a1a2e'}
         onChange={(backgroundColor) => onUpdateElement({ backgroundColor })}
       />
       <TextField
-        label="Game accent color"
+        label={t('properties.game.gameAccentColor')}
         type="color"
         value={element.accentColor || '#6366f1'}
         onChange={(accentColor) => onUpdateElement({ accentColor })}
       />
       <TextField
-        label="Game font family"
+        label={t('properties.game.gameFontFamily')}
         value={element.fontFamily || 'sans-serif'}
         onChange={(fontFamily) => onUpdateElement({ fontFamily })}
       />
       <ToggleField
-        label="Sound effects"
+        label={t('properties.game.soundEffects')}
         value={element.showSoundEffects !== false}
         onChange={(showSoundEffects) => onUpdateElement({ showSoundEffects })}
       />
       {gameType === 'name-picker' && (
         <ToggleField
-          label="Confetti animation"
+          label={t('properties.game.confettiAnimation')}
           value={config.showConfetti}
           onChange={(showConfetti) => onChange({ showConfetti })}
         />
       )}
       {['jeopardy', 'four-corners'].includes(gameType) && (
         <ToggleField
-          label="Show timer"
+          label={t('properties.game.showTimer')}
           value={config.showTimer}
           onChange={(showTimer) => onChange({ showTimer })}
         />
       )}
       {Object.hasOwn(config, 'timerDuration') && (
         <NumberField
-          label="Timer duration in seconds"
+          label={t('properties.game.timerDuration')}
           value={config.timerDuration}
           min={1}
           max={86400}
@@ -63,7 +65,7 @@ export default function GameDisplayFields({
       )}
       {gameType === 'scattergories' && (
         <NumberField
-          label="Time per round in seconds"
+          label={t('properties.game.timePerRound')}
           value={config.timePerRound}
           min={1}
           max={86400}

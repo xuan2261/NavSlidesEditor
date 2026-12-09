@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef } from 'react'
 import { normalizeElementAction, resolveEffectiveElements } from 'revealjs-shared'
 import { RUN_ACTION_KINDS } from 'revealjs-shared/src/pptx-text-hyperlinks.js'
 import { Button, Input, Select } from '../../components/ui'
+import { useUiTranslation } from '../../i18n/ui-locale'
+import { getLocalizedActionKindLabel } from '../../i18n/catalog-labels'
 
 const KINDS = [
   ['none', 'No action'],
@@ -25,13 +27,13 @@ const NAV_KINDS = new Set(['next', 'previous', 'first', 'last'])
 const VISIBILITY_KINDS = new Set(['show', 'hide', 'toggle'])
 const SCORE_KINDS = new Set(['score-add', 'score-subtract'])
 
-function slideChoices(presentation) {
+function slideChoices(presentation, t) {
   return (presentation?.slides || [])
     .flatMap((slide, horizontal) => [
-      { id: slide.id, label: `Slide ${horizontal + 1}` },
+      { id: slide.id, label: t('properties.actions.slideLabel', { num: horizontal + 1 }) },
       ...(slide.children || []).map((child, vertical) => ({
         id: child.id,
-        label: `Slide ${horizontal + 1}.${vertical + 1}`,
+        label: t('properties.actions.slideLabel', { num: `${horizontal + 1}.${vertical + 1}` }),
       })),
     ])
     .filter((slide) => typeof slide.id === 'string' && slide.id)
@@ -46,6 +48,7 @@ export default function ActionControls({
   compact = false,
   runScoped = false,
 }) {
+  const { t } = useUiTranslation()
   const draft = element.action || null
   const validation = normalizeElementAction(draft)
   const editorRef = useRef(null)
@@ -80,7 +83,7 @@ export default function ActionControls({
   const classes = compact
     ? 'w-28 h-7 rounded border border-border bg-secondary px-1 text-[11px]'
     : 'w-full bg-card border border-border text-text-primary px-2 py-1.5 rounded-sm text-xs'
-  const slides = slideChoices(presentation)
+  const slides = slideChoices(presentation, t)
   const targets = useMemo(() => {
     const elements = slide?.layoutId
       ? resolveEffectiveElements(slide, presentation?.layoutMasters).elements
@@ -97,17 +100,20 @@ export default function ActionControls({
     SCORE_KINDS.has(kind) &&
     draft?.variableId &&
     !variables.some((variable) => variable.id === draft.variableId)
-  const missingSlide = kind === 'slide' && draft?.slideId && presentation &&
+  const missingSlide =
+    kind === 'slide' &&
+    draft?.slideId &&
+    presentation &&
     slides.filter((candidate) => candidate.id === draft.slideId).length !== 1
   const error =
     draft?.referenceError ||
     validation.error ||
     (missingSlide
-      ? 'Destination slide is unavailable. Choose an existing slide to repair it.'
+      ? t('properties.actions.missingSlideError')
       : missingTarget
-        ? 'Target is unavailable in this effective slide.'
+        ? t('properties.actions.missingTargetError')
         : missingVariable
-          ? 'Score variable is unavailable. Choose a declared variable.'
+          ? t('properties.actions.missingVariableError')
           : '')
   return (
     <div
@@ -117,43 +123,53 @@ export default function ActionControls({
     >
       <label className={compact ? 'sr-only' : 'text-[11px] text-text-muted'}>
         <Select
-          aria-label={runScoped ? 'Run action' : 'Element action'}
+          aria-label={
+            runScoped ? t('properties.actions.runAction') : t('properties.actions.elementAction')
+          }
           className={classes}
           value={kind}
           onChange={(event) => begin(event.target.value)}
         >
-          {KINDS.filter(([value]) => !runScoped || value === 'none' || RUN_ACTION_KINDS.has(value)).map(([value, label]) => (
+          {KINDS.filter(
+            ([value]) => !runScoped || value === 'none' || RUN_ACTION_KINDS.has(value)
+          ).map(([value, label]) => (
             <option key={value} value={value}>
-              {label}
+              {getLocalizedActionKindLabel(value, label, t)}
             </option>
           ))}
         </Select>
       </label>
       {kind === 'slide' && (
         <Select
-          aria-label="Destination slide"
+          aria-label={t('properties.actions.destinationSlide')}
           className={classes}
           value={draft?.slideId || ''}
           onChange={(event) => update({ slideId: event.target.value })}
         >
-          <option value="">Choose slide…</option>
-          {missingSlide && <option value={draft.slideId}>Unavailable destination</option>}
-          {slides.map((slide) => (
-            <option key={slide.id} value={slide.id}>
-              {slide.label}
+          <option value="">{t('properties.actions.chooseSlide')}</option>
+          {missingSlide && (
+            <option value={draft.slideId}>{t('properties.actions.unavailableDestination')}</option>
+          )}
+          {slides.map((slideItem) => (
+            <option key={slideItem.id} value={slideItem.id}>
+              {slideItem.label}
             </option>
           ))}
         </Select>
       )}
       {VISIBILITY_KINDS.has(kind) && (
         <Select
-          aria-label="Target element"
+          aria-label={t('properties.actions.targetElement')}
           className={classes}
           value={draft?.targetElementId || ''}
           onChange={(event) => update({ targetElementId: event.target.value })}
         >
-          <option value="">Choose element…</option>
-          {missingTarget && <option value={draft.targetElementId}>Unavailable target</option>}
+          <option value="">{t('properties.actions.chooseElement')}</option>
+          {missingTarget && (
+            <option value={draft.targetElementId}>
+              {t('properties.actions.unavailableTarget')}
+            </option>
+          )}
           {targets.map((target) => (
             <option key={target.id} value={target.id}>
               {target.name || `${target.type}: ${target.id}`}
@@ -164,13 +180,17 @@ export default function ActionControls({
       {SCORE_KINDS.has(kind) && (
         <>
           <Select
-            aria-label="Score variable"
+            aria-label={t('properties.actions.scoreVariable')}
             className={classes}
             value={draft?.variableId || ''}
             onChange={(event) => update({ variableId: event.target.value })}
           >
-            <option value="">Choose variable…</option>
-            {missingVariable && <option value={draft.variableId}>Unavailable variable</option>}
+            <option value="">{t('properties.actions.chooseVariable')}</option>
+            {missingVariable && (
+              <option value={draft.variableId}>
+                {t('properties.actions.unavailableVariable')}
+              </option>
+            )}
             {variables.map((variable) => (
               <option key={variable.id} value={variable.id}>
                 {variable.name}
@@ -178,7 +198,7 @@ export default function ActionControls({
             ))}
           </Select>
           <Input
-            aria-label="Score amount"
+            aria-label={t('properties.actions.scoreAmount')}
             type="number"
             min="0.000001"
             max="1000000"
@@ -194,28 +214,28 @@ export default function ActionControls({
       {kind === 'reset-slide' && (
         <label className="text-xs">
           <input
-            aria-label="Reset deck variables"
+            aria-label={t('properties.actions.resetDeckVariables')}
             type="checkbox"
             checked={draft?.resetVariables === true}
             onChange={(event) => update({ resetVariables: event.target.checked })}
           />
-          Reset deck variables (otherwise preserve scores)
+          {t('properties.actions.resetDeckVariablesHint')}
         </label>
       )}
       {!compact && !runScoped && (
         <Select
-          aria-label="Initial runtime visibility"
+          aria-label={t('properties.actions.initialVisibility')}
           className={classes}
           value={element.initialVisibility || 'visible'}
           onChange={(event) => onUpdate?.({ initialVisibility: event.target.value })}
         >
-          <option value="visible">Initially visible</option>
-          <option value="hidden">Initially hidden at runtime</option>
+          <option value="visible">{t('properties.actions.initiallyVisible')}</option>
+          <option value="hidden">{t('properties.actions.initiallyHidden')}</option>
         </Select>
       )}
       {URL_KINDS.has(kind) && (
         <Input
-          aria-label="Action URL"
+          aria-label={t('properties.actions.actionUrl')}
           className={classes}
           value={draft?.url || ''}
           placeholder={kind === 'email' ? 'mailto:name@example.com' : 'https://example.com'}
@@ -225,32 +245,34 @@ export default function ActionControls({
       {URL_KINDS.has(kind) && (
         <label className="flex items-center gap-1 text-[11px] text-text-muted">
           <input
-            aria-label="Open in new window"
+            aria-label={t('properties.actions.openInNewWindow')}
             type="checkbox"
             checked={draft?.target === 'new'}
             onChange={(event) => update({ target: event.target.checked ? 'new' : 'same' })}
           />
-          New window
+          {t('properties.actions.newWindow')}
         </label>
       )}
       {kind !== 'none' && (
         <>
           <Input
-            aria-label="Action label"
+            aria-label={t('properties.actions.actionLabel')}
             className={classes}
             value={draft?.label || ''}
-            placeholder="Accessible label (optional)"
+            placeholder={t('properties.actions.accessibleLabelPlaceholder')}
             onChange={(event) => update({ label: event.target.value })}
           />
-          {!runScoped && <label className="flex items-center gap-1 text-[11px] text-text-muted">
-            <input
-              aria-label="Transparent hotspot"
-              type="checkbox"
-              checked={draft?.hotspot === true}
-              onChange={(event) => update({ hotspot: event.target.checked })}
-            />
-            Transparent hotspot
-          </label>}
+          {!runScoped && (
+            <label className="flex items-center gap-1 text-[11px] text-text-muted">
+              <input
+                aria-label={t('properties.actions.transparentHotspot')}
+                type="checkbox"
+                checked={draft?.hotspot === true}
+                onChange={(event) => update({ hotspot: event.target.checked })}
+              />
+              {t('properties.actions.transparentHotspot')}
+            </label>
+          )}
         </>
       )}
       {error && (
@@ -260,7 +282,7 @@ export default function ActionControls({
       )}
       {!compact && kind !== 'none' && (
         <Button variant="ghost" className="self-start text-[11px]" onClick={clear}>
-          Clear action
+          {t('properties.actions.clearAction')}
         </Button>
       )}
     </div>

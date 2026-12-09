@@ -27,10 +27,20 @@ const RibbonTabContentRow = React.forwardRef(function RibbonTabContentRow(
           .slice(0, index)
           .filter((candidate) => React.isValidElement(candidate) && candidate.props.label).length
         const isDirect = section.props.alwaysDirect || sectionIndex < directCount
+        const rawPopupId = section.props.popupId
+        const overflowPopupId = rawPopupId
+          ? rawPopupId.startsWith('overflow-')
+            ? rawPopupId
+            : `overflow-${rawPopupId}`
+          : undefined
         return isDirect ? (
           section
         ) : (
-          <RibbonOverflowGroupMenu key={section.key || section.props.label} label={section.props.label}>
+          <RibbonOverflowGroupMenu
+            key={section.key || rawPopupId || section.props.label}
+            label={section.props.label}
+            popupId={overflowPopupId}
+          >
             {section}
           </RibbonOverflowGroupMenu>
         )

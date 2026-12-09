@@ -1,9 +1,12 @@
 # Project Changelog
 
-## Unreleased
+## v1.21.0 (2026-12-09)
+
+Release `v1.21.0` (`2026-12-09`):
 
 - **Interactive HTML embed static SlidePanel previews:** Added `InteractiveEmbedThumbnailPreview` (`client/src/components/slide-panel/interactive-embed-thumbnail-preview.jsx`) rendering safe pure-JSX static SVG previews for `ray-optics`, `image-viewer`, `music-notation`, `mermaid` (incl. Gantt), and `stem-simulation` in `slide-thumbnail-preview.jsx` with zero scripts or iframes.
 - **Compact EN/VI Editor chrome localization:** Added 2-file locale dictionary (`client/src/locales/{en,vi}.json`), `useUiTranslation` hook (`client/src/i18n/ui-locale.js`), `uiLocale` store state (`ui-store.js`), live `EN/VI` toggle in `StatusBar`, `Interface Language` selector in `SettingsPage`, and localized `EditorHeader`, `QuickAccessToolbar`, `RibbonHeaderBar`, `TabBar`, `HomeHeader`, and `HomeSidebar`.
+- **Inner authoring EN/VI localization (`1,273` keys) & slug/prototype hardening:** Expanded `client/src/locales/{en,vi}.json` to `1,273` matched leaf keys; added prototype-safe `client/src/i18n/catalog-labels.js` (`Object.create(null)` + `isPrototypeKey`/dot-path/non-string guards), `popupId`/`dataRibbonPopup` DOM slug decoupling (`ribbon-dropdown-menu-group-trigger.jsx`, `ribbon-overflow-group-menu.jsx`, `ribbon-section.jsx`, `ribbon-tab-content-row.jsx`), and `BlockLibraryDialog` `uiLocale` sync; localized Ribbon tabs/controls (`File`, `Home`, `Insert`, `Format`, `Design`, `Transitions`, `Animations`, `View`, `ribbon-panel.jsx`, `ribbon/controls/*`), `EditorInspector`, `DesignIdeasPanel`, `PptxFidelityPanel`, `IconGallery`, `PromptPopover`, `SlidePanel`, `slide-navigator-item.jsx`, `InteractiveEmbedThumbnailPreview`, `PropertiesPanel`, `SelectionPane`, core `properties/*` subpanels, `GameTryLauncher`, `CreatePresentationModal`, and Home views (`ConfirmDialog`, `PresentationsView`, `TemplateGalleryView`, `MyTemplatesView`, `MarketplaceView`, `TrashView` with `count ?? 0` guard for omitted `slideCount`), backed by unit tests (`ui-locale.test.jsx`, `ribbon-panels-i18n.test.jsx`, `panels-and-modals-i18n.test.jsx`) and Playwright E2E `tests/e2e/ui-locale-vi-authoring.spec.js`.
 
 ## v1.20.0 (2026-12-08)
 

@@ -1,5 +1,6 @@
 import { Button } from '../ui'
 import { mergeTableCellRight, unmergeTableCell } from './table-cell-merges'
+import { useUiTranslation } from '../../i18n/ui-locale'
 
 export default function TableMergeControls({
   element,
@@ -7,6 +8,7 @@ export default function TableMergeControls({
   onUpdate,
   selectedElementIds = [element.id],
 }) {
+  const { t } = useUiTranslation()
   const merge = mergeTableCellRight(element, selectedCell)
   const unmerge = unmergeTableCell(element, selectedCell)
   const disabled = element.locked || selectedElementIds.length > 1
@@ -15,24 +17,24 @@ export default function TableMergeControls({
       <Button
         variant="secondary"
         data-testid="prop-table-merge-right"
-        aria-label="Merge selected cell right"
+        aria-label={t('properties.table.mergeRight')}
         disabled={!merge || disabled}
         onClick={() => {
           if (merge && !disabled) onUpdate(merge)
         }}
       >
-        Merge selected cell right
+        {t('properties.table.mergeRight')}
       </Button>
       <Button
         variant="secondary"
         data-testid="prop-table-unmerge"
-        aria-label="Unmerge selected cell"
+        aria-label={t('properties.table.unmerge')}
         disabled={!unmerge || disabled}
         onClick={() => {
           if (unmerge && !disabled) onUpdate(unmerge)
         }}
       >
-        Unmerge selected cell
+        {t('properties.table.unmerge')}
       </Button>
     </div>
   )

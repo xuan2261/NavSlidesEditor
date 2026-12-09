@@ -13,39 +13,56 @@ import GithubIcon from '../icons/github-icon'
 import { Button } from '../ui'
 import RibbonFloatingOverlay from './ribbon-floating-overlay'
 import { PptxFidelityPanel } from '../PptxFidelityPanel'
+import { useUiTranslation } from '../../i18n/ui-locale'
 
 const MENU_GROUPS = [
   {
-    label: 'File',
+    id: 'file',
+    labelKey: 'ribbon.file.groups.file',
     items: [
-      { id: 'open', label: 'Open Project', icon: FolderOpen, action: 'onOpenProject' },
-      { id: 'save', label: 'Save', icon: FileText, action: 'onSave' },
+      {
+        id: 'open',
+        labelKey: 'ribbon.file.openProject',
+        icon: FolderOpen,
+        action: 'onOpenProject',
+      },
+      { id: 'save', labelKey: 'ribbon.file.save', icon: FileText, action: 'onSave' },
     ],
   },
   {
-    label: 'Export',
+    id: 'export',
+    labelKey: 'ribbon.file.groups.export',
     items: [
-      { id: 'pdf', label: 'Export PDF', icon: Download, action: 'onExportPDF' },
-      { id: 'pptx', label: 'Export PPTX', icon: Download, action: 'onExportPPTX' },
-      { id: 'html', label: 'Export HTML', icon: Download, action: 'onExportHTML' },
-      { id: 'project', label: 'Export Project', icon: FileDown, action: 'onExportProject' },
+      { id: 'pdf', labelKey: 'ribbon.file.exportPdf', icon: Download, action: 'onExportPDF' },
+      { id: 'pptx', labelKey: 'ribbon.file.exportPptx', icon: Download, action: 'onExportPPTX' },
+      { id: 'html', labelKey: 'ribbon.file.exportHtml', icon: Download, action: 'onExportHTML' },
+      {
+        id: 'project',
+        labelKey: 'ribbon.file.exportProject',
+        icon: FileDown,
+        action: 'onExportProject',
+      },
       {
         id: 'teacher-reveal',
-        label: 'Include answers in PDF / reconstructed PPTX',
+        labelKey: 'ribbon.file.teacherReveal',
         teacherReveal: true,
       },
     ],
   },
   {
-    label: 'Publish',
+    id: 'publish',
+    labelKey: 'ribbon.file.groups.publish',
     items: [
-      { id: 'github', label: 'Save to GitHub', icon: GithubIcon, action: 'onGithub' },
-      { id: 'sync', label: 'Sync to Cloud', icon: CloudUpload, action: 'onSync' },
+      { id: 'github', labelKey: 'ribbon.file.saveToGithub', icon: GithubIcon, action: 'onGithub' },
+      { id: 'sync', labelKey: 'ribbon.file.syncToCloud', icon: CloudUpload, action: 'onSync' },
     ],
   },
   {
-    label: 'History',
-    items: [{ id: 'history', label: 'Version History', icon: History, action: 'onHistory' }],
+    id: 'history',
+    labelKey: 'ribbon.file.groups.history',
+    items: [
+      { id: 'history', labelKey: 'ribbon.file.versionHistory', icon: History, action: 'onHistory' },
+    ],
   },
 ]
 
@@ -69,8 +86,13 @@ export default function FileDropdown({
   onClearPptxConflict,
   onReloadPptxFidelity,
 }) {
+  const { t } = useUiTranslation()
   const [open, setOpen] = useState(false)
   const triggerRef = useRef(null)
+  const closeMenu = useCallback(() => {
+    setOpen(false)
+    triggerRef.current?.focus?.()
+  }, [])
   const fidelityActions = Object.fromEntries(
     Object.entries(pptxActions || {}).map(([key, action]) => [
       key,
@@ -104,11 +126,6 @@ export default function FileDropdown({
     setOpen(false)
     triggerRef.current?.focus?.()
   }
-
-  const closeMenu = useCallback(() => {
-    setOpen(false)
-    triggerRef.current?.focus?.()
-  }, [])
 
   const handleKeyboardActivation = (event, action) => {
     if (event.key !== 'Enter' && event.key !== ' ') return
@@ -160,8 +177,8 @@ export default function FileDropdown({
         data-testid="ribbon-file-menu-trigger"
         variant="icon"
         className="menu-trigger h-7 px-2 flex items-center gap-1"
-        title="File"
-        aria-label="File menu"
+        title={t('ribbon.file.file')}
+        aria-label={t('ribbon.file.fileMenu')}
         aria-expanded={open}
         onMouseDown={(e) => {
           e.preventDefault()
@@ -170,7 +187,7 @@ export default function FileDropdown({
         onKeyDown={(e) => handleKeyboardActivation(e, () => setOpen((v) => !v))}
       >
         <FileText size={14} />
-        <span className="text-[11px] hidden lg:inline">File</span>
+        <span className="text-[11px] hidden lg:inline">{t('ribbon.file.file')}</span>
       </Button>
 
       {open && (
@@ -186,13 +203,13 @@ export default function FileDropdown({
                 : 'w-[220px]'
           }`}
           role="menu"
-          ariaLabel="File menu"
+          ariaLabel={t('ribbon.file.fileMenu')}
           dataRibbonPopup="file-menu"
         >
           {MENU_GROUPS.map((group) => (
-            <div key={group.label}>
+            <div key={group.id}>
               <div className="px-3 py-1 text-[10px] font-semibold text-text-muted uppercase tracking-wider">
-                {group.label}
+                {t(group.labelKey)}
               </div>
               {group.items.map((item) => {
                 const Icon = item.teacherReveal
@@ -229,14 +246,13 @@ export default function FileDropdown({
                     onKeyDown={(e) => handleMenuItemKeyDown(e, itemIndex, activate)}
                   >
                     <Icon size={14} className="text-text-muted" />
-                    {item.label}
+                    {t(item.labelKey)}
                   </button>
                 )
               })}
-              {group.label === 'Export' && staticExportTeacherReveal && (
+              {group.id === 'export' && staticExportTeacherReveal && (
                 <p role="note" className="px-3 py-1 text-[11px] text-amber-300">
-                  Answer keys will be visible in teacher PDF and reconstructed PPTX. Do not
-                  distribute these files to learners.
+                  {t('ribbon.file.teacherRevealNote')}
                 </p>
               )}
               <div className="mx-2 my-0.5 border-t border-border" />
@@ -259,7 +275,7 @@ export default function FileDropdown({
                 role="alert"
                 className="space-y-2 rounded-lg border border-danger/40 bg-secondary p-3 text-xs text-text-primary"
               >
-                <p className="font-medium">Unable to load PPTX fidelity</p>
+                <p className="font-medium">{t('ribbon.file.fidelityError')}</p>
                 <p className="text-text-secondary">{fidelityError}</p>
                 <Button
                   type="button"
@@ -268,7 +284,7 @@ export default function FileDropdown({
                   disabled={pptxBusy}
                   onClick={handleReloadPptxFidelity}
                 >
-                  Retry
+                  {t('common.retry')}
                 </Button>
               </aside>
             </div>
