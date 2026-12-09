@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import en from '../locales/en.json'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 // HomePage.jsx was split into pages/home/* — scan the page plus its modules.
@@ -51,17 +52,24 @@ describe('HomePage teaching UX polish source contracts', () => {
   it('keeps dashboard/template empty states distinct and actionable', () => {
     const src = homeSource()
 
-    expect(src).toMatch(/No built-in templates in this category/)
-    expect(src).toMatch(/No marketplace templates match/)
-    expect(src).toMatch(/Clear filters/)
-    expect(src).toMatch(/Create your first presentation/)
+    expect(src).toMatch(
+      /No built-in templates in this category|home\.views\.templateGallery\.emptyTitle/
+    )
+    expect(en.home.views.templateGallery.emptyTitle).toBe('No built-in templates in this category')
+    expect(src).toMatch(/No marketplace templates match|home\.views\.marketplace\.noMatchTitle/)
+    expect(en.home.views.marketplace.noMatchTitle).toBe('No marketplace templates match')
+    expect(src).toMatch(/Clear filters|home\.views\.marketplace\.clearFilters/)
+    expect(en.home.views.marketplace.clearFilters).toBe('Clear filters')
+    expect(src).toMatch(/Create your first presentation|home\.views\.presentations\.createFirst/)
+    expect(en.home.views.presentations.createFirst).toBe('Create your first presentation')
   })
 
   it('highlights teaching-friendly starter presets without changing template schema', () => {
     const src = homeSource()
 
     expect(src).toMatch(/function getPresetTeachingBadge/)
-    expect(src).toMatch(/Teaching starter/)
+    expect(src).toMatch(/Teaching starter|home\.views\.templateGallery\.teachingStarter/)
+    expect(en.home.views.templateGallery.teachingStarter).toBe('Teaching starter')
     expect(src).not.toMatch(/teachingBadge:\s*['"]/)
   })
 })

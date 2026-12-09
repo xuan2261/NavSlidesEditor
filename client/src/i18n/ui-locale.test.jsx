@@ -56,6 +56,24 @@ describe('ui-locale dictionary and utilities', () => {
     }
   })
 
+  it('has no leading or trailing whitespace and uses valid {{var}} placeholders across all keys', () => {
+    const enMap = flattenEntries(en)
+    const viMap = flattenEntries(viDict)
+    expect(Object.keys(enMap).length).toBeGreaterThanOrEqual(1273)
+    for (const [key, enVal] of Object.entries(enMap)) {
+      const viVal = viMap[key]
+      expect(enVal, `${key} (en) has leading/trailing whitespace`).toBe(enVal.trim())
+      expect(viVal, `${key} (vi) has leading/trailing whitespace`).toBe(viVal.trim())
+      for (const [lang, text] of [
+        ['en', enVal],
+        ['vi', viVal],
+      ]) {
+        const stripped = text.replace(/\{\{[a-zA-Z0-9_]+\}\}/g, '')
+        expect(stripped, `${key} (${lang}) has malformed {{var}}`).not.toMatch(/\{\{|\}\}/)
+      }
+    }
+  })
+
   it('normalizes locales, interpolates vars, and falls back safely', () => {
     expect(SUPPORTED_UI_LOCALES).toEqual(['en', 'vi'])
     expect(normalizeUiLocale('vi-VN')).toBe('vi')
