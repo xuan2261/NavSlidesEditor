@@ -2,14 +2,22 @@ import React, { useLayoutEffect, useRef, useState } from 'react'
 import { LayoutGrid, Maximize, Play } from 'lucide-react'
 import { useUIStore } from '../../stores/ui-store'
 import { useEditorStore } from '../../stores/editor-store'
+import { useUiTranslation } from '../../i18n/ui-locale'
 
-function ZoomControls() {
+const ZOOM_BTN =
+  'ui-coarse-target ui-coarse-target-square h-7 w-7 sm:h-5 sm:w-5 flex items-center justify-center rounded hover:bg-black/10 transition-colors cursor-pointer leading-none'
+const VIEW_BTN =
+  'ui-coarse-target ui-coarse-target-square h-7 w-7 sm:w-6 sm:h-5 flex items-center justify-center rounded transition-colors cursor-pointer'
+const DESIGN_CREDIT =
+  'Designed by Xuan Bui Thanh - Department of Fundamental Engineering - Vietnam Naval Academy'
+const tip = (t, key) => ({ title: t(key), 'aria-label': t(key) })
+
+function ZoomControls({ t }) {
   const zoom = useUIStore((s) => s.zoom)
   const zoomIn = useUIStore((s) => s.zoomIn)
   const zoomOut = useUIStore((s) => s.zoomOut)
   const fitZoom = useUIStore((s) => s.fitZoom)
   const setZoom = useUIStore((s) => s.setZoom)
-  const setUserZoomMode = useUIStore((s) => s.setUserZoomMode)
   const pct = Math.round(zoom * 100)
 
   return (
@@ -17,46 +25,40 @@ function ZoomControls() {
       <button
         type="button"
         data-testid="statusbar-zoom-out"
-        title="Zoom out"
-        aria-label="Zoom out"
+        {...tip(t, 'statusBar.zoomOut')}
         onClick={zoomOut}
-        className="ui-coarse-target ui-coarse-target-square h-7 w-7 sm:h-5 sm:w-5 flex items-center justify-center rounded hover:bg-black/10 transition-colors cursor-pointer leading-none"
+        className={ZOOM_BTN}
       >
         −
       </button>
       <input
         type="range"
         data-testid="statusbar-zoom-slider"
-        aria-label="Zoom level"
+        aria-label={t('statusBar.zoomLevel')}
         min={10}
         max={400}
         step={5}
         value={pct}
-        onChange={(e) => {
-          setZoom(parseInt(e.target.value, 10) / 100)
-          setUserZoomMode(true)
-        }}
+        onChange={(e) => setZoom(parseInt(e.target.value, 10) / 100)}
         className="ui-coarse-target h-6 w-28 sm:h-1 sm:w-24 cursor-pointer accent-white/80"
       />
       <button
         type="button"
         data-testid="statusbar-zoom-in"
-        title="Zoom in"
-        aria-label="Zoom in"
+        {...tip(t, 'statusBar.zoomIn')}
         onClick={zoomIn}
-        className="ui-coarse-target ui-coarse-target-square h-7 w-7 sm:h-5 sm:w-5 flex items-center justify-center rounded hover:bg-black/10 transition-colors cursor-pointer leading-none"
+        className={ZOOM_BTN}
       >
         +
       </button>
       <button
         type="button"
         data-testid="statusbar-zoom-fit"
-        title="Fit to window"
-        aria-label="Fit to window"
+        {...tip(t, 'statusBar.fitToWindow')}
         onClick={fitZoom}
         className="ui-coarse-target h-7 sm:h-5 px-2 sm:px-1.5 rounded hover:bg-black/10 transition-colors cursor-pointer whitespace-nowrap"
       >
-        Fit
+        {t('statusBar.fit')}
       </button>
       <span
         data-testid="statusbar-zoom-display"
@@ -68,58 +70,57 @@ function ZoomControls() {
   )
 }
 
-function SlidePosition({ current, total, vertical, masterName }) {
+function SlidePosition({ current, total, vertical, masterName, t }) {
+  const currentLabel = `${current + 1}${vertical != null ? `.${vertical + 1}` : ''}`
   const label = masterName
-    ? `Editing master: ${masterName}`
-    : `Slide ${current + 1}${vertical != null ? `.${vertical + 1}` : ''} / ${total}`
+    ? t('statusBar.editingMaster', { name: masterName })
+    : t('statusBar.slideOf', { current: currentLabel, total })
   return (
-    <span data-testid="statusbar-slide-position" title={label} className="min-w-0 truncate tabular-nums">
+    <span
+      data-testid="statusbar-slide-position"
+      title={label}
+      className="min-w-0 truncate tabular-nums"
+    >
       {label}
     </span>
   )
 }
 
-function ViewSwitcher() {
+function ViewSwitcher({ t }) {
   const viewMode = useEditorStore((s) => s.viewMode)
   const setViewMode = useEditorStore((s) => s.setViewMode)
   const presentHandler = useUIStore((s) => s.presentHandler)
-
-  const btn =
-    'ui-coarse-target ui-coarse-target-square h-7 w-7 sm:w-6 sm:h-5 flex items-center justify-center rounded transition-colors cursor-pointer'
-  const active = 'bg-black/20'
-  const idle = 'hover:bg-black/10'
+  const modeClass = (mode) =>
+    `${VIEW_BTN} ${viewMode === mode ? 'bg-black/20' : 'hover:bg-black/10'}`
 
   return (
     <div className="flex items-center gap-0.5">
       <button
         type="button"
         data-testid="statusbar-view-normal"
-        title="Normal view"
-        aria-label="Normal view"
+        {...tip(t, 'statusBar.normalView')}
         aria-pressed={viewMode === 'normal'}
         onClick={() => setViewMode('normal')}
-        className={`${btn} ${viewMode === 'normal' ? active : idle}`}
+        className={modeClass('normal')}
       >
         <Maximize size={12} />
       </button>
       <button
         type="button"
         data-testid="statusbar-view-sorter"
-        title="Slide Sorter"
-        aria-label="Slide Sorter"
+        {...tip(t, 'statusBar.slideSorter')}
         aria-pressed={viewMode === 'sorter'}
         onClick={() => setViewMode('sorter')}
-        className={`${btn} ${viewMode === 'sorter' ? active : idle}`}
+        className={modeClass('sorter')}
       >
         <LayoutGrid size={12} />
       </button>
       <button
         type="button"
         data-testid="statusbar-view-present"
-        title="Present"
-        aria-label="Present"
+        {...tip(t, 'statusBar.present')}
         onClick={() => presentHandler?.()}
-        className={`${btn} ${idle}`}
+        className={`${VIEW_BTN} hover:bg-black/10`}
       >
         <Play size={12} />
       </button>
@@ -133,12 +134,13 @@ export function getStatusBarDensity(width) {
   return 'wide'
 }
 
-
 export default function StatusBar() {
   const slidePosition = useUIStore((s) => s.slidePosition)
+  const { locale, toggleLocale, t } = useUiTranslation()
   const editorActive = slidePosition.total > 0
   const footerRef = useRef(null)
   const [density, setDensity] = useState('standard')
+  const versionText = `v${typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'}`
 
   useLayoutEffect(() => {
     const node = footerRef.current
@@ -156,12 +158,17 @@ export default function StatusBar() {
       data-density={density}
       className="min-h-8 sm:min-h-6 bg-brand-hover text-white flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2 text-[11px] select-none z-[100] shrink-0 font-medium sm:px-6"
     >
-      {editorActive && <SlidePosition {...slidePosition} />}
+      {editorActive && <SlidePosition {...slidePosition} t={t} />}
       {density === 'wide' && (
-        <div data-testid="statusbar-attribution" className="flex min-w-0 flex-1 items-center gap-4 overflow-hidden">
-          <span className="truncate" title="NavSlides Editor">NavSlides Editor</span>
-          <span className="min-w-0 truncate" title="Designed by Xuan Bui Thanh - Department of Fundamental Engineering - Vietnam Naval Academy">
-            Designed by Xuan Bui Thanh - Department of Fundamental Engineering - Vietnam Naval Academy
+        <div
+          data-testid="statusbar-attribution"
+          className="flex min-w-0 flex-1 items-center gap-4 overflow-hidden"
+        >
+          <span className="truncate" title="NavSlides Editor">
+            NavSlides Editor
+          </span>
+          <span className="min-w-0 truncate" title={DESIGN_CREDIT}>
+            {DESIGN_CREDIT}
           </span>
         </div>
       )}
@@ -169,10 +176,18 @@ export default function StatusBar() {
         data-testid="statusbar-critical-controls"
         className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 sm:gap-4"
       >
-        {editorActive && <><ViewSwitcher /><ZoomControls /></>}
-        {density !== 'compact' && (
-          <span title="Version">{`v${typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'}`}</span>
-        )}
+        {editorActive && <ViewSwitcher t={t} />}
+        {editorActive && <ZoomControls t={t} />}
+        <button
+          type="button"
+          data-testid="statusbar-ui-locale-toggle"
+          {...tip(t, 'statusBar.switchLanguage')}
+          onClick={toggleLocale}
+          className="ui-coarse-target h-7 sm:h-5 px-2 sm:px-1.5 rounded hover:bg-black/10 transition-colors cursor-pointer font-semibold uppercase"
+        >
+          {locale.toUpperCase()}
+        </button>
+        {density !== 'compact' && <span title={t('statusBar.version')}>{versionText}</span>}
       </div>
     </footer>
   )

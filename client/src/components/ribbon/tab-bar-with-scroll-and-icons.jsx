@@ -1,9 +1,21 @@
 import * as Tabs from '@radix-ui/react-tabs'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useUiTranslation } from '../../i18n/ui-locale'
 import { cn } from '../../lib/utils'
 import { useUIStore } from '../../stores/ui-store'
-import { RIBBON_TABS, formatTabLabel } from './ribbon-tabs-config'
+import { RIBBON_TABS } from './ribbon-tabs-config'
+
+const FORMAT_LABEL_KEYS = new Set([
+  'image',
+  'shape',
+  'line',
+  'code',
+  'chart',
+  'video',
+  'audio',
+  'table',
+])
 
 const EMPTY_SCROLL_STATE = {
   hasOverflow: false,
@@ -15,8 +27,7 @@ function readScrollState(node) {
   if (!node) return EMPTY_SCROLL_STATE
   const style = window.getComputedStyle(node)
   const inlinePadding =
-    (Number.parseFloat(style.paddingLeft) || 0) +
-    (Number.parseFloat(style.paddingRight) || 0)
+    (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0)
   const contentWidth = Math.max(0, node.scrollWidth - inlinePadding)
   const maxScrollLeft = Math.max(0, node.scrollWidth - node.clientWidth)
   const scrollLeft = Math.max(0, node.scrollLeft)
@@ -48,12 +59,15 @@ function revealActiveTab(list, trigger) {
 }
 
 function prefersReducedMotion() {
-  return typeof window !== 'undefined' &&
+  return (
+    typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
 }
 
 export default function TabBar({ activeTab }) {
+  const { locale, t } = useUiTranslation()
   const formatContext = useUIStore((s) => s.formatContext)
   const setActiveTab = useUIStore((s) => s.setActiveTab)
   const listRef = useRef(null)
@@ -63,16 +77,11 @@ export default function TabBar({ activeTab }) {
   const tabTouchStartRef = useRef(null)
   const [scrollState, setScrollState] = useState(EMPTY_SCROLL_STATE)
 
-
-  const tabs = RIBBON_TABS.filter(
-    (tab) => tab.id !== 'format' || formatContext.hasSelection
-  )
+  const tabs = RIBBON_TABS.filter((tab) => tab.id !== 'format' || formatContext.hasSelection)
   const visibleTabKey = tabs.map((tab) => tab.id).join('|')
   const rememberTabTouch = (event, tabId) => {
     const touch = event.changedTouches[0]
-    tabTouchStartRef.current = touch
-      ? { tabId, x: touch.clientX, y: touch.clientY }
-      : null
+    tabTouchStartRef.current = touch ? { tabId, x: touch.clientX, y: touch.clientY } : null
   }
   const activateTabTouch = (event, tabId) => {
     const start = tabTouchStartRef.current
@@ -109,9 +118,7 @@ export default function TabBar({ activeTab }) {
       scheduleScrollMeasure()
     }
     const observer =
-      typeof ResizeObserver === 'undefined'
-        ? null
-        : new ResizeObserver(revealAfterLayout)
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(revealAfterLayout)
     observer?.observe(list)
     window.addEventListener('resize', revealAfterLayout)
 
@@ -133,13 +140,19 @@ export default function TabBar({ activeTab }) {
 
     revealActiveTab(listRef.current, activeTrigger)
     measureScrollState()
-  }, [activeTab, formatContext.elementType, measureScrollState, scrollState.hasOverflow, visibleTabKey])
+  }, [
+    activeTab,
+    formatContext.elementType,
+    locale,
+    measureScrollState,
+    scrollState.hasOverflow,
+    visibleTabKey,
+  ])
 
   useLayoutEffect(() => {
     if (!restoreContextualFocusRef.current) return
 
-    const activeTrigger =
-      triggerRefs.current.get(activeTab) || triggerRefs.current.get('home')
+    const activeTrigger = triggerRefs.current.get(activeTab) || triggerRefs.current.get('home')
     activeTrigger?.focus({ preventScroll: true })
     restoreContextualFocusRef.current = false
   }, [activeTab, visibleTabKey])
@@ -188,8 +201,11 @@ export default function TabBar({ activeTab }) {
         {tabs.map((tab) => {
           const Icon = tab.icon
           const isActive = activeTab === tab.id
+          const formatKey = FORMAT_LABEL_KEYS.has(formatContext.elementType)
+            ? formatContext.elementType
+            : 'default'
           const label =
-            tab.id === 'format' ? formatTabLabel(formatContext.elementType) : tab.label
+            tab.id === 'format' ? t(`ribbon.formatLabels.${formatKey}`) : t(`ribbon.tabs.${tab.id}`)
           return (
             <Tabs.Trigger
               key={tab.id}
@@ -212,7 +228,9 @@ export default function TabBar({ activeTab }) {
               onClick={() => setActiveTab(tab.id)}
               onTouchStart={(event) => rememberTabTouch(event, tab.id)}
               onTouchEnd={(event) => activateTabTouch(event, tab.id)}
-              onTouchCancel={() => { tabTouchStartRef.current = null }}
+              onTouchCancel={() => {
+                tabTouchStartRef.current = null
+              }}
               className={cn(
                 'ui-coarse-target flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs font-medium transition-colors',
                 'border-b-2 -mb-px outline-none focus-visible:ring-2 focus-visible:ring-focus',

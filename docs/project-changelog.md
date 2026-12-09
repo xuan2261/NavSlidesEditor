@@ -1,5 +1,10 @@
 # Project Changelog
 
+## Unreleased
+
+- **Interactive HTML embed static SlidePanel previews:** Added `InteractiveEmbedThumbnailPreview` (`client/src/components/slide-panel/interactive-embed-thumbnail-preview.jsx`) rendering safe pure-JSX static SVG previews for `ray-optics`, `image-viewer`, `music-notation`, `mermaid` (incl. Gantt), and `stem-simulation` in `slide-thumbnail-preview.jsx` with zero scripts or iframes.
+- **Compact EN/VI Editor chrome localization:** Added 2-file locale dictionary (`client/src/locales/{en,vi}.json`), `useUiTranslation` hook (`client/src/i18n/ui-locale.js`), `uiLocale` store state (`ui-store.js`), live `EN/VI` toggle in `StatusBar`, `Interface Language` selector in `SettingsPage`, and localized `EditorHeader`, `QuickAccessToolbar`, `RibbonHeaderBar`, `TabBar`, `HomeHeader`, and `HomeSidebar`.
+
 ## v1.20.0 (2026-12-08)
 
 Release `v1.20.0` (`2026-12-08`):

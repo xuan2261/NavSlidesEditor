@@ -1,0 +1,110 @@
+{
+  "statusBar": {
+    "zoomOut": "Thu nhỏ",
+    "zoomIn": "Phóng to",
+    "zoomLevel": "Mức thu phóng",
+    "fitToWindow": "Vừa cửa sổ",
+    "fit": "Vừa khung",
+    "normalView": "Chế độ thường",
+    "slideSorter": "Sắp xếp slide",
+    "present": "Trình chiếu",
+    "editingMaster": "Đang sửa master: {{name}}",
+    "slideOf": "Slide {{current}} / {{total}}",
+    "version": "Phiên bản",
+    "switchLanguage": "Chuyển ngôn ngữ giao diện (EN / VI)"
+  },
+  "settings": {
+    "loading": "Đang tải cài đặt...",
+    "title": "Cài đặt",
+    "unsavedChanges": "Có thay đổi chưa lưu",
+    "saving": "Đang lưu...",
+    "save": "Lưu",
+    "interfaceLanguageTitle": "Ngôn ngữ giao diện",
+    "interfaceLanguageHint": "Chuyển đổi ngay các menu trình soạn thảo, thanh công cụ và bảng điều khiển giữa tiếng Anh và tiếng Việt.",
+    "languageEnglish": "English",
+    "languageVietnamese": "Tiếng Việt"
+  },
+  "editorHeader": {
+    "back": "Quay lại",
+    "templateBadge": "MẪU",
+    "presentationTitle": "Tiêu đề bài thuyết trình",
+    "untitledTemplate": "Mẫu chưa đặt tên",
+    "untitledPresentation": "Bài thuyết trình chưa đặt tên"
+  },
+  "quickAccess": {
+    "toolbarLabel": "Thao tác nhanh",
+    "save": "Lưu",
+    "saveShortcut": "Lưu (Ctrl+S)",
+    "noChanges": "Không có thay đổi",
+    "saved": "Đã lưu",
+    "saving": "Đang lưu...",
+    "saveFailed": "Lưu thất bại",
+    "saveFailedDetail": "Lưu thất bại: {{error}}",
+    "unknownError": "Lỗi không xác định",
+    "retry": "Thử lại",
+    "undo": "Hoàn tác",
+    "undoShortcut": "Hoàn tác (Ctrl+Z)",
+    "redo": "Làm lại",
+    "redoShortcut": "Làm lại (Ctrl+Y)"
+  },
+  "ribbon": {
+    "tabs": {
+      "home": "Trang đầu",
+      "insert": "Chèn",
+      "design": "Thiết kế",
+      "format": "Định dạng",
+      "transitions": "Chuyển tiếp",
+      "animations": "Hoạt ảnh",
+      "view": "Xem"
+    },
+    "formatLabels": {
+      "image": "Định dạng ảnh",
+      "shape": "Định dạng hình",
+      "line": "Định dạng hình",
+      "code": "Mã nguồn",
+      "chart": "Thiết kế biểu đồ",
+      "video": "Đa phương tiện",
+      "audio": "Đa phương tiện",
+      "table": "Thiết kế bảng",
+      "default": "Định dạng"
+    },
+    "actions": {
+      "ai": "AI",
+      "aiCopywriter": "Viết nội dung AI",
+      "aiSlideGenerator": "Tạo slide AI",
+      "translate": "Dịch thuật",
+      "share": "Chia sẻ",
+      "shareLink": "Liên kết chia sẻ",
+      "presentLive": "Trình chiếu trực tiếp",
+      "viewAnalytics": "Xem thống kê",
+      "present": "Trình chiếu",
+      "fromBeginning": "Từ đầu (F5)",
+      "fromCurrentSlide": "Từ slide hiện tại (Shift+F5)",
+      "menuSuffix": "Menu {{label}}"
+    }
+  },
+  "home": {
+    "searchPlaceholder": "Tìm kiếm bài thuyết trình...",
+    "clearSearch": "Xóa tìm kiếm",
+    "switchToLight": "Chuyển sang giao diện sáng",
+    "switchToDark": "Chuyển sang giao diện tối",
+    "settings": "Cài đặt",
+    "newPresentation": "Bài thuyết trình mới",
+    "new": "Tạo mới",
+    "sidebar": {
+      "all": "Tất cả bài thuyết trình",
+      "recent": "Gần đây",
+      "templatesHeading": "Mẫu",
+      "builtIn": "Có sẵn",
+      "myTemplates": "Mẫu của tôi",
+      "marketplace": "Kho mẫu",
+      "importHeading": "Nhập tệp",
+      "importPptx": "Nhập PPTX",
+      "importPdf": "Nhập PDF",
+      "importMarkdown": "Nhập Markdown",
+      "importProject": "Nhập dự án",
+      "explore": "Khám phá",
+      "trash": "Thùng rác"
+    }
+  }
+}
