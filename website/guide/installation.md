@@ -68,8 +68,8 @@ docker compose up -d --build
 
 The named volumes and their container paths are owned by [`docker-compose.yml`](https://github.com/xuan2261/NavSlidesEditor/blob/main/docker-compose.yml): `revealjs-data` stores `/app/server/data`; `revealjs-uploads` stores `/app/server/uploads`. These are Docker-managed volumes, not host `./presentations` or `./uploads` bind mounts.
 
-::: warning Container image advisory (`v1.19.0`)
-The official `v1.19.0` Docker image (built on `node:22.23.3-trixie-slim`) carries a `containerSecurityAdvisory.mode: "user-risk-accepted"` Trivy advisory disclosure under `release-target-policy-v5`. No container security-pass claim is made; keep deployments private and single-user self-hosted.
+::: warning Container image advisory (`v1.20.0`)
+The official `v1.20.0` Docker image (built on `node:22.23.3-trixie-slim`) carries a `containerSecurityAdvisory.mode: "user-risk-accepted"` Trivy advisory disclosure under `release-target-policy-v5`. No container security-pass claim is made; keep deployments private and single-user self-hosted.
 :::
 
 ---
@@ -80,15 +80,15 @@ The desktop app embeds Electron `44.11.5`, the built client, and the Express ser
 
 ### Download
 
-Go to the [Releases page](https://github.com/xuan2261/NavSlidesEditor/releases) and download the `v1.19.0` Windows build:
+Go to the [Releases page](https://github.com/xuan2261/NavSlidesEditor/releases) and download the `v1.20.0` Windows build:
 
 | Platform            | File                                | Notes                                                                    |
 | ------------------- | ----------------------------------- | ------------------------------------------------------------------------ |
-| Windows (installer) | `NavSlides Editor Setup 1.19.0.exe` | NSIS installer; installs to Program Files and adds a Start menu shortcut |
-| Windows (portable)  | `NavSlides Editor 1.19.0.exe`       | Portable executable; runs directly with no installation                  |
+| Windows (installer) | `NavSlides Editor Setup 1.20.0.exe` | NSIS installer; installs to Program Files and adds a Start menu shortcut |
+| Windows (portable)  | `NavSlides Editor 1.20.0.exe`       | Portable executable; runs directly with no installation                  |
 
 ::: warning Unsigned Windows executables (`authenticode-unsigned`)
-Authenticode signing is optional in release automation (`release-target-policy-v5`). When `WINDOWS_SIGNING_*` credentials are not configured, `v1.19.0` Windows artifacts ship in `authenticode-unsigned` mode and Windows SmartScreen / Defender will show an unknown-publisher warning. Verify SHA-256 checksums and GitHub Actions SLSA provenance with `gh attestation verify` before running.
+Authenticode signing is optional in release automation (`release-target-policy-v5`). When `WINDOWS_SIGNING_*` credentials are not configured, `v1.20.0` Windows artifacts ship in `authenticode-unsigned` mode and Windows SmartScreen / Defender will show an unknown-publisher warning. Verify SHA-256 checksums and GitHub Actions SLSA provenance with `gh attestation verify` before running.
 :::
 
 ::: tip Linux & macOS

@@ -8,7 +8,7 @@
 
 Trình soạn thảo bài trình chiếu WYSIWYG tự lưu trữ, xây dựng trên nền [reveal.js](https://revealjs.com/). Soạn thảo, trình chiếu và phát trực tiếp slide ngay trên trình duyệt — không tài khoản, không đám mây, không theo dõi. Đồng thời hỗ trợ đóng gói thành ứng dụng desktop độc lập qua Electron.
 
-Phiên bản package trong mã nguồn là **1.19.0**, do [package.json](package.json) quản lý. [runtime-versions.json](runtime-versions.json) quản lý riêng các phiên bản runtime và toolchain được khóa. Phiên bản package không tự chứng minh trạng thái qualification hay phát hành; xem artifact công bố tại [Releases](https://github.com/xuan2261/NavSlidesEditor/releases).
+Phiên bản package trong mã nguồn là **1.20.0**, do [package.json](package.json) quản lý. [runtime-versions.json](runtime-versions.json) quản lý riêng các phiên bản runtime và toolchain được khóa. Phiên bản package không tự chứng minh trạng thái qualification hay phát hành; xem artifact công bố tại [Releases](https://github.com/xuan2261/NavSlidesEditor/releases).
 
 <p align="center">
   <img src="website/public/img/editor-empty.png" alt="Không gian làm việc NavSlides Editor gồm ribbon, danh sách slide, canvas và bảng thuộc tính" width="100%">
@@ -41,7 +41,7 @@ Hầu hết công cụ làm slide đều phải đánh đổi quyền riêng tư
 
 Yêu cầu Docker 20.10+ và Docker Compose v2+.
 
-**Khuyến cáo rủi ro bảo mật container cho v1.19.0:** người vận hành đã chấp nhận các phát hiện Trivy mức HIGH/CRITICAL ở chế độ _khuyến cáo_ (`user-risk-accepted`) cho triển khai riêng, một người dùng. Đây không phải chứng nhận vượt qua quét bảo mật container. Trước khi triển khai, kiểm tra `container-trivy.json`, `container-sbom.spdx.json` và `container-supply-chain-receipt.json` đi kèm image; không công khai dịch vụ trực tiếp ra Internet.
+**Khuyến cáo rủi ro bảo mật container cho v1.20.0:** người vận hành đã chấp nhận các phát hiện Trivy mức HIGH/CRITICAL ở chế độ _khuyến cáo_ (`user-risk-accepted`) cho triển khai riêng, một người dùng. Đây không phải chứng nhận vượt qua quét bảo mật container. Trước khi triển khai, kiểm tra `container-trivy.json`, `container-sbom.spdx.json` và `container-supply-chain-receipt.json` đi kèm image; không công khai dịch vụ trực tiếp ra Internet.
 
 ```bash
 git clone https://github.com/xuan2261/NavSlidesEditor.git && cd NavSlidesEditor
@@ -59,9 +59,9 @@ ports:
 
 ### Ứng dụng Desktop (Electron)
 
-Theo chính sách phát hành `release-target-policy-v5` ([`config/release-target-policy.json`](config/release-target-policy.json)), sản phẩm công khai cho **`v1.19.0`** gồm image Docker build sẵn (kèm khuyến cáo bảo mật container ở chế độ `user-risk-accepted`) và bộ cài Windows NSIS cùng bản portable (`NavSlides Editor Setup 1.19.0.exe` và `NavSlides Editor 1.19.0.exe`) phát hành trên [Releases](https://github.com/xuan2261/NavSlidesEditor/releases). Ký số Authenticode trên Windows là **tùy chọn**: khi biến `WINDOWS_SIGNING_*` không được cấu hình, bản build phát hành ở chế độ `authenticode-unsigned` kèm thông báo công khai, đối chiếu SHA-256 và chứng thực SLSA provenance (`gh attestation verify`).
+Theo chính sách phát hành `release-target-policy-v5` ([`config/release-target-policy.json`](config/release-target-policy.json)), sản phẩm công khai cho **`v1.20.0`** gồm image Docker build sẵn (kèm khuyến cáo bảo mật container ở chế độ `user-risk-accepted`) và bộ cài Windows NSIS cùng bản portable (`NavSlides Editor Setup 1.20.0.exe` và `NavSlides Editor 1.20.0.exe`) phát hành trên [Releases](https://github.com/xuan2261/NavSlidesEditor/releases). Ký số Authenticode trên Windows là **tùy chọn**: khi biến `WINDOWS_SIGNING_*` không được cấu hình, bản build phát hành ở chế độ `authenticode-unsigned` kèm thông báo công khai, đối chiếu SHA-256 và chứng thực SLSA provenance (`gh attestation verify`).
 
-Các cổng kiểm chứng vật lý Windows OfficeCLI (`officecli-physical`) và Microsoft PowerPoint visual-oracle G5 (`fidelity-powerpoint`) **không được chọn** (`not-selected`) cho `v1.19.0`: nhập/xuất PPTX chỉ được kiểm chứng bởi bộ corpus importer tự động trên Linux và bộ kiểm thử trình duyệt, không tuyên bố tương thích pixel-perfect với PowerPoint. Xem chi tiết tại [hướng dẫn phát hành](docs/deployment-guide.md#release).
+Các cổng kiểm chứng vật lý Windows OfficeCLI (`officecli-physical`) và Microsoft PowerPoint visual-oracle G5 (`fidelity-powerpoint`) **không được chọn** (`not-selected`) cho `v1.20.0`: nhập/xuất PPTX chỉ được kiểm chứng bởi bộ corpus importer tự động trên Linux và bộ kiểm thử trình duyệt, không tuyên bố tương thích pixel-perfect với PowerPoint. Xem chi tiết tại [hướng dẫn phát hành](docs/deployment-guide.md#release).
 
 Gói desktop Linux và macOS vẫn là bản build từ mã nguồn tại máy (`not-selected` trong luồng phát hành tự động); bản Windows cũng có thể build cục bộ bằng Node.js `>=22.22.2`, `>=24.15.0` hoặc `>=26`:
 
@@ -76,8 +76,8 @@ npm run electron:dev           # chạy chế độ phát triển
 Cài đặt bản build cục bộ trên Linux (sau khi chạy `npm run electron:build:linux`):
 
 ```bash
-sudo dpkg -i dist-electron/navslides-editor_1.19.0_amd64.deb
-chmod +x dist-electron/NavSlides\ Editor-1.19.0.AppImage && ./dist-electron/NavSlides\ Editor-1.19.0.AppImage
+sudo dpkg -i dist-electron/navslides-editor_1.20.0_amd64.deb
+chmod +x dist-electron/NavSlides\ Editor-1.20.0.AppImage && ./dist-electron/NavSlides\ Editor-1.20.0.AppImage
 ```
 
 Dữ liệu desktop lưu tại `~/.config/NavSlides Editor/` trên Linux, `~/Library/Application Support/NavSlides Editor/` trên macOS và `%APPDATA%/NavSlides Editor/` trên Windows.
@@ -337,7 +337,7 @@ Các giá trị trong mã nguồn bên dưới theo [package.json](package.json)
 
 | Fact         | Value                        |
 | ------------ | ---------------------------- |
-| version      | 1.19.0                       |
+| version      | 1.20.0                       |
 | workspaces   | server,client,shared,website |
 | node.minimum | 22.22.2                      |
 | reveal       | 6.0.2                        |
@@ -390,7 +390,7 @@ Quy trình kiểm tra tiêu chuẩn:
    npm run test:load:ws
    ```
 
-(Cổng visual oracle với Microsoft PowerPoint `npm run test:pptx:oracle:*` ở trạng thái **không chọn** cho `v1.19.0` theo `release-target-policy-v5`.)
+(Cổng visual oracle với Microsoft PowerPoint `npm run test:pptx:oracle:*` ở trạng thái **không chọn** cho `v1.20.0` theo `release-target-policy-v5`.)
 
 ### Quy ước E2E
 

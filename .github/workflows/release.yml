@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing v1.19.0 or v1.19.0-rc.N tag
+        description: Existing v1.20.0 or v1.20.0-rc.N tag
         required: true
         type: string
       officecli_receipt_run_id:

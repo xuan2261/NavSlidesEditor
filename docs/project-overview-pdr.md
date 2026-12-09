@@ -5,8 +5,8 @@
 **NavSlides Editor** is a self-hostable, WYSIWYG presentation editor powered by
 reveal.js. Users build, edit, and present slides entirely in the browser - no
 account, no cloud, no tracking. Available as a web app (Docker / Node.js) and a
-standalone desktop app via Electron. Current release is **v1.19.0** (tag
-`v1.19.0` on `main`), with **v1.16.0**–**v1.18.0** retained as immutable prior
+standalone desktop app via Electron. Current release is **v1.20.0** (tag
+`v1.20.0` on `main`), with **v1.16.0**–**v1.19.0** retained as immutable prior
 published history.
 
 ## Problem Statement
