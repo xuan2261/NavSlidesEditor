@@ -14,12 +14,14 @@ import {
 import { Button } from './ui/Button'
 import { SlideNavigatorItem } from './slide-panel/slide-navigator-item'
 import { deriveNavigatorContext, deriveNavigatorView } from './slide-panel/slide-thumbnail-preview'
+import { useUiTranslation } from '../i18n/ui-locale'
 
 const menuClass =
   'flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-hover focus:bg-hover focus:outline-none disabled:opacity-45'
 const slideId = (slide, index) => slide?.id || `slide-${index}`
 
 export default function SlidePanel(props) {
+  const { t } = useUiTranslation()
   const {
     slides,
     currentIndex,
@@ -68,9 +70,14 @@ export default function SlidePanel(props) {
     const previous = previousViews.current[index]
     const view = deriveNavigatorView(slide, options, previous?.view, context)
     const children = (slide.children || []).map((child, childIndex) =>
-      deriveNavigatorView(child, options, previous?.children[childIndex], context))
-    if (previous?.view === view && children.length === previous.children.length &&
-        children.every((child, childIndex) => child === previous.children[childIndex])) return previous
+      deriveNavigatorView(child, options, previous?.children[childIndex], context)
+    )
+    if (
+      previous?.view === view &&
+      children.length === previous.children.length &&
+      children.every((child, childIndex) => child === previous.children[childIndex])
+    )
+      return previous
     return { view, children }
   })
   previousViews.current = navigatorViews
@@ -218,12 +225,12 @@ export default function SlidePanel(props) {
   return (
     <div className="slide-panel tour-step-slide-panel flex h-full w-[200px] flex-col border-r border-border bg-secondary">
       <div className="flex items-center justify-between border-b border-border bg-card px-4 py-3 text-sm font-semibold">
-        <span>Slides</span>
+        <span>{t('slidePanel.slides')}</span>
         <span aria-hidden="true" className="text-[11px] text-text-muted">
           {slides.length}
         </span>
       </div>
-      <nav aria-label="Slides" className="flex-1 overflow-y-auto p-2">
+      <nav aria-label={t('slidePanel.slides')} className="flex-1 overflow-y-auto p-2">
         <ul className="space-y-2">
           {slides.map((_, index) => (
             <SlideNavigatorItem
@@ -258,21 +265,21 @@ export default function SlidePanel(props) {
       </nav>
       {selectedIndices.length > 1 && (
         <div className="flex items-center gap-2 border-t p-2 text-xs">
-          <span>{selectedIndices.length} selected</span>
+          <span>{t('slidePanel.selectedCount', { count: selectedIndices.length })}</span>
           <Button
             variant="icon"
-            title="Duplicate all selected"
+            title={t('slidePanel.duplicateAll')}
             onClick={() =>
               onDuplicateSelected
                 ? onDuplicateSelected(selectedIndices)
                 : selectedIndices.forEach(onDuplicate)
             }
           >
-            <Copy size={12} /> Duplicate
+            <Copy size={12} /> {t('common.duplicate')}
           </Button>
           <Button
             variant="icon"
-            title="Delete all selected"
+            title={t('slidePanel.deleteAll')}
             disabled={slides.length === selectedIndices.length}
             onClick={() =>
               onDeleteSelected
@@ -280,17 +287,17 @@ export default function SlidePanel(props) {
                 : [...selectedIndices].reverse().forEach(onDelete)
             }
           >
-            <Trash2 size={12} /> Delete
+            <Trash2 size={12} /> {t('common.delete')}
           </Button>
         </div>
       )}
       <div className="mt-auto flex flex-col gap-2 border-t p-4">
         <Button variant="secondary" className="add-slide-btn w-full" onClick={onAdd}>
-          <Plus size={14} /> Add Slide
+          <Plus size={14} /> {t('slidePanel.addSlide')}
         </Button>
         {onAddFromTemplate && (
           <Button variant="secondary" onClick={onAddFromTemplate}>
-            <LayoutTemplate size={14} /> Insert Template
+            <LayoutTemplate size={14} /> {t('slidePanel.insertTemplate')}
           </Button>
         )}
       </div>
@@ -300,7 +307,7 @@ export default function SlidePanel(props) {
           <div
             ref={menuRef}
             role="menu"
-            aria-label="Slide actions"
+            aria-label={t('slidePanel.actionsLabel')}
             tabIndex={-1}
             className="absolute z-[9999] min-w-[180px] rounded-lg border bg-card py-1"
             onKeyDown={(event) => {
@@ -333,7 +340,7 @@ export default function SlidePanel(props) {
                 }
               }}
             >
-              <Copy size={14} /> Duplicate
+              <Copy size={14} /> {t('slidePanel.menu.duplicate')}
             </button>
             {ctxMenu.childIndex === undefined && (
               <>
@@ -346,7 +353,9 @@ export default function SlidePanel(props) {
                   }}
                 >
                   {slides[ctxMenu.index]?.locked ? <Unlock size={14} /> : <Lock size={14} />}{' '}
-                  {slides[ctxMenu.index]?.locked ? 'Unlock' : 'Lock'}
+                  {slides[ctxMenu.index]?.locked
+                    ? t('slidePanel.menu.unlock')
+                    : t('slidePanel.menu.lock')}
                 </button>
                 <button
                   role="menuitem"
@@ -356,8 +365,10 @@ export default function SlidePanel(props) {
                     closeMenu()
                   }}
                 >
-                  <Wand2 size={14} /> {slides[ctxMenu.index]?.autoAnimate ? 'Disable' : 'Enable'}{' '}
-                  Auto-Animate
+                  <Wand2 size={14} />{' '}
+                  {slides[ctxMenu.index]?.autoAnimate
+                    ? t('slidePanel.menu.disableAutoAnimate')
+                    : t('slidePanel.menu.enableAutoAnimate')}
                 </button>
                 <button
                   role="menuitem"
@@ -368,7 +379,7 @@ export default function SlidePanel(props) {
                     closeMenu()
                   }}
                 >
-                  <ArrowUp size={14} /> Move Up
+                  <ArrowUp size={14} /> {t('slidePanel.menu.moveUp')}
                 </button>
                 <button
                   role="menuitem"
@@ -379,7 +390,7 @@ export default function SlidePanel(props) {
                     closeMenu()
                   }}
                 >
-                  <ArrowDown size={14} /> Move Down
+                  <ArrowDown size={14} /> {t('slidePanel.menu.moveDown')}
                 </button>
                 {onAddVerticalSlide && (
                   <button
@@ -390,15 +401,15 @@ export default function SlidePanel(props) {
                       closeMenu()
                     }}
                   >
-                    <ArrowDownRight size={14} /> Add Vertical Slide
+                    <ArrowDownRight size={14} /> {t('slidePanel.menu.addVerticalSlide')}
                   </button>
                 )}
                 {layoutOptions.length > 0 && (
                   <>
                     <label className="px-3 py-2 text-xs text-text-muted">
-                      Layout
+                      {t('slidePanel.menu.layout')}
                       <select
-                        aria-label="Slide layout"
+                        aria-label={t('slidePanel.menu.slideLayout')}
                         className="mt-1 w-full rounded border border-border bg-secondary px-1 py-1 text-xs"
                         value={slides[ctxMenu.index]?.layoutId || ''}
                         onChange={(event) => {
@@ -407,7 +418,7 @@ export default function SlidePanel(props) {
                           closeMenu()
                         }}
                       >
-                        <option value="">No linked layout</option>
+                        <option value="">{t('slidePanel.menu.noLinkedLayout')}</option>
                         {layoutOptions.map((layout) => (
                           <option key={layout.id} value={layout.id}>
                             {layout.name}
@@ -424,7 +435,7 @@ export default function SlidePanel(props) {
                         closeMenu()
                       }}
                     >
-                      <LayoutTemplate size={14} /> Apply layout
+                      <LayoutTemplate size={14} /> {t('slidePanel.menu.applyLayout')}
                     </button>
                     {slides[ctxMenu.index]?.layoutId && (
                       <button
@@ -435,7 +446,7 @@ export default function SlidePanel(props) {
                           closeMenu()
                         }}
                       >
-                        <LayoutTemplate size={14} /> Detach layout
+                        <LayoutTemplate size={14} /> {t('slidePanel.menu.detachLayout')}
                       </button>
                     )}
                   </>
@@ -449,7 +460,7 @@ export default function SlidePanel(props) {
                     closeMenu()
                   }}
                 >
-                  <Trash2 size={14} /> Delete
+                  <Trash2 size={14} /> {t('slidePanel.menu.delete')}
                 </button>
               </>
             )}

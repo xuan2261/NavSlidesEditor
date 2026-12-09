@@ -9,6 +9,7 @@ import TransitionsTabContent from './transitions-tab-content'
 import AnimationsTabContent from './ribbon-element-animation-effect-controls-tab-content'
 import ViewTabContent from './ribbon-view-mode-controls-content'
 import { RibbonDensityProvider } from './ribbon-density-context'
+import { useUiTranslation } from '../../i18n/ui-locale'
 
 const TAB_PANELS = {
   home: HomeTabContent,
@@ -21,6 +22,7 @@ const TAB_PANELS = {
 }
 
 export default function RibbonPanel(props) {
+  const { t } = useUiTranslation()
   const activeTab = useUIStore((s) => s.activeTab)
   const setActiveTab = useUIStore((s) => s.setActiveTab)
   const formatContext = useUIStore((s) => s.formatContext)
@@ -51,7 +53,7 @@ export default function RibbonPanel(props) {
           >
             {props.isMaster && id === 'transitions' ? (
               <p className="px-4 text-xs text-text-secondary">
-                Exit master editing to change slide transitions.
+                {t('ribbon.transitions.masterBlocked')}
               </p>
             ) : (
               <Content

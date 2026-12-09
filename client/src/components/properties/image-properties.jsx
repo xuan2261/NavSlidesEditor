@@ -6,6 +6,8 @@ import MixedValueNotice from './mixed-value-notice'
 import FocusedAuthoringTextInput from './focused-authoring-text-input'
 import NativePictureProperties from './native-picture-properties'
 import { semanticInstance, semanticDefinition } from 'revealjs-shared/src/pptx-semantic-records.js'
+import { useUiTranslation } from '../../i18n/ui-locale'
+import { getLocalizedObjectFitLabel } from '../../i18n/catalog-labels'
 
 const IMAGE_VISUAL_DEFAULTS = {
   src: '',
@@ -24,13 +26,13 @@ const IMAGE_VISUAL_DEFAULTS = {
 }
 
 const IMAGE_RANGES = [
-  ['Brightness', 'filterBrightness', 'brightness', 200, '%'],
-  ['Contrast', 'filterContrast', 'contrast', 200, '%'],
-  ['Grayscale', 'filterGrayscale', 'grayscale', 100, '%'],
-  ['Saturation', 'filterSaturate', 'saturation', 200, '%'],
-  ['Sepia', 'filterSepia', 'sepia', 100, '%'],
-  ['Blur', 'filterBlur', 'blur', 20, 'px'],
-  ['Round Corners', 'borderRadius', 'border-radius', 100, 'px'],
+  ['brightness', 'filterBrightness', 'brightness', 200, '%'],
+  ['contrast', 'filterContrast', 'contrast', 200, '%'],
+  ['grayscale', 'filterGrayscale', 'grayscale', 100, '%'],
+  ['saturation', 'filterSaturate', 'saturation', 200, '%'],
+  ['sepia', 'filterSepia', 'sepia', 100, '%'],
+  ['blur', 'filterBlur', 'blur', 20, 'px'],
+  ['roundCorners', 'borderRadius', 'border-radius', 100, 'px'],
 ]
 /** Image source, appearance, accessibility and citation authoring. */
 
@@ -42,9 +44,11 @@ export default function ImageProperties({
   pptxSemantic,
   slideLocked = false,
 }) {
+  const { t } = useUiTranslation()
   const mixedId = useId()
   const instance = semanticInstance(pptxSemantic, element.pptxInstanceId)
-  const nativePicture = semanticDefinition(pptxSemantic, instance?.definitionId)?.content?.pictureDocument
+  const nativePicture = semanticDefinition(pptxSemantic, instance?.definitionId)?.content
+    ?.pictureDocument
   const effectiveImages = elements
     .filter((candidate) => candidate.type === 'image')
     .map((candidate) => ({
@@ -67,7 +71,7 @@ export default function ImageProperties({
   const mixedNotice = (key, label) =>
     locked && mixed[key]?.isMixed ? (
       <span id={`${mixedId}-${key}`} className="text-[11px] text-text-muted">
-        Multiple values
+        {t('common.multipleValues')}
       </span>
     ) : (
       <MixedValueNotice
@@ -81,137 +85,173 @@ export default function ImageProperties({
   return (
     <fieldset disabled={locked} className="mb-2.5 min-w-0">
       {nativePicture ? (
-        <NativePictureProperties key={instance.id} element={element} document={pptxSemantic}
-          slideLocked={slideLocked || selectedElementIds.length > 1} onUpdate={onUpdate} />
-      ) : <>
-      <div className="text-[11px] text-text-muted mb-1">Image source URL</div>
-      <FocusedAuthoringTextInput
-        key={`${element.id}-source`}
-        data-testid="prop-image-source-url"
-        aria-label="Image source URL"
-        disabled={locked}
-        data-mixed={mixed.src?.isMixed ? 'true' : undefined}
-        aria-describedby={mixedDescription('src')}
-        value={mixed.src?.isMixed ? '' : visualValue('src')}
-        placeholder={mixed.src?.isMixed ? 'Multiple values' : 'https://… or /uploads/…'}
-        className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs mb-2"
-        onChange={(event) => onUpdate({ src: event.target.value })}
-      />
-      {mixedNotice('src', 'image source URL')}
-      <div className="grid grid-cols-2 gap-2 mb-2.5">
-        {[
-          ['flipH', 'horizontal'],
-          ['flipV', 'vertical'],
-        ].map(([key, direction]) => (
-          <div key={key}>
-            <label className="flex items-center gap-1.5 text-xs text-text-secondary">
+        <NativePictureProperties
+          key={instance.id}
+          element={element}
+          document={pptxSemantic}
+          slideLocked={slideLocked || selectedElementIds.length > 1}
+          onUpdate={onUpdate}
+        />
+      ) : (
+        <>
+          <div className="text-[11px] text-text-muted mb-1">{t('properties.image.sourceUrl')}</div>
+          <FocusedAuthoringTextInput
+            key={`${element.id}-source`}
+            data-testid="prop-image-source-url"
+            aria-label={t('properties.image.sourceUrl')}
+            disabled={locked}
+            data-mixed={mixed.src?.isMixed ? 'true' : undefined}
+            aria-describedby={mixedDescription('src')}
+            value={mixed.src?.isMixed ? '' : visualValue('src')}
+            placeholder={
+              mixed.src?.isMixed
+                ? t('common.multipleValues')
+                : t('properties.image.sourcePlaceholder')
+            }
+            className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs mb-2"
+            onChange={(event) => onUpdate({ src: event.target.value })}
+          />
+          {mixedNotice('src', t('properties.image.sourceNotice'))}
+          <div className="grid grid-cols-2 gap-2 mb-2.5">
+            {[
+              ['flipH', 'horizontal'],
+              ['flipV', 'vertical'],
+            ].map(([key, direction]) => (
+              <div key={key}>
+                <label className="flex items-center gap-1.5 text-xs text-text-secondary">
+                  <input
+                    type="checkbox"
+                    data-testid={`prop-image-flip-${direction}`}
+                    aria-label={
+                      direction === 'horizontal'
+                        ? t('properties.image.flipHorizontalAria')
+                        : t('properties.image.flipVerticalAria')
+                    }
+                    disabled={locked}
+                    aria-describedby={mixedDescription(key)}
+                    data-mixed={mixed[key]?.isMixed ? 'true' : undefined}
+                    checked={visualValue(key)}
+                    ref={(control) => {
+                      if (control) control.indeterminate = mixed[key]?.isMixed === true
+                    }}
+                    onChange={(event) => onUpdate({ [key]: event.target.checked })}
+                  />
+                  {direction === 'horizontal'
+                    ? t('properties.image.flipHorizontal')
+                    : t('properties.image.flipVertical')}
+                </label>
+                {mixedNotice(
+                  key,
+                  direction === 'horizontal'
+                    ? t('properties.image.flipHorizontalNotice')
+                    : t('properties.image.flipVerticalNotice')
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="text-[11px] text-text-muted mb-1">{t('properties.image.objectFit')}</div>
+          <Select
+            data-testid="prop-image-object-fit"
+            aria-label={t('properties.image.objectFitAria')}
+            disabled={locked}
+            className="w-full bg-card border border-border text-text-primary px-1.5 py-1 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted mb-2.5"
+            value={mixed.objectFit?.isMixed ? '' : visualValue('objectFit')}
+            aria-describedby={mixedDescription('objectFit')}
+            onChange={(e) => onUpdate({ objectFit: e.target.value })}
+          >
+            {mixed.objectFit?.isMixed && (
+              <option value="" disabled>
+                {t('common.multipleValues')}
+              </option>
+            )}
+            {['contain', 'cover', 'fill', 'none'].map((v) => (
+              <option key={v} value={v}>
+                {getLocalizedObjectFitLabel(v, v, t)}
+              </option>
+            ))}
+          </Select>
+          {mixedNotice('objectFit', t('properties.image.objectFitNotice'))}
+          {IMAGE_RANGES.map(([i18nKey, key, testId, max, unit]) => (
+            <div key={key} className="mb-2.5">
+              <div className="text-[11px] text-text-muted mb-0.5">
+                {t(`properties.image.ranges.${i18nKey}`)}:{' '}
+                {mixed[key]?.isMixed ? t('common.multipleValues') : `${visualValue(key)}${unit}`}
+              </div>
               <input
-                type="checkbox"
-                data-testid={`prop-image-flip-${direction}`}
-                aria-label={`Image ${direction} flip`}
+                data-testid={`prop-image-${testId}`}
+                aria-label={t('properties.image.rangeAria', {
+                  metric: t(`properties.image.metricAria.${i18nKey}`),
+                })}
                 disabled={locked}
                 aria-describedby={mixedDescription(key)}
+                aria-valuetext={mixed[key]?.isMixed ? t('common.multipleValues') : undefined}
                 data-mixed={mixed[key]?.isMixed ? 'true' : undefined}
-                checked={visualValue(key)}
-                ref={(control) => {
-                  if (control) control.indeterminate = mixed[key]?.isMixed === true
+                type="range"
+                className="w-full accent-accent"
+                min="0"
+                max={max}
+                value={visualValue(key)}
+                onChange={(e) => {
+                  const value = clampNumber(e.target.value, 0, max, null)
+                  if (value !== null) onUpdate({ [key]: value })
                 }}
-                onChange={(event) => onUpdate({ [key]: event.target.checked })}
               />
-              {direction === 'horizontal' ? 'Horizontal flip' : 'Vertical flip'}
-            </label>
-            {mixedNotice(key, `image ${direction} flip`)}
+              {mixedNotice(
+                key,
+                t('properties.image.rangeNotice', {
+                  metric: t(`properties.image.metricNotice.${i18nKey}`),
+                })
+              )}
+            </div>
+          ))}
+          <div className="grid grid-cols-2 gap-2 border-t border-border pt-2 mt-1 mb-2.5">
+            <div>
+              <div className="text-[11px] text-text-muted mb-1">
+                {t('properties.image.borderWidth')}
+              </div>
+              <Input
+                data-testid="prop-image-border-width"
+                aria-label={t('properties.image.borderWidthAria')}
+                className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent"
+                type="number"
+                min="0"
+                max="20"
+                step="0.5"
+                value={mixed.borderWidth?.isMixed ? '' : visualValue('borderWidth')}
+                placeholder={mixed.borderWidth?.isMixed ? t('common.multipleValues') : undefined}
+                aria-describedby={mixedDescription('borderWidth')}
+                onChange={(e) => {
+                  const value = clampNumber(e.target.value, 0, 20, null)
+                  if (value === null) return
+                  onUpdate({ borderWidth: value })
+                }}
+              />
+              {mixedNotice('borderWidth', t('properties.image.borderWidthNotice'))}
+            </div>
+            <div>
+              <div className="text-[11px] text-text-muted mb-1">
+                {t('properties.image.borderColor')}
+              </div>
+              <ColorPicker
+                data-testid="prop-image-border-color"
+                aria-label={t('properties.image.borderColorAria')}
+                aria-describedby={mixedDescription('borderColor')}
+                value={element.borderColor || '#000000'}
+                onChange={(e) => onUpdate({ borderColor: e.target.value })}
+                className="w-full h-7 border border-border rounded cursor-pointer"
+              />
+              {mixedNotice('borderColor', t('properties.image.borderColorNotice'))}
+            </div>
           </div>
-        ))}
-      </div>
-      <div className="text-[11px] text-text-muted mb-1">Object Fit</div>
-      <Select
-        data-testid="prop-image-object-fit"
-        aria-label="Image object fit"
-        disabled={locked}
-        className="w-full bg-card border border-border text-text-primary px-1.5 py-1 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted mb-2.5"
-        value={mixed.objectFit?.isMixed ? '' : visualValue('objectFit')}
-        aria-describedby={mixedDescription('objectFit')}
-        onChange={(e) => onUpdate({ objectFit: e.target.value })}
-      >
-        {mixed.objectFit?.isMixed && (
-          <option value="" disabled>
-            Multiple values
-          </option>
-        )}
-        {['contain', 'cover', 'fill', 'none'].map((v) => (
-          <option key={v} value={v}>
-            {v}
-          </option>
-        ))}
-      </Select>
-      {mixedNotice('objectFit', 'image object fit')}
-      {IMAGE_RANGES.map(([label, key, testId, max, unit]) => (
-        <div key={key} className="mb-2.5">
-          <div className="text-[11px] text-text-muted mb-0.5">
-            {label}: {mixed[key]?.isMixed ? 'Multiple values' : `${visualValue(key)}${unit}`}
-          </div>
-          <input
-            data-testid={`prop-image-${testId}`}
-            aria-label={`Image ${key === 'borderRadius' ? 'corner radius' : label.toLowerCase()}`}
-            disabled={locked}
-            aria-describedby={mixedDescription(key)}
-            aria-valuetext={mixed[key]?.isMixed ? 'Multiple values' : undefined}
-            data-mixed={mixed[key]?.isMixed ? 'true' : undefined}
-            type="range"
-            className="w-full accent-accent"
-            min="0"
-            max={max}
-            value={visualValue(key)}
-            onChange={(e) => {
-              const value = clampNumber(e.target.value, 0, max, null)
-              if (value !== null) onUpdate({ [key]: value })
-            }}
-          />
-          {mixedNotice(key, `image ${label.toLowerCase()}`)}
-        </div>
-      ))}
-      <div className="grid grid-cols-2 gap-2 border-t border-border pt-2 mt-1 mb-2.5">
-        <div>
-          <div className="text-[11px] text-text-muted mb-1">Border Width</div>
-          <Input
-            data-testid="prop-image-border-width"
-            aria-label="Image border width"
-            className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent"
-            type="number"
-            min="0"
-            max="20"
-            step="0.5"
-            value={mixed.borderWidth?.isMixed ? '' : visualValue('borderWidth')}
-            placeholder={mixed.borderWidth?.isMixed ? 'Multiple values' : undefined}
-            aria-describedby={mixedDescription('borderWidth')}
-            onChange={(e) => {
-              const value = clampNumber(e.target.value, 0, 20, null)
-              if (value === null) return
-              onUpdate({ borderWidth: value })
-            }}
-          />
-          {mixedNotice('borderWidth', 'image border width')}
-        </div>
-        <div>
-          <div className="text-[11px] text-text-muted mb-1">Border Color</div>
-          <ColorPicker
-            data-testid="prop-image-border-color"
-            aria-label="Image border color"
-            aria-describedby={mixedDescription('borderColor')}
-            value={element.borderColor || '#000000'}
-            onChange={(e) => onUpdate({ borderColor: e.target.value })}
-            className="w-full h-7 border border-border rounded cursor-pointer"
-          />
-          {mixedNotice('borderColor', 'image border color')}
-        </div>
-      </div>
-      </>}
+        </>
+      )}
       <div className="border-t border-border pt-2 mt-1 mb-2.5">
-        <div className="text-[11px] text-text-muted mb-1.5 font-medium">Accessibility</div>
+        <div className="text-[11px] text-text-muted mb-1.5 font-medium">
+          {t('properties.image.accessibility')}
+        </div>
         <label className="flex items-center gap-1.5 mb-2 cursor-pointer">
           <input
-            aria-label="Decorative image"
+            aria-label={t('properties.image.decorative')}
             data-mixed={mixed.decorative?.isMixed ? 'true' : undefined}
             type="checkbox"
             checked={element.decorative === true}
@@ -224,45 +264,51 @@ export default function ImageProperties({
             }
             className="accent-accent"
           />
-          <span className="text-xs text-text-secondary">Decorative image</span>
+          <span className="text-xs text-text-secondary">{t('properties.image.decorative')}</span>
         </label>
-        <div className="text-[11px] text-text-muted mb-1">Alternative text</div>
+        <div className="text-[11px] text-text-muted mb-1">{t('properties.image.altText')}</div>
         <Input
-          aria-label="Image alternative text"
+          aria-label={t('properties.image.altTextAria')}
           data-mixed={mixed.alt?.isMixed ? 'true' : undefined}
           disabled={locked || element.decorative === true}
           className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs mb-2"
           value={mixed.alt?.isMixed ? '' : element.alt || ''}
-          placeholder={mixed.alt?.isMixed ? '—' : 'Describe the image'}
+          placeholder={mixed.alt?.isMixed ? '—' : t('properties.image.altTextPlaceholder')}
           onChange={(event) => onUpdate({ alt: event.target.value })}
         />
-        <div className="text-[11px] text-text-muted mb-1">Long description</div>
+        <div className="text-[11px] text-text-muted mb-1">
+          {t('properties.image.longDescription')}
+        </div>
         <textarea
-          aria-label="Image long description"
+          aria-label={t('properties.image.longDescriptionAria')}
           data-mixed={mixed.longDescription?.isMixed ? 'true' : undefined}
           disabled={locked || element.decorative === true}
           className="w-full min-h-[56px] bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs resize-y"
           value={mixed.longDescription?.isMixed ? '' : element.longDescription || ''}
-          placeholder={mixed.longDescription?.isMixed ? '—' : 'Optional detailed description'}
+          placeholder={
+            mixed.longDescription?.isMixed ? '—' : t('properties.image.longDescriptionPlaceholder')
+          }
           onChange={(event) => onUpdate({ longDescription: event.target.value })}
         />
       </div>
       <div className="border-t border-border pt-2 mt-1">
-        <div className="text-[11px] text-text-muted mb-1.5 font-medium">Citation</div>
-        <div className="text-[11px] text-text-muted mb-1">Citation Text</div>
+        <div className="text-[11px] text-text-muted mb-1.5 font-medium">
+          {t('properties.image.citation')}
+        </div>
+        <div className="text-[11px] text-text-muted mb-1">{t('properties.image.citationText')}</div>
         <Input
           data-testid="prop-image-citation-text"
-          aria-label="Image citation text"
+          aria-label={t('properties.image.citationTextAria')}
           className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted mb-2"
           type="text"
           value={element.citationText || ''}
           onChange={(e) => onUpdate({ citationText: e.target.value || null })}
-          placeholder="Photo credit or source"
+          placeholder={t('properties.image.citationTextPlaceholder')}
         />
-        <div className="text-[11px] text-text-muted mb-1">Citation Link</div>
+        <div className="text-[11px] text-text-muted mb-1">{t('properties.image.citationLink')}</div>
         <Input
           data-testid="prop-image-citation-link"
-          aria-label="Image citation link"
+          aria-label={t('properties.image.citationLinkAria')}
           className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted mb-2"
           type="text"
           value={element.citationLink || ''}
@@ -271,27 +317,31 @@ export default function ImageProperties({
         />
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <div className="text-[11px] text-text-muted mb-1">Citation Color</div>
+            <div className="text-[11px] text-text-muted mb-1">
+              {t('properties.image.citationColor')}
+            </div>
             <ColorPicker
               data-testid="prop-image-citation-color"
-              aria-label="Image citation color"
+              aria-label={t('properties.image.citationColorAria')}
               value={element.citationColor || '#808080'}
               onChange={(e) => onUpdate({ citationColor: e.target.value })}
               className="w-full h-7 border border-border rounded cursor-pointer"
             />
           </div>
           <div>
-            <div className="text-[11px] text-text-muted mb-1">Alignment</div>
+            <div className="text-[11px] text-text-muted mb-1">
+              {t('properties.image.alignment')}
+            </div>
             <Select
               data-testid="prop-image-citation-align"
-              aria-label="Image citation alignment"
+              aria-label={t('properties.image.alignmentAria')}
               className="w-full bg-card border border-border text-text-primary px-1.5 py-1 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent"
               value={element.citationAlign || 'left'}
               onChange={(e) => onUpdate({ citationAlign: e.target.value })}
             >
               {['left', 'center', 'right'].map((v) => (
                 <option key={v} value={v}>
-                  {v}
+                  {t(`common.${v}`)}
                 </option>
               ))}
             </Select>

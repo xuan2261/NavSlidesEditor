@@ -1,7 +1,19 @@
 import { useRef, useState, useMemo } from 'react'
 import {
-  Palette, MonitorSmartphone, PanelBottom, Hash, Timer, Upload, Grid3x3,
-  Repeat, Menu, Monitor, Square, MonitorPlay, MonitorSpeaker, Layers,
+  Palette,
+  MonitorSmartphone,
+  PanelBottom,
+  Hash,
+  Timer,
+  Upload,
+  Grid3x3,
+  Repeat,
+  Menu,
+  Monitor,
+  Square,
+  MonitorPlay,
+  MonitorSpeaker,
+  Layers,
 } from 'lucide-react'
 import * as shared from 'revealjs-shared'
 import RibbonSection from './ribbon-section'
@@ -9,6 +21,8 @@ import RibbonTabContentRow from './ribbon-tab-content-row'
 import { Button } from '../ui'
 import RibbonFloatingOverlay from './ribbon-floating-overlay'
 import { handleRibbonKeyboardActivation } from './ribbon-keyboard-activation'
+import { useUiTranslation } from '../../i18n/ui-locale'
+import { getLocalizedFxLabel, getLocalizedThemeCategoryLabel } from '../../i18n/catalog-labels'
 
 const {
   BG_COLORS = [],
@@ -19,7 +33,6 @@ const {
   listFx,
 } = shared
 const FX_LIST = typeof listFx === 'function' ? listFx() : []
-
 
 const SIZE_PRESETS = [
   { label: '16:9', w: 960, h: 540, icon: Monitor },
@@ -35,16 +48,19 @@ function clearSlideThemeOverrides(slide) {
   }
 }
 
-
 function ThemeSwatch({ preset, active, onSelect }) {
+  const { t } = useUiTranslation()
   const c = preset.tokens.colors
   return (
     <button
       title={preset.label}
-      aria-label={`Apply theme ${preset.label}`}
+      aria-label={t('ribbon.design.themeGallery.applyTheme', { label: preset.label })}
       className={`flex items-center gap-1.5 rounded px-1.5 py-1 text-left cursor-pointer transition-colors w-full
         ${active ? 'bg-primary text-primary-foreground' : 'hover:bg-secondary text-text-primary'}`}
-      onMouseDown={(e) => { e.preventDefault(); onSelect(preset) }}
+      onMouseDown={(e) => {
+        e.preventDefault()
+        onSelect(preset)
+      }}
       onKeyDown={(e) => handleRibbonKeyboardActivation(e, () => onSelect(preset))}
     >
       <span
@@ -58,7 +74,17 @@ function ThemeSwatch({ preset, active, onSelect }) {
   )
 }
 
-function ThemeGallery({ open, anchorRef, current, currentTokens, onSelect, onSelectPreset, onApplyToAll, onClose }) {
+function ThemeGallery({
+  open,
+  anchorRef,
+  current,
+  currentTokens,
+  onSelect,
+  onSelectPreset,
+  onApplyToAll,
+  onClose,
+}) {
+  const { t } = useUiTranslation()
   const grouped = useMemo(() => {
     const byCat = {}
     for (const p of THEME_PRESETS) {
@@ -78,44 +104,58 @@ function ThemeGallery({ open, anchorRef, current, currentTokens, onSelect, onSel
       className="bg-card border border-border rounded-lg p-2 shadow-xl w-[320px] max-h-[460px] overflow-y-auto"
     >
       <div className="flex items-center justify-between mb-1.5">
-        <div className="text-[10px] font-semibold text-text-primary">Theme Presets</div>
+        <div className="text-[10px] font-semibold text-text-primary">
+          {t('ribbon.design.themeGallery.title')}
+        </div>
         <button
           className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-text-secondary hover:bg-secondary hover:text-text-primary cursor-pointer"
-          title="Apply the current theme to every slide (clears per-slide overrides)"
-          aria-label="Apply theme to all slides"
-          onMouseDown={(e) => { e.preventDefault(); onApplyToAll() }}
+          title={t('ribbon.design.themeGallery.applyToAllTitle')}
+          aria-label={t('ribbon.design.themeGallery.applyToAllAria')}
+          onMouseDown={(e) => {
+            e.preventDefault()
+            onApplyToAll()
+          }}
           onKeyDown={(e) => handleRibbonKeyboardActivation(e, onApplyToAll)}
         >
-          <Layers size={11} /> Apply to all
+          <Layers size={11} /> {t('ribbon.design.themeGallery.applyToAll')}
         </button>
       </div>
-      {Object.keys(grouped).sort().map((cat) => (
-        <div key={cat} className="mb-1.5">
-          <div className="text-[9px] uppercase tracking-wide text-text-muted mb-0.5 px-0.5">{cat}</div>
-          <div className="grid grid-cols-2 gap-0.5">
-            {grouped[cat].map((p) => (
-              <ThemeSwatch
-                key={p.id}
-                preset={p}
-                active={activeAccent != null && p.tokens.colors.accent === activeAccent}
-                onSelect={onSelectPreset}
-              />
-            ))}
+      {Object.keys(grouped)
+        .sort()
+        .map((cat) => (
+          <div key={cat} className="mb-1.5">
+            <div className="text-[9px] uppercase tracking-wide text-text-muted mb-0.5 px-0.5">
+              {getLocalizedThemeCategoryLabel(cat, t)}
+            </div>
+            <div className="grid grid-cols-2 gap-0.5">
+              {grouped[cat].map((p) => (
+                <ThemeSwatch
+                  key={p.id}
+                  preset={p}
+                  active={activeAccent != null && p.tokens.colors.accent === activeAccent}
+                  onSelect={onSelectPreset}
+                />
+              ))}
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
       <div className="mt-1 border-t border-border pt-1.5">
-        <div className="text-[9px] uppercase tracking-wide text-text-muted mb-0.5 px-0.5">Base reveal theme</div>
+        <div className="text-[9px] uppercase tracking-wide text-text-muted mb-0.5 px-0.5">
+          {t('ribbon.design.themeGallery.baseRevealTheme')}
+        </div>
         <div className="grid grid-cols-3 gap-1">
-          {SUPPORTED_REVEAL_THEMES.map((t) => (
+          {SUPPORTED_REVEAL_THEMES.map((revealTheme) => (
             <button
-              key={t}
+              key={revealTheme}
               className={`px-1.5 py-1 rounded text-[10px] capitalize cursor-pointer transition-colors
-                ${current === t ? 'bg-primary text-primary-foreground' : 'hover:bg-secondary text-text-primary'}`}
-              onMouseDown={(e) => { e.preventDefault(); onSelect(t) }}
-              onKeyDown={(e) => handleRibbonKeyboardActivation(e, () => onSelect(t))}
+                ${current === revealTheme ? 'bg-primary text-primary-foreground' : 'hover:bg-secondary text-text-primary'}`}
+              onMouseDown={(e) => {
+                e.preventDefault()
+                onSelect(revealTheme)
+              }}
+              onKeyDown={(e) => handleRibbonKeyboardActivation(e, () => onSelect(revealTheme))}
             >
-              {t}
+              {revealTheme}
             </button>
           ))}
         </div>
@@ -125,15 +165,23 @@ function ThemeGallery({ open, anchorRef, current, currentTokens, onSelect, onSel
 }
 
 function BackgroundControls({ open, anchorRef, slide, onUpdateSlide, onClose }) {
+  const { t } = useUiTranslation()
   const bg = slide?.background || { type: 'color', color: '#1e1e2e' }
   const bgType = bg.type || 'color'
 
   const setBgType = (type) => onUpdateSlide({ background: { ...bg, type } })
   const setBgColor = (color) => onUpdateSlide({ background: { ...bg, type: 'color', color } })
-  const setBgGradient = (gradient) => onUpdateSlide({ background: { ...bg, type: 'gradient', gradient } })
+  const setBgGradient = (gradient) =>
+    onUpdateSlide({ background: { ...bg, type: 'gradient', gradient } })
   const setBgImage = (image) => onUpdateSlide({ background: { ...bg, type: 'image', image } })
   const setBgFx = (fxUpdates) =>
-    onUpdateSlide({ background: { ...bg, type: 'fx', fx: { name: 'gradient-blob', ...(bg.fx || {}), ...fxUpdates } } })
+    onUpdateSlide({
+      background: {
+        ...bg,
+        type: 'fx',
+        fx: { name: 'gradient-blob', ...(bg.fx || {}), ...fxUpdates },
+      },
+    })
 
   const uploadBgImage = (file) => {
     if (!file) return
@@ -153,17 +201,22 @@ function BackgroundControls({ open, anchorRef, slide, onUpdateSlide, onClose }) 
       dataRibbonPopup="background-controls"
       className="bg-card border border-border rounded-lg p-2 shadow-xl w-[200px]"
     >
-      <div className="text-[10px] font-semibold text-text-primary mb-1.5">Slide Background</div>
+      <div className="text-[10px] font-semibold text-text-primary mb-1.5">
+        {t('ribbon.design.backgroundControls.heading')}
+      </div>
       <div className="flex gap-1 mb-2 flex-wrap">
         {['color', 'gradient', 'image', 'fx', 'none'].map((type) => (
           <button
             key={type}
             className={`px-1.5 py-0.5 rounded text-[10px] capitalize cursor-pointer transition-colors
               ${bgType === type ? 'bg-primary text-primary-foreground' : 'bg-secondary text-text-primary hover:bg-border'}`}
-            onMouseDown={(e) => { e.preventDefault(); setBgType(type) }}
+            onMouseDown={(e) => {
+              e.preventDefault()
+              setBgType(type)
+            }}
             onKeyDown={(e) => handleRibbonKeyboardActivation(e, () => setBgType(type))}
           >
-            {type}
+            {t(`ribbon.design.backgroundControls.types.${type}`)}
           </button>
         ))}
       </div>
@@ -174,11 +227,14 @@ function BackgroundControls({ open, anchorRef, slide, onUpdateSlide, onClose }) 
               key={color}
               role="button"
               tabIndex={0}
-              aria-label={`Background ${color}`}
+              aria-label={t('ribbon.design.backgroundControls.bgColorAria', { color })}
               className={`w-full aspect-square rounded cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus
                 ${bg.color === color ? 'border-2 border-white' : 'border border-border'}`}
               style={{ backgroundColor: color }}
-              onMouseDown={(e) => { e.preventDefault(); setBgColor(color) }}
+              onMouseDown={(e) => {
+                e.preventDefault()
+                setBgColor(color)
+              }}
               onKeyDown={(e) => handleRibbonKeyboardActivation(e, () => setBgColor(color))}
             />
           ))}
@@ -191,18 +247,23 @@ function BackgroundControls({ open, anchorRef, slide, onUpdateSlide, onClose }) 
               key={i}
               role="button"
               tabIndex={0}
-              aria-label={`Gradient ${i + 1}`}
+              aria-label={t('ribbon.design.backgroundControls.gradientAria', { index: i + 1 })}
               className={`w-full aspect-square rounded cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus
                 ${bg.gradient === preset ? 'border-2 border-white' : 'border border-border'}`}
               style={{ background: preset }}
-              onMouseDown={(e) => { e.preventDefault(); setBgGradient(preset) }}
+              onMouseDown={(e) => {
+                e.preventDefault()
+                setBgGradient(preset)
+              }}
               onKeyDown={(e) => handleRibbonKeyboardActivation(e, () => setBgGradient(preset))}
             />
           ))}
         </div>
       )}
       {bgType === 'none' && (
-        <p className="text-[10px] text-text-muted">No background (uses theme default)</p>
+        <p className="text-[10px] text-text-muted">
+          {t('ribbon.design.backgroundControls.noBackground')}
+        </p>
       )}
       {bgType === 'fx' && (
         <div className="space-y-2">
@@ -211,25 +272,27 @@ function BackgroundControls({ open, anchorRef, slide, onUpdateSlide, onClose }) 
             value={bg.fx?.name || 'gradient-blob'}
             onMouseDown={(e) => e.stopPropagation()}
             onChange={(e) => setBgFx({ name: e.target.value })}
-            aria-label="Animated background effect"
+            aria-label={t('ribbon.design.backgroundControls.fxAria')}
           >
             {FX_LIST.map((m) => (
-              <option key={m.name} value={m.name}>{m.label}</option>
+              <option key={m.name} value={m.name}>
+                {getLocalizedFxLabel(m.name, m.label, t)}
+              </option>
             ))}
           </select>
           <label className="flex items-center gap-2 text-[10px] text-text-secondary">
-            Print fallback
+            {t('ribbon.design.backgroundControls.printFallback')}
             <input
               type="color"
               className="h-6 w-8 cursor-pointer rounded border border-border bg-transparent"
               value={bg.fx?.fallbackColor || '#0d0221'}
               onMouseDown={(e) => e.stopPropagation()}
               onChange={(e) => setBgFx({ fallbackColor: e.target.value })}
-              aria-label="Print fallback color"
+              aria-label={t('ribbon.design.backgroundControls.printFallbackAria')}
             />
           </label>
           <p className="text-[9px] text-text-muted leading-snug">
-            Animates in editor, present &amp; live. Honors reduced-motion; prints as the fallback color.
+            {t('ribbon.design.backgroundControls.fxNote')}
           </p>
         </div>
       )}
@@ -239,7 +302,7 @@ function BackgroundControls({ open, anchorRef, slide, onUpdateSlide, onClose }) 
             <div
               className="h-16 rounded border border-border bg-cover bg-center"
               style={{ backgroundImage: `url(${bg.image})` }}
-              aria-label="Current background image preview"
+              aria-label={t('ribbon.design.backgroundControls.imagePreviewAria')}
             />
           )}
           <input
@@ -247,12 +310,12 @@ function BackgroundControls({ open, anchorRef, slide, onUpdateSlide, onClose }) 
             value={bg.image || ''}
             onMouseDown={(e) => e.stopPropagation()}
             onChange={(e) => setBgImage(e.target.value)}
-            placeholder="Image URL or data URL"
-            aria-label="Background image URL"
+            placeholder={t('ribbon.design.backgroundControls.imageUrlPlaceholder')}
+            aria-label={t('ribbon.design.backgroundControls.imageUrlAria')}
           />
           <label className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-2 text-[11px] text-text-secondary hover:bg-hover hover:text-text-primary">
             <Upload size={12} />
-            Upload
+            {t('common.upload')}
             <input
               type="file"
               accept="image/*"
@@ -274,6 +337,7 @@ export default function DesignTabContent({
   onOpenLayoutManager,
   isMaster,
 }) {
+  const { t } = useUiTranslation()
   const [showThemes, setShowThemes] = useState(false)
   const [showBg, setShowBg] = useState(false)
   const themeTriggerRef = useRef(null)
@@ -287,13 +351,24 @@ export default function DesignTabContent({
 
   return (
     <RibbonTabContentRow>
-      <RibbonSection label="Themes" className="border-r border-border">
+      <RibbonSection
+        label={t('ribbon.design.sections.themes')}
+        popupId="themes"
+        className="border-r border-border"
+      >
         <div className="relative">
-          <Button variant="ribbon" className="h-7"
+          <Button
+            variant="ribbon"
+            className="h-7"
             ref={themeTriggerRef}
-            title="Presentation theme" aria-label="Change theme"
-            onMouseDown={(e) => { e.preventDefault(); setShowThemes((v) => !v) }}
-            onKeyDown={(e) => handleRibbonKeyboardActivation(e, () => setShowThemes((v) => !v))}>
+            title={t('ribbon.design.themeGallery.presentationTheme')}
+            aria-label={t('ribbon.design.themeGallery.changeTheme')}
+            onMouseDown={(e) => {
+              e.preventDefault()
+              setShowThemes((v) => !v)
+            }}
+            onKeyDown={(e) => handleRibbonKeyboardActivation(e, () => setShowThemes((v) => !v))}
+          >
             <Palette size={14} />
             <span className="text-[11px] capitalize hidden lg:inline">{currentTheme}</span>
           </Button>
@@ -303,8 +378,11 @@ export default function DesignTabContent({
               anchorRef={themeTriggerRef}
               current={currentTheme}
               currentTokens={presentation?.designTokens}
-              onSelect={(t) => {
-                onUpdatePresentation?.({ theme: t, designTokens: getDesignTokensForRevealTheme?.(t) })
+              onSelect={(selectedTheme) => {
+                onUpdatePresentation?.({
+                  theme: selectedTheme,
+                  designTokens: getDesignTokensForRevealTheme?.(selectedTheme),
+                })
                 setShowThemes(false)
               }}
               onSelectPreset={(preset) => {
@@ -328,21 +406,52 @@ export default function DesignTabContent({
         </div>
       </RibbonSection>
 
-      <RibbonSection label="Layouts" className="border-r border-border">
-        <Button variant="ribbon" className="h-7" title="Open Layout Manager" aria-label="Open Layout Manager" onMouseDown={(event) => { event.preventDefault(); onOpenLayoutManager?.() }} onKeyDown={(event) => handleRibbonKeyboardActivation(event, () => onOpenLayoutManager?.())}>
+      <RibbonSection
+        label={t('ribbon.design.sections.layouts')}
+        popupId="layouts"
+        className="border-r border-border"
+      >
+        <Button
+          variant="ribbon"
+          className="h-7"
+          title={t('ribbon.design.layouts.openManager')}
+          aria-label={t('ribbon.design.layouts.openManager')}
+          onMouseDown={(event) => {
+            event.preventDefault()
+            onOpenLayoutManager?.()
+          }}
+          onKeyDown={(event) =>
+            handleRibbonKeyboardActivation(event, () => onOpenLayoutManager?.())
+          }
+        >
           <Layers size={14} />
-          <span className="text-[11px] hidden lg:inline">Layouts</span>
+          <span className="text-[11px] hidden lg:inline">{t('ribbon.design.layouts.label')}</span>
         </Button>
       </RibbonSection>
 
-      <RibbonSection label="Background" className="border-r border-border">
+      <RibbonSection
+        label={t('ribbon.design.sections.background')}
+        popupId="background"
+        className="border-r border-border"
+      >
         <div className="relative">
-          <Button variant="ribbon" className="h-7"
+          <Button
+            variant="ribbon"
+            className="h-7"
             ref={bgTriggerRef}
-            title={isMaster ? 'Exit master editing to change a slide background' : 'Slide background'} aria-label="Change slide background"
+            title={
+              isMaster
+                ? t('ribbon.design.backgroundControls.masterBlocked')
+                : t('ribbon.design.backgroundControls.slideBackgroundTitle')
+            }
+            aria-label={t('ribbon.design.backgroundControls.changeBackground')}
             disabled={isMaster || Boolean(slide?.locked)}
-            onMouseDown={(e) => { e.preventDefault(); setShowBg((v) => !v) }}
-            onKeyDown={(e) => handleRibbonKeyboardActivation(e, () => setShowBg((v) => !v))}>
+            onMouseDown={(e) => {
+              e.preventDefault()
+              setShowBg((v) => !v)
+            }}
+            onKeyDown={(e) => handleRibbonKeyboardActivation(e, () => setShowBg((v) => !v))}
+          >
             <div
               className="w-3.5 h-3.5 rounded-sm shrink-0 border border-border"
               style={
@@ -353,11 +462,13 @@ export default function DesignTabContent({
                       backgroundPosition: 'center',
                     }
                   : slide?.background?.type === 'gradient'
-                  ? { background: slide.background.gradient }
-                  : { backgroundColor: slide?.background?.color || '#1e1e2e' }
+                    ? { background: slide.background.gradient }
+                    : { backgroundColor: slide?.background?.color || '#1e1e2e' }
               }
             />
-            <span className="text-[11px] hidden lg:inline">Background</span>
+            <span className="text-[11px] hidden lg:inline">
+              {t('ribbon.design.backgroundControls.buttonLabel')}
+            </span>
           </Button>
           {showBg && slide && !slide.locked && onUpdateSlide && (
             <BackgroundControls
@@ -371,53 +482,92 @@ export default function DesignTabContent({
         </div>
       </RibbonSection>
 
-      <RibbonSection label="Slide Size" className="border-r border-border">
+      <RibbonSection
+        label={t('ribbon.design.sections.slideSize')}
+        popupId="slide-size"
+        className="border-r border-border"
+      >
         <div className="flex items-center gap-0.5">
-          {SIZE_PRESETS.map((preset) => (
-            <Button key={preset.label} variant="ribbon" className="h-7 px-1.5 text-[10px]"
-              title={`${preset.w}×${preset.h}`} aria-label={`Set size ${preset.label}`}
-              onMouseDown={(e) => {
-                e.preventDefault()
-                onUpdatePresentation?.({ resolution: { width: preset.w, height: preset.h } })
-              }}
-              onKeyDown={(e) => handleRibbonKeyboardActivation(e, () =>
-                onUpdatePresentation?.({ resolution: { width: preset.w, height: preset.h } })
-              )}>
-              <preset.icon size={12} />
-              <span className="hidden xl:inline">{preset.label}</span>
-            </Button>
-          ))}
+          {SIZE_PRESETS.map((preset) => {
+            const displayLabel =
+              preset.label === 'Wide'
+                ? t('ribbon.design.sizePresets.wide')
+                : preset.label === 'Ultra'
+                  ? t('ribbon.design.sizePresets.ultra')
+                  : preset.label
+            return (
+              <Button
+                key={preset.label}
+                variant="ribbon"
+                className="h-7 px-1.5 text-[10px]"
+                title={`${preset.w}×${preset.h}`}
+                aria-label={t('ribbon.design.sizePresets.setSize', { label: displayLabel })}
+                onMouseDown={(e) => {
+                  e.preventDefault()
+                  onUpdatePresentation?.({ resolution: { width: preset.w, height: preset.h } })
+                }}
+                onKeyDown={(e) =>
+                  handleRibbonKeyboardActivation(e, () =>
+                    onUpdatePresentation?.({ resolution: { width: preset.w, height: preset.h } })
+                  )
+                }
+              >
+                <preset.icon size={12} />
+                <span className="hidden xl:inline">{displayLabel}</span>
+              </Button>
+            )
+          })}
         </div>
       </RibbonSection>
 
-      <RibbonSection label="Footer" className="border-r border-border">
+      <RibbonSection
+        label={t('ribbon.design.sections.footer')}
+        popupId="footer"
+        className="border-r border-border"
+      >
         <div className="flex items-center gap-1">
-          <Button variant="ribbon" className="h-7"
-            title="Show footer" aria-label="Toggle footer"
+          <Button
+            variant="ribbon"
+            className="h-7"
+            title={t('ribbon.design.footer.showFooter')}
+            aria-label={t('ribbon.design.footer.toggleFooter')}
             onMouseDown={(e) => {
               e.preventDefault()
               onUpdatePresentation?.({ showFooter: !presentation?.showFooter })
             }}
-            onKeyDown={(e) => handleRibbonKeyboardActivation(e, () =>
-              onUpdatePresentation?.({ showFooter: !presentation?.showFooter })
-            )}>
+            onKeyDown={(e) =>
+              handleRibbonKeyboardActivation(e, () =>
+                onUpdatePresentation?.({ showFooter: !presentation?.showFooter })
+              )
+            }
+          >
             <PanelBottom size={14} />
             <span className="text-[11px] hidden lg:inline">
-              {presentation?.showFooter ? 'Footer On' : 'Footer Off'}
+              {presentation?.showFooter
+                ? t('ribbon.design.footer.footerOn')
+                : t('ribbon.design.footer.footerOff')}
             </span>
           </Button>
-          <Button variant="ribbon" className="h-7"
-            title="Show page numbers" aria-label="Toggle page numbers"
+          <Button
+            variant="ribbon"
+            className="h-7"
+            title={t('ribbon.design.footer.showPageNumbers')}
+            aria-label={t('ribbon.design.footer.togglePageNumbers')}
             onMouseDown={(e) => {
               e.preventDefault()
               onUpdatePresentation?.({ showPageNumbers: !presentation?.showPageNumbers })
             }}
-            onKeyDown={(e) => handleRibbonKeyboardActivation(e, () =>
-              onUpdatePresentation?.({ showPageNumbers: !presentation?.showPageNumbers })
-            )}>
+            onKeyDown={(e) =>
+              handleRibbonKeyboardActivation(e, () =>
+                onUpdatePresentation?.({ showPageNumbers: !presentation?.showPageNumbers })
+              )
+            }
+          >
             <Hash size={14} />
             <span className="text-[11px] hidden lg:inline">
-              {presentation?.showPageNumbers ? 'Numbers On' : 'Numbers Off'}
+              {presentation?.showPageNumbers
+                ? t('ribbon.design.footer.numbersOn')
+                : t('ribbon.design.footer.numbersOff')}
             </span>
           </Button>
           <select
@@ -425,7 +575,7 @@ export default function DesignTabContent({
             value={presentation?.pageNumberFormat || 'c/t'}
             onMouseDown={(e) => e.stopPropagation()}
             onChange={(e) => onUpdatePresentation?.({ pageNumberFormat: e.target.value })}
-            aria-label="Page number format"
+            aria-label={t('ribbon.design.footer.pageNumberFormat')}
           >
             <option value="c/t">1 / 10</option>
             <option value="n">1</option>
@@ -433,66 +583,91 @@ export default function DesignTabContent({
         </div>
       </RibbonSection>
 
-      <RibbonSection label="Navigation">
+      <RibbonSection label={t('ribbon.design.sections.navigation')} popupId="navigation">
         <div className="flex items-center gap-0.5">
-          <Button variant="icon"
+          <Button
+            variant="icon"
             className={`h-7 w-7 ${presentation?.autoSlide ? 'bg-primary-light text-accent' : ''}`}
-            title="Auto-advance (5s)" aria-label="Toggle auto-advance"
+            title={t('ribbon.design.navigation.autoAdvance')}
+            aria-label={t('ribbon.design.navigation.toggleAutoAdvance')}
             onMouseDown={(e) => {
               e.preventDefault()
               onUpdatePresentation?.({ autoSlide: presentation?.autoSlide ? 0 : 5000 })
             }}
-            onKeyDown={(e) => handleRibbonKeyboardActivation(e, () =>
-              onUpdatePresentation?.({ autoSlide: presentation?.autoSlide ? 0 : 5000 })
-            )}>
+            onKeyDown={(e) =>
+              handleRibbonKeyboardActivation(e, () =>
+                onUpdatePresentation?.({ autoSlide: presentation?.autoSlide ? 0 : 5000 })
+              )
+            }
+          >
             <Timer size={14} />
           </Button>
-          <Button variant="icon"
+          <Button
+            variant="icon"
             className={`h-7 w-7 ${presentation?.autoSlideLoop ? 'bg-primary-light text-accent' : ''}`}
-            title="Loop presentation" aria-label="Toggle loop"
+            title={t('ribbon.design.navigation.loopPresentation')}
+            aria-label={t('ribbon.design.navigation.toggleLoop')}
             onMouseDown={(e) => {
               e.preventDefault()
               onUpdatePresentation?.({ autoSlideLoop: !presentation?.autoSlideLoop })
             }}
-            onKeyDown={(e) => handleRibbonKeyboardActivation(e, () =>
-              onUpdatePresentation?.({ autoSlideLoop: !presentation?.autoSlideLoop })
-            )}>
+            onKeyDown={(e) =>
+              handleRibbonKeyboardActivation(e, () =>
+                onUpdatePresentation?.({ autoSlideLoop: !presentation?.autoSlideLoop })
+              )
+            }
+          >
             <Repeat size={14} />
           </Button>
-          <Button variant="icon"
+          <Button
+            variant="icon"
             className={`h-7 w-7 ${presentation?.showPresentGrid ? 'bg-primary-light text-accent' : ''}`}
-            title="Show presenter grid" aria-label="Toggle presenter grid"
+            title={t('ribbon.design.navigation.showPresenterGrid')}
+            aria-label={t('ribbon.design.navigation.togglePresenterGrid')}
             onMouseDown={(e) => {
               e.preventDefault()
               onUpdatePresentation?.({ showPresentGrid: !presentation?.showPresentGrid })
             }}
-            onKeyDown={(e) => handleRibbonKeyboardActivation(e, () =>
-              onUpdatePresentation?.({ showPresentGrid: !presentation?.showPresentGrid })
-            )}>
+            onKeyDown={(e) =>
+              handleRibbonKeyboardActivation(e, () =>
+                onUpdatePresentation?.({ showPresentGrid: !presentation?.showPresentGrid })
+              )
+            }
+          >
             <Grid3x3 size={14} />
           </Button>
-          <Button variant="icon"
+          <Button
+            variant="icon"
             className={`h-7 w-7 ${presentation?.kioskMode ? 'bg-primary-light text-accent' : ''}`}
-            title="Kiosk mode" aria-label="Toggle kiosk mode"
+            title={t('ribbon.design.navigation.kioskMode')}
+            aria-label={t('ribbon.design.navigation.toggleKiosk')}
             onMouseDown={(e) => {
               e.preventDefault()
               onUpdatePresentation?.({ kioskMode: !presentation?.kioskMode })
             }}
-            onKeyDown={(e) => handleRibbonKeyboardActivation(e, () =>
-              onUpdatePresentation?.({ kioskMode: !presentation?.kioskMode })
-            )}>
+            onKeyDown={(e) =>
+              handleRibbonKeyboardActivation(e, () =>
+                onUpdatePresentation?.({ kioskMode: !presentation?.kioskMode })
+              )
+            }
+          >
             <MonitorSmartphone size={14} />
           </Button>
-          <Button variant="icon"
+          <Button
+            variant="icon"
             className={`h-7 w-7 ${presenterTools.slideMenu ? 'bg-primary-light text-accent' : ''}`}
-            title="Presenter slide menu" aria-label="Toggle presenter slide menu"
+            title={t('ribbon.design.navigation.slideMenu')}
+            aria-label={t('ribbon.design.navigation.toggleSlideMenu')}
             onMouseDown={(e) => {
               e.preventDefault()
               updatePresenterTool('slideMenu', !presenterTools.slideMenu)
             }}
-            onKeyDown={(e) => handleRibbonKeyboardActivation(e, () =>
-              updatePresenterTool('slideMenu', !presenterTools.slideMenu)
-            )}>
+            onKeyDown={(e) =>
+              handleRibbonKeyboardActivation(e, () =>
+                updatePresenterTool('slideMenu', !presenterTools.slideMenu)
+              )
+            }
+          >
             <Menu size={14} />
           </Button>
         </div>

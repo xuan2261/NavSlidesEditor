@@ -1,6 +1,7 @@
 import { useMemo, useState, useCallback } from 'react'
 import { Lightbulb, RefreshCw, LayoutTemplate, Palette } from 'lucide-react'
 import { suggestDesigns } from '../lib/design-ideas/suggest'
+import { useUiTranslation } from '../i18n/ui-locale'
 
 /**
  * Design Ideas side panel (presentational + a thin click layer).
@@ -23,6 +24,7 @@ export default function DesignIdeasPanel({
   onApplyTheme,
   onRefresh,
 }) {
+  const { t } = useUiTranslation()
   // Bump on Refresh to force re-analysis even if the slide ref is unchanged.
   const [nonce, setNonce] = useState(0)
   const currentTokens = slide?.designTokens || presentation?.designTokens
@@ -54,26 +56,31 @@ export default function DesignIdeasPanel({
     <div
       className="design-ideas-panel w-60 shrink-0 bg-panel text-text-primary border-l border-border overflow-y-auto flex flex-col"
       role="complementary"
-      aria-label="Design ideas panel"
+      aria-label={t('ribbon.view.designIdeas.panelLabel')}
     >
       <div className="flex items-center justify-between border-b border-border px-3 py-2">
         <div className="flex items-center gap-1.5 text-[11px] font-semibold">
           <Lightbulb size={13} className="text-accent" />
-          Design Ideas
+          {t('ribbon.view.designIdeas.title')}
         </div>
         <button
           type="button"
           className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-text-secondary hover:bg-secondary hover:text-text-primary cursor-pointer"
-          title="Refresh ideas"
-          aria-label="Refresh ideas"
-          onMouseDown={(e) => { e.preventDefault(); handleRefresh() }}
+          title={t('ribbon.view.designIdeas.refreshTitle')}
+          aria-label={t('ribbon.view.designIdeas.refreshTitle')}
+          onMouseDown={(e) => {
+            e.preventDefault()
+            handleRefresh()
+          }}
         >
-          <RefreshCw size={11} /> Refresh
+          <RefreshCw size={11} /> {t('common.refresh')}
         </button>
       </div>
 
       {suggestions.length === 0 ? (
-        <p className="px-3 py-3 text-[10px] text-text-muted">No ideas for this slide yet.</p>
+        <p className="px-3 py-3 text-[10px] text-text-muted">
+          {t('ribbon.view.designIdeas.empty')}
+        </p>
       ) : (
         <ul className="flex flex-col gap-1.5 p-2">
           {suggestions.map((s) => (
@@ -88,7 +95,9 @@ export default function DesignIdeasPanel({
 }
 
 function SuggestionCard({ suggestion, onApply }) {
+  const { t } = useUiTranslation()
   const isLayout = suggestion.kind === 'layout'
+  const applyLabel = t('ribbon.view.designIdeas.applyLabel', { label: suggestion.label })
   return (
     <div className="flex items-center gap-2 rounded-md border border-border bg-card p-1.5">
       {isLayout ? (
@@ -98,22 +107,30 @@ function SuggestionCard({ suggestion, onApply }) {
       )}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1 truncate text-[11px] font-medium leading-tight">
-          {isLayout ? <LayoutTemplate size={10} className="shrink-0 text-text-muted" />
-            : <Palette size={10} className="shrink-0 text-text-muted" />}
+          {isLayout ? (
+            <LayoutTemplate size={10} className="shrink-0 text-text-muted" />
+          ) : (
+            <Palette size={10} className="shrink-0 text-text-muted" />
+          )}
           <span className="truncate">{suggestion.label}</span>
         </div>
         <div className="text-[9px] uppercase tracking-wide text-text-muted">
-          {isLayout ? 'Layout' : 'Theme'}
+          {isLayout
+            ? t('ribbon.view.designIdeas.kindLayout')
+            : t('ribbon.view.designIdeas.kindTheme')}
         </div>
       </div>
       <button
         type="button"
         className="shrink-0 rounded bg-secondary px-2 py-1 text-[10px] text-text-primary hover:bg-primary hover:text-primary-foreground cursor-pointer transition-colors"
-        aria-label={`Apply ${suggestion.label}`}
-        title={`Apply ${suggestion.label}`}
-        onMouseDown={(e) => { e.preventDefault(); onApply() }}
+        aria-label={applyLabel}
+        title={applyLabel}
+        onMouseDown={(e) => {
+          e.preventDefault()
+          onApply()
+        }}
       >
-        Apply
+        {t('common.apply')}
       </button>
     </div>
   )
@@ -139,8 +156,14 @@ function ColorSwatch({ colors }) {
       aria-hidden="true"
     >
       <span className="flex gap-0.5">
-        <span className="inline-block h-3 w-1.5 rounded-sm" style={{ background: c.accent || '#6366f1' }} />
-        <span className="inline-block h-3 w-1.5 rounded-sm" style={{ background: c.accent2 || '#8b5cf6' }} />
+        <span
+          className="inline-block h-3 w-1.5 rounded-sm"
+          style={{ background: c.accent || '#6366f1' }}
+        />
+        <span
+          className="inline-block h-3 w-1.5 rounded-sm"
+          style={{ background: c.accent2 || '#8b5cf6' }}
+        />
       </span>
     </span>
   )

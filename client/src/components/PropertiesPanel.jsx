@@ -24,7 +24,12 @@ import { NativeSmartArtEditor } from './native-smartart/native-smartart-editor'
 import NativeInheritanceTextProperties from './properties/native-inheritance-text-properties'
 import InlineEquationEditor from './properties/inline-equation-editor'
 import Task12VectorProperties from './properties/task12-vector-properties'
-import { semanticInstance, semanticDefinition, semanticStyle } from 'revealjs-shared/src/pptx-semantic-records.js'
+import {
+  semanticInstance,
+  semanticDefinition,
+  semanticStyle,
+} from 'revealjs-shared/src/pptx-semantic-records.js'
+import { useUiTranslation } from '../i18n/ui-locale'
 
 /**
  * Type-specific property panel router.
@@ -44,13 +49,24 @@ function ElementTypeProperties({
   pptxSemantic,
   onSemanticOperation,
 }) {
+  const { t } = useUiTranslation()
   if (element.svgDocument) {
-    const available = onSemanticOperation && pptxSemantic && element.pptxInstanceId &&
-      projectionCapabilities.getProjectionCapabilities(pptxSemantic, element.pptxInstanceId)
+    const available =
+      onSemanticOperation &&
+      pptxSemantic &&
+      element.pptxInstanceId &&
+      projectionCapabilities
+        .getProjectionCapabilities(pptxSemantic, element.pptxInstanceId)
         .operations.includes('svg.edit')
-    return <Task12VectorProperties key={element.pptxInstanceId} document={element.svgDocument}
-      instanceId={element.pptxInstanceId} disabled={!!(element.locked || slideLocked || !available)}
-      onSemanticOperation={available ? onSemanticOperation : undefined} />
+    return (
+      <Task12VectorProperties
+        key={element.pptxInstanceId}
+        document={element.svgDocument}
+        instanceId={element.pptxInstanceId}
+        disabled={!!(element.locked || slideLocked || !available)}
+        onSemanticOperation={available ? onSemanticOperation : undefined}
+      />
+    )
   }
   if (element.ommlDocument || element.smartArtDocument) {
     const operation = element.ommlDocument ? 'omml.edit' : 'smartart.edit'
@@ -164,12 +180,12 @@ function ElementTypeProperties({
       return <TimelineProperties element={element} onUpdate={onUpdate} />
     case 'text':
       return (
-        <CollapsibleSection title="Text Formatting" defaultOpen={true}>
+        <CollapsibleSection title={t('properties.textFormatting.title')} defaultOpen={true}>
           <label className="mb-2 block text-xs text-text-secondary">
-            Text font size
+            {t('properties.textFormatting.fontSize')}
             <Input
               type="number"
-              aria-label="Text font size"
+              aria-label={t('properties.textFormatting.fontSize')}
               min={1}
               max={512}
               value={element.fontSize ?? 16}
@@ -181,18 +197,15 @@ function ElementTypeProperties({
             />
           </label>
           <div className="mb-2 text-xs text-text-secondary">
-            <div className="mb-1">Text color</div>
+            <div className="mb-1">{t('properties.textFormatting.color')}</div>
             <ColorPicker
-              aria-label="Text color"
+              aria-label={t('properties.textFormatting.color')}
               value={element.textColor || 'auto'}
               onChange={(event) => onUpdate({ textColor: event.target.value })}
             />
           </div>
           <div className="rounded-md border border-border bg-card p-3 text-[11px] leading-5 text-text-secondary">
-            <p className="m-0">
-              Use direct text editing on the slide or the Home and Format ribbon controls to change
-              font, size, color, alignment, lists, and spacing.
-            </p>
+            <p className="m-0">{t('properties.textFormatting.hint')}</p>
           </div>
         </CollapsibleSection>
       )
@@ -234,6 +247,7 @@ export default function PropertiesPanel({
   editor,
   editingElementId,
 }) {
+  const { t } = useUiTranslation()
   const panelRef = useRef(null)
   const notesRef = useRef(null)
   const layersRef = useRef(null)
@@ -261,10 +275,10 @@ export default function PropertiesPanel({
         ref={panelRef}
         className="properties-panel w-60 min-h-0 flex-1 bg-panel text-text-primary border-l border-border overflow-y-auto flex flex-col tour-step-properties"
         role="complementary"
-        aria-label="Properties panel"
+        aria-label={t('properties.panelLabel')}
       >
         <div className="prop-section">
-          <p className="text-text-muted text-xs">No slide selected</p>
+          <p className="text-text-muted text-xs">{t('properties.noSlideSelected')}</p>
         </div>
       </div>
     )
@@ -274,24 +288,28 @@ export default function PropertiesPanel({
     selectedElementIds?.length === 1
       ? semanticInstance(presentation?.pptxSemantic, selectedElementIds[0])
       : undefined
-  const groupDefinition = semanticDefinition(presentation?.pptxSemantic, selectedGroup?.definitionId)
+  const groupDefinition = semanticDefinition(
+    presentation?.pptxSemantic,
+    selectedGroup?.definitionId
+  )
   const groupDeclaration =
     groupDefinition?.kind === 'group' &&
     selectedGroup.slideId === slide.id &&
     !selectedGroup.lineage?.tombstone &&
     !selectedGroup.lineage?.paintOnly
-      ? semanticStyle(presentation?.pptxSemantic, groupDefinition.content.geometrySource?.styleId)?.payload
+      ? semanticStyle(presentation?.pptxSemantic, groupDefinition.content.geometrySource?.styleId)
+          ?.payload
       : undefined
   return (
     <div
       ref={panelRef}
       className="properties-panel w-60 min-h-0 flex-1 bg-panel text-text-primary border-l border-border overflow-y-auto flex flex-col tour-step-properties"
       role="complementary"
-      aria-label="Properties panel"
+      aria-label={t('properties.panelLabel')}
     >
       <div ref={layersRef}>
         <CollapsibleSection
-          title="Selection Pane"
+          title={t('properties.selectionPane')}
           defaultOpen={focusRequest?.section === 'layers'}
           key={`layers-${focusRequest?.section === 'layers' ? focusRequest.request : 0}`}
         >
@@ -346,7 +364,7 @@ export default function PropertiesPanel({
       {selectedElement && (
         <div className="p-4 border-b border-border">
           <h3 className="text-[11px] font-semibold text-text-muted uppercase tracking-[0.06em] mb-3">
-            Element
+            {t('properties.element')}
           </h3>
 
           {/* Multi-select badge */}
@@ -354,14 +372,14 @@ export default function PropertiesPanel({
             <div className="bg-hover border border-border rounded-md px-2.5 py-2 mb-2.5 flex items-center justify-between">
               <span className="flex items-center gap-1 text-xs text-text-secondary">
                 <MousePointer2 size={13} />
-                {selectedElementIds.length} elements selected
+                {t('properties.elementsSelected', { count: selectedElementIds.length })}
               </span>
               <Button
                 variant="danger"
                 className="text-[11px] px-2 py-0.5"
                 onClick={onDeleteSelectedElements}
               >
-                Delete All
+                {t('properties.deleteAll')}
               </Button>
             </div>
           )}
@@ -407,28 +425,38 @@ export default function PropertiesPanel({
                 : undefined
             }
           />
-          {selectedElement.type === 'text' && selectedElement.id === editingElementId &&
+          {selectedElement.type === 'text' &&
+            selectedElement.id === editingElementId &&
             (selectedElementIds?.length ?? 1) === 1 && (
-            <InlineEquationEditor editor={editor} instanceId={selectedElement.pptxInstanceId}
-              locked={!!(slide.locked || selectedElement.locked)} />
-          )}
+              <InlineEquationEditor
+                editor={editor}
+                instanceId={selectedElement.pptxInstanceId}
+                locked={!!(slide.locked || selectedElement.locked)}
+              />
+            )}
           <NativeInheritanceTextProperties
             key={`${slide.id}:${selectedElement.id}:inheritance-text`}
             presentation={presentation}
             element={selectedElement}
             slide={slide}
-            onUpdate={onUpdateElement && !slide.locked && (selectedElementIds?.length ?? 1) === 1
-              ? (patch) => onUpdateElement(selectedElement.id, patch) : undefined}
+            onUpdate={
+              onUpdateElement && !slide.locked && (selectedElementIds?.length ?? 1) === 1
+                ? (patch) => onUpdateElement(selectedElement.id, patch)
+                : undefined
+            }
           />
           <NativeRunHyperlinkControls
             key={`${slide.id}:${selectedElement.id}:run-hyperlinks`}
             presentation={presentation}
             element={selectedElement}
             slide={slide}
-            onUpdate={onUpdateElement && !slide.locked && (selectedElementIds?.length ?? 1) === 1
-              ? (patch) => onUpdateElement(selectedElement.id, patch) : undefined}
+            onUpdate={
+              onUpdateElement && !slide.locked && (selectedElementIds?.length ?? 1) === 1
+                ? (patch) => onUpdateElement(selectedElement.id, patch)
+                : undefined
+            }
           />
-          <CollapsibleSection title="Action" defaultOpen={true}>
+          <CollapsibleSection title={t('properties.action')} defaultOpen={true}>
             <ActionControls
               element={selectedElement}
               onUpdate={onUpdateElement}
@@ -441,14 +469,14 @@ export default function PropertiesPanel({
 
       {/* Presentation Settings */}
       {!selectedElement && !groupDeclaration && presentation && onUpdatePresentation && (
-        <CollapsibleSection title="Presentation Settings" defaultOpen={true}>
+        <CollapsibleSection title={t('properties.presentationSettings')} defaultOpen={true}>
           <div className="flex flex-col gap-2.5">
             <div>
               <label
                 htmlFor="presentation-auto-slide"
                 className="text-[10px] text-text-muted mb-0.5"
               >
-                Auto-slide (s)
+                {t('properties.presentation.autoSlide')}
               </label>
               <Input
                 id="presentation-auto-slide"
@@ -471,7 +499,9 @@ export default function PropertiesPanel({
                   onChange={(e) => onUpdatePresentation({ autoSlideLoop: e.target.checked })}
                   className="accent-accent shrink-0"
                 />
-                <span className="text-[11px] text-text-secondary">Enable loop (auto-slide)</span>
+                <span className="text-[11px] text-text-secondary">
+                  {t('properties.presentation.enableLoop')}
+                </span>
               </label>
             </div>
           </div>
@@ -480,7 +510,7 @@ export default function PropertiesPanel({
               htmlFor="presentation-navigation-mode"
               className="text-[10px] text-text-muted mb-0.5"
             >
-              Navigation Mode
+              {t('properties.presentation.navigationMode')}
             </label>
             <Select
               id="presentation-navigation-mode"
@@ -488,14 +518,14 @@ export default function PropertiesPanel({
               value={presentation.navigationMode || 'default'}
               onChange={(e) => onUpdatePresentation({ navigationMode: e.target.value })}
             >
-              <option value="default">Default (2D)</option>
-              <option value="linear">Linear (Flat)</option>
+              <option value="default">{t('properties.presentation.modeDefault')}</option>
+              <option value="linear">{t('properties.presentation.modeLinear')}</option>
             </Select>
           </div>
         </CollapsibleSection>
       )}
       {presentation && onUpdatePresentation && (
-        <CollapsibleSection title="Interaction variables">
+        <CollapsibleSection title={t('properties.interactionVariables')}>
           <InteractionVariableControls
             variables={presentation.interactionVariables || []}
             onChange={(interactionVariables) => onUpdatePresentation({ interactionVariables })}
@@ -517,16 +547,16 @@ export default function PropertiesPanel({
       {!isMaster && (
         <div className="mt-6 border-t border-border pt-2">
           <CollapsibleSection
-            title="Speaker Notes"
+            title={t('properties.speakerNotes')}
             key={`notes-${focusRequest?.section === 'notes' ? focusRequest.request : 0}`}
           >
             <textarea
               ref={notesRef}
-              aria-label="Speaker notes"
+              aria-label={t('properties.notes.ariaLabel')}
               className="w-full bg-card border border-border text-text-primary px-2.5 py-2 rounded-sm text-xs resize-y min-h-[80px] focus:outline-none focus:border-accent placeholder:text-text-muted"
               value={slide.notes || ''}
               onChange={(e) => onUpdateSlide({ notes: e.target.value })}
-              placeholder="Add speaker notes here..."
+              placeholder={t('properties.notes.placeholder')}
             />
           </CollapsibleSection>
         </div>
@@ -534,15 +564,13 @@ export default function PropertiesPanel({
 
       {/* Custom CSS — template editor only */}
       {isTemplate && presentation && onUpdatePresentation && (
-        <CollapsibleSection title="Custom CSS">
-          <p className="text-[11px] text-text-muted mb-1.5">
-            CSS applied to all slides in presentations created from this template.
-          </p>
+        <CollapsibleSection title={t('properties.customCss')}>
+          <p className="text-[11px] text-text-muted mb-1.5">{t('properties.css.hint')}</p>
           <textarea
-            aria-label="Template custom CSS"
+            aria-label={t('properties.css.ariaLabel')}
             value={presentation.customCSS || ''}
             onChange={(e) => onUpdatePresentation({ customCSS: e.target.value })}
-            placeholder={`/* Example */\n.reveal .slides section h1 {\n  color: #6366f1;\n  text-transform: uppercase;\n}`}
+            placeholder={t('properties.css.placeholder')}
             spellCheck={false}
             className="css-editor-textarea w-full min-h-[140px] rounded border font-mono resize-y outline-none"
             onKeyDown={(e) => {
@@ -595,8 +623,9 @@ function removeSequenceSection(presentation, removedIndex) {
  * Slide footer configuration section (basic/sequence mode).
  */
 function SlideFooterSection({ slide, presentation, onUpdateSlide, onUpdatePresentation }) {
+  const { t } = useUiTranslation()
   return (
-    <CollapsibleSection title="Slide Footer">
+    <CollapsibleSection title={t('properties.slideFooter')}>
       {/* Per-slide page number toggle */}
       {presentation?.showPageNumbers && (
         <label className="flex items-center gap-2 cursor-pointer mb-2 select-none">
@@ -606,7 +635,9 @@ function SlideFooterSection({ slide, presentation, onUpdateSlide, onUpdatePresen
             onChange={(e) => onUpdateSlide({ showPageNumber: e.target.checked })}
             className="accent-accent"
           />
-          <span className="text-xs text-text-secondary">Show page number on this slide</span>
+          <span className="text-xs text-text-secondary">
+            {t('properties.footer.showPageNumber')}
+          </span>
         </label>
       )}
 
@@ -614,12 +645,12 @@ function SlideFooterSection({ slide, presentation, onUpdateSlide, onUpdatePresen
       {(presentation?.footerMode || 'basic') === 'basic' && (
         <div className="w-full mb-2.5 flex flex-col">
           <Input
-            aria-label="Slide footer section name"
+            aria-label={t('properties.footer.sectionNameAria')}
             className="w-full flex-1 px-2.5 py-1.5 text-xs"
             type="text"
             value={slide.section || ''}
             onChange={(e) => onUpdateSlide({ section: e.target.value })}
-            placeholder="Section name (footer)"
+            placeholder={t('properties.footer.sectionNamePlaceholder')}
           />
         </div>
       )}
@@ -627,34 +658,42 @@ function SlideFooterSection({ slide, presentation, onUpdateSlide, onUpdatePresen
       {/* Sequence mode: active section picker */}
       {presentation?.footerMode === 'sequence' && (
         <div className="mb-2.5">
-          <div className="text-[11px] text-text-muted mb-1">Active Section</div>
+          <div className="text-[11px] text-text-muted mb-1">
+            {t('properties.footer.activeSection')}
+          </div>
           {(presentation.sequenceSections || []).length === 0 ? (
             <p className="text-[11px] text-text-muted">
-              No sections defined. Add them in Footer Style below.
+              {t('properties.footer.noSectionsDefined')}
             </p>
           ) : (
             <div className="flex flex-col gap-1">
               <Button
                 aria-pressed={slide.activeSection == null}
-                aria-label="Use no active footer section"
+                aria-label={t('properties.footer.useNoActiveSection')}
                 variant="ghost"
                 className={`py-1 px-2 text-[11px] text-left cursor-pointer border rounded text-text-secondary ${slide.activeSection == null ? 'bg-accent text-white border-accent' : 'bg-hover border-border'}`}
                 onClick={() => onUpdateSlide({ activeSection: null })}
               >
-                None
+                {t('properties.footer.none')}
               </Button>
-              {(presentation.sequenceSections || []).map((sec, i) => (
-                <Button
-                  variant="ghost"
-                  key={i}
-                  aria-pressed={slide.activeSection === i}
-                  aria-label={`Use footer section ${i + 1}: ${sec || `Section ${i + 1}`}`}
-                  className={`py-1 px-2 text-[11px] text-left cursor-pointer border rounded text-text-secondary ${slide.activeSection === i ? 'bg-accent text-white border-accent' : 'bg-hover border-border'}`}
-                  onClick={() => onUpdateSlide({ activeSection: i })}
-                >
-                  {sec || `Section ${i + 1}`}
-                </Button>
-              ))}
+              {(presentation.sequenceSections || []).map((sec, i) => {
+                const sectionName = sec || t('properties.footer.sectionIndexed', { index: i + 1 })
+                return (
+                  <Button
+                    variant="ghost"
+                    key={i}
+                    aria-pressed={slide.activeSection === i}
+                    aria-label={t('properties.footer.useFooterSection', {
+                      index: i + 1,
+                      name: sectionName,
+                    })}
+                    className={`py-1 px-2 text-[11px] text-left cursor-pointer border rounded text-text-secondary ${slide.activeSection === i ? 'bg-accent text-white border-accent' : 'bg-hover border-border'}`}
+                    onClick={() => onUpdateSlide({ activeSection: i })}
+                  >
+                    {sectionName}
+                  </Button>
+                )
+              })}
             </div>
           )}
         </div>
@@ -677,21 +716,24 @@ function SlideFooterSection({ slide, presentation, onUpdateSlide, onUpdatePresen
  * Footer style controls: mode selector, font, size, colors, sequence sections.
  */
 function FooterStyleControls({ presentation, onUpdatePresentation }) {
+  const { t } = useUiTranslation()
   return (
     <>
-      <div className="text-[11px] text-text-muted mb-1 mt-1.5">Footer Style</div>
+      <div className="text-[11px] text-text-muted mb-1 mt-1.5">
+        {t('properties.footer.footerStyle')}
+      </div>
 
       {/* Footer mode selector */}
       <div className="flex gap-1 mb-2">
         {[
-          ['basic', 'Basic'],
-          ['sequence', 'Sequence'],
+          ['basic', t('properties.footer.basic')],
+          ['sequence', t('properties.footer.sequence')],
         ].map(([mode, label]) => (
           <Button
             variant="ghost"
             key={mode}
             aria-pressed={(presentation.footerMode || 'basic') === mode}
-            aria-label={`${label} footer mode`}
+            aria-label={t('properties.footer.footerModeAria', { label })}
             className={`flex-1 py-1 px-1 rounded text-[11px] text-center cursor-pointer border-none transition-all ${(presentation.footerMode || 'basic') === mode ? 'bg-accent text-white' : 'text-text-muted bg-transparent'}`}
             onClick={() => onUpdatePresentation({ footerMode: mode })}
           >
@@ -703,32 +745,42 @@ function FooterStyleControls({ presentation, onUpdatePresentation }) {
       {/* Sequence section titles */}
       {presentation.footerMode === 'sequence' && (
         <div className="mb-2">
-          <div className="text-[10px] text-text-muted mb-1">Section Titles</div>
-          {(presentation.sequenceSections || []).map((sec, i) => (
-            <div key={i} className="flex gap-1 mb-0.5">
-              <Input
-                aria-label={`Footer section ${i + 1} title`}
-                type="text"
-                value={sec}
-                onChange={(e) => {
-                  const sections = [...(presentation.sequenceSections || [])]
-                  sections[i] = e.target.value
-                  onUpdatePresentation({ sequenceSections: sections })
-                }}
-                placeholder={`Section ${i + 1}`}
-                className="px-2.5 py-1.5 text-xs flex-1"
-              />
-              <Button
-                variant="icon"
-                className="w-[22px] h-[22px] text-xs shrink-0"
-                title="Remove section"
-                aria-label={`Remove footer section ${i + 1}: ${sec || `Section ${i + 1}`}`}
-                onClick={() => onUpdatePresentation((current) => removeSequenceSection(current, i))}
-              >
-                ×
-              </Button>
-            </div>
-          ))}
+          <div className="text-[10px] text-text-muted mb-1">
+            {t('properties.footer.sectionTitles')}
+          </div>
+          {(presentation.sequenceSections || []).map((sec, i) => {
+            const sectionName = sec || t('properties.footer.sectionIndexed', { index: i + 1 })
+            return (
+              <div key={i} className="flex gap-1 mb-0.5">
+                <Input
+                  aria-label={t('properties.footer.sectionTitleAria', { index: i + 1 })}
+                  type="text"
+                  value={sec}
+                  onChange={(e) => {
+                    const sections = [...(presentation.sequenceSections || [])]
+                    sections[i] = e.target.value
+                    onUpdatePresentation({ sequenceSections: sections })
+                  }}
+                  placeholder={t('properties.footer.sectionIndexed', { index: i + 1 })}
+                  className="px-2.5 py-1.5 text-xs flex-1"
+                />
+                <Button
+                  variant="icon"
+                  className="w-[22px] h-[22px] text-xs shrink-0"
+                  title={t('properties.footer.removeSection')}
+                  aria-label={t('properties.footer.removeSectionAria', {
+                    index: i + 1,
+                    name: sectionName,
+                  })}
+                  onClick={() =>
+                    onUpdatePresentation((current) => removeSequenceSection(current, i))
+                  }
+                >
+                  ×
+                </Button>
+              </div>
+            )
+          })}
           <Button
             variant="secondary"
             className="w-full justify-center text-[11px] px-2 py-0.5 mt-0.5"
@@ -737,7 +789,7 @@ function FooterStyleControls({ presentation, onUpdatePresentation }) {
               onUpdatePresentation({ sequenceSections: sections })
             }}
           >
-            + Add Section
+            {t('properties.footer.addSection')}
           </Button>
         </div>
       )}
@@ -745,37 +797,37 @@ function FooterStyleControls({ presentation, onUpdatePresentation }) {
       {/* Font / Size / Active color */}
       <div className="grid grid-cols-[1fr_48px_28px] gap-1.5 items-end">
         <div className="flex flex-col gap-1">
-          <div className="text-[10px] text-text-muted">Font</div>
+          <div className="text-[10px] text-text-muted">{t('properties.footer.font')}</div>
           <Select
-            aria-label="Footer font family"
+            aria-label={t('properties.footer.fontFamilyAria')}
             className="px-1 py-0.5 text-[11px]"
             value={presentation.footerFontFamily || '-apple-system,sans-serif'}
             onChange={(e) => onUpdatePresentation({ footerFontFamily: e.target.value })}
           >
-            <optgroup label="Sans-serif">
-              <option value="-apple-system,sans-serif">System</option>
+            <optgroup label={t('properties.footer.sansSerif')}>
+              <option value="-apple-system,sans-serif">{t('properties.footer.system')}</option>
               <option value="Inter,sans-serif">Inter</option>
               <option value="Roboto,sans-serif">Roboto</option>
               <option value="'Open Sans',sans-serif">Open Sans</option>
               <option value="'Source Sans Pro',sans-serif">Source Sans Pro</option>
             </optgroup>
-            <optgroup label="Serif">
+            <optgroup label={t('properties.footer.serif')}>
               <option value="'Playfair Display',serif">Playfair Display</option>
               <option value="Merriweather,serif">Merriweather</option>
               <option value="'Computer Modern Serif',serif">Computer Modern</option>
               <option value="'Computer Modern Sans',sans-serif">Computer Modern Sans</option>
               <option value="'Latin Modern Roman',serif">Latin Modern Roman</option>
             </optgroup>
-            <optgroup label="Monospace">
+            <optgroup label={t('properties.footer.monospace')}>
               <option value="'Fira Code',monospace">Fira Code</option>
               <option value="'JetBrains Mono',monospace">JetBrains Mono</option>
             </optgroup>
           </Select>
         </div>
         <div className="flex flex-col gap-1">
-          <div className="text-[10px] text-text-muted">Size</div>
+          <div className="text-[10px] text-text-muted">{t('properties.footer.size')}</div>
           <Input
-            aria-label="Footer font size"
+            aria-label={t('properties.footer.fontSizeAria')}
             type="number"
             min="8"
             max="32"
@@ -790,9 +842,9 @@ function FooterStyleControls({ presentation, onUpdatePresentation }) {
           />
         </div>
         <div className="flex flex-col gap-1">
-          <div className="text-[10px] text-text-muted">Active</div>
+          <div className="text-[10px] text-text-muted">{t('properties.footer.active')}</div>
           <ColorPicker
-            aria-label="Footer active color"
+            aria-label={t('properties.footer.activeColorAria')}
             value={presentation.footerColor || '#a8b4c8'}
             onChange={(e) => onUpdatePresentation({ footerColor: e.target.value })}
             className="w-7 h-7 p-[2px] bg-card border border-border rounded cursor-pointer"
@@ -801,9 +853,9 @@ function FooterStyleControls({ presentation, onUpdatePresentation }) {
       </div>
       {presentation.footerMode === 'sequence' && (
         <div className="flex items-center gap-1.5 mt-1.5">
-          <div className="text-[10px] text-text-muted">Inactive color</div>
+          <div className="text-[10px] text-text-muted">{t('properties.footer.inactiveColor')}</div>
           <ColorPicker
-            aria-label="Footer inactive color"
+            aria-label={t('properties.footer.inactiveColorAria')}
             value={presentation.footerInactiveColor || '#404060'}
             onChange={(e) => onUpdatePresentation({ footerInactiveColor: e.target.value })}
             className="w-7 h-7 p-[2px] bg-card border border-border rounded cursor-pointer"

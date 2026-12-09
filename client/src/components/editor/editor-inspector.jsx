@@ -1,19 +1,16 @@
 import PropertiesPanel from '../PropertiesPanel'
 import DesignIdeasPanel from '../design-ideas-panel'
 import { getThemePreset } from 'revealjs-shared'
+import { useUiTranslation } from '../../i18n/ui-locale'
 
-export default function EditorInspector({
-  visible,
-  overlay,
-  onCloseOverlay,
-  c,
-}) {
+export default function EditorInspector({ visible, overlay, onCloseOverlay, c }) {
+  const { t } = useUiTranslation()
   if (!visible) return null
 
   return (
     <div
       role={overlay ? 'dialog' : undefined}
-      aria-label="Inspector"
+      aria-label={t('ribbon.view.inspector.label')}
       onKeyDown={(event) => {
         if (!overlay || event.key !== 'Escape') return
         onCloseOverlay()
@@ -25,7 +22,11 @@ export default function EditorInspector({
           : 'flex h-full w-60 min-h-0 shrink-0 flex-col bg-panel'
       }
     >
-      <div className="flex shrink-0 border-b border-border p-1" role="group" aria-label="Inspector view">
+      <div
+        className="flex shrink-0 border-b border-border p-1"
+        role="group"
+        aria-label={t('ribbon.view.inspector.viewGroup')}
+      >
         <button
           type="button"
           aria-pressed={!c.showDesignIdeas}
@@ -35,7 +36,7 @@ export default function EditorInspector({
             c.setShowDesignIdeas(false)
           }}
         >
-          Properties
+          {t('ribbon.view.inspector.propertiesTab')}
         </button>
         <button
           type="button"
@@ -43,12 +44,16 @@ export default function EditorInspector({
           className="ui-coarse-target flex-1 rounded px-2 py-1 text-xs"
           onClick={() => c.setShowDesignIdeas(true)}
         >
-          Design Ideas
+          {t('ribbon.view.inspector.designIdeasTab')}
         </button>
       </div>
       {!c.showDesignIdeas && (
         <PropertiesPanel
-          slide={c.masterEdit ? { id: `master:${c.masterEdit.id}`, elements: c.masterEdit.fixedElements } : c.activeSlide}
+          slide={
+            c.masterEdit
+              ? { id: `master:${c.masterEdit.id}`, elements: c.masterEdit.fixedElements }
+              : c.activeSlide
+          }
           focusRequest={c.inspectorFocus}
           editor={c.editor}
           editingElementId={c.editingElementId}

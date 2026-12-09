@@ -3,8 +3,10 @@ import { Button, Input, Select, ColorPicker } from '../../components/ui'
 import { clampNumber } from '../../utils/number-input'
 import { getSafeMidpointDate } from './timeline-date-utils'
 import FocusedAuthoringTextInput from './focused-authoring-text-input'
+import { useUiTranslation } from '../../i18n/ui-locale'
 
 export default function TimelineProperties({ element, onUpdate }) {
+  const { t } = useUiTranslation()
   const [rangeError, setRangeError] = useState(null)
   const rangeErrorId = useId()
   const spacing = element.tickSpacing || 'auto'
@@ -72,7 +74,7 @@ export default function TimelineProperties({ element, onUpdate }) {
       {
         id: crypto.randomUUID(),
         date: midDate,
-        title: 'New Event',
+        title: t('properties.timeline.newEvent'),
         description: '',
         imageUrl: '',
         side: items.length % 2 === 0 ? 'top' : 'bottom',
@@ -82,28 +84,30 @@ export default function TimelineProperties({ element, onUpdate }) {
 
   return (
     <div className="mb-2.5">
-      <div className="text-[11px] text-text-muted mb-1">Tick Spacing</div>
+      <div className="text-[11px] text-text-muted mb-1">{t('properties.timeline.tickSpacing')}</div>
       <Select
-        aria-label="Timeline tick spacing"
+        aria-label={t('properties.timeline.tickSpacingAria')}
         className="w-full bg-card border border-border text-text-primary px-1.5 py-1 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent mb-2"
         value={spacing}
         onChange={(e) => onUpdate({ tickSpacing: e.target.value })}
       >
-        <option value="auto">Auto</option>
-        <option value="day">1 Day</option>
-        <option value="month">1 Month</option>
-        <option value="year">1 Year</option>
-        <option value="10year">10 Years</option>
-        <option value="100year">100 Years</option>
-        <option value="1000year">1000 Years</option>
+        <option value="auto">{t('properties.timeline.auto')}</option>
+        <option value="day">{t('properties.timeline.day')}</option>
+        <option value="month">{t('properties.timeline.month')}</option>
+        <option value="year">{t('properties.timeline.year')}</option>
+        <option value="10year">{t('properties.timeline.tenYears')}</option>
+        <option value="100year">{t('properties.timeline.hundredYears')}</option>
+        <option value="1000year">{t('properties.timeline.thousandYears')}</option>
       </Select>
 
       <div className="grid grid-cols-2 gap-2 mb-2">
         <div>
-          <div className="text-[11px] text-text-muted mb-1">Start{yearMode ? ' (year)' : ''}</div>
+          <div className="text-[11px] text-text-muted mb-1">
+            {yearMode ? t('properties.timeline.startYear') : t('properties.timeline.start')}
+          </div>
           {yearMode ? (
             <Input
-              aria-label="Timeline start year"
+              aria-label={t('properties.timeline.startYearAria')}
               type="number"
               className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs"
               value={parseInt(startDate) || 0}
@@ -113,7 +117,7 @@ export default function TimelineProperties({ element, onUpdate }) {
             />
           ) : (
             <Input
-              aria-label="Timeline start date"
+              aria-label={t('properties.timeline.startDateAria')}
               type="date"
               required
               aria-invalid={rangeError === 'timelineStart' ? true : undefined}
@@ -125,10 +129,12 @@ export default function TimelineProperties({ element, onUpdate }) {
           )}
         </div>
         <div>
-          <div className="text-[11px] text-text-muted mb-1">End{yearMode ? ' (year)' : ''}</div>
+          <div className="text-[11px] text-text-muted mb-1">
+            {yearMode ? t('properties.timeline.endYear') : t('properties.timeline.end')}
+          </div>
           {yearMode ? (
             <Input
-              aria-label="Timeline end year"
+              aria-label={t('properties.timeline.endYearAria')}
               type="number"
               className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs"
               value={parseInt(endDate) || 0}
@@ -136,7 +142,7 @@ export default function TimelineProperties({ element, onUpdate }) {
             />
           ) : (
             <Input
-              aria-label="Timeline end date"
+              aria-label={t('properties.timeline.endDateAria')}
               type="date"
               required
               aria-invalid={rangeError === 'timelineEnd' ? true : undefined}
@@ -150,33 +156,39 @@ export default function TimelineProperties({ element, onUpdate }) {
       </div>
       {rangeError && (
         <p id={rangeErrorId} role="alert" className="text-[11px] text-red-400 mb-2">
-          Timeline start and end dates are required. Choose a valid date.
+          {t('properties.timeline.rangeError')}
         </p>
       )}
 
       <div className="grid grid-cols-3 gap-2 mb-2">
         <div>
-          <div className="text-[10px] text-text-muted mb-1">Line</div>
+          <div className="text-[10px] text-text-muted mb-1">
+            {t('properties.timeline.lineColor')}
+          </div>
           <ColorPicker
-            aria-label="Timeline line color"
+            aria-label={t('properties.timeline.lineColorAria')}
             value={element.lineColor || '#6366f1'}
             onChange={(e) => onUpdate({ lineColor: e.target.value })}
             className="w-full h-7 border border-border rounded cursor-pointer"
           />
         </div>
         <div>
-          <div className="text-[10px] text-text-muted mb-1">Dots</div>
+          <div className="text-[10px] text-text-muted mb-1">
+            {t('properties.timeline.dotsColor')}
+          </div>
           <ColorPicker
-            aria-label="Timeline dot color"
+            aria-label={t('properties.timeline.dotsColorAria')}
             value={element.dotColor || element.lineColor || '#6366f1'}
             onChange={(e) => onUpdate({ dotColor: e.target.value })}
             className="w-full h-7 border border-border rounded cursor-pointer"
           />
         </div>
         <div>
-          <div className="text-[10px] text-text-muted mb-1">Text</div>
+          <div className="text-[10px] text-text-muted mb-1">
+            {t('properties.timeline.textColor')}
+          </div>
           <ColorPicker
-            aria-label="Timeline text color"
+            aria-label={t('properties.timeline.textColorAria')}
             value={element.textColor || '#ffffff'}
             onChange={(e) => onUpdate({ textColor: e.target.value })}
             className="w-full h-7 border border-border rounded cursor-pointer"
@@ -184,10 +196,10 @@ export default function TimelineProperties({ element, onUpdate }) {
         </div>
       </div>
 
-      <div className="text-[11px] text-text-muted mb-1">Font Size</div>
+      <div className="text-[11px] text-text-muted mb-1">{t('common.fontSize')}</div>
       <FocusedAuthoringTextInput
         key={`${element.id}-timeline-font`}
-        aria-label="Timeline font size"
+        aria-label={t('properties.timeline.fontSizeAria')}
         type="number"
         min={8}
         max={24}
@@ -196,7 +208,9 @@ export default function TimelineProperties({ element, onUpdate }) {
         onChange={(e) => onUpdate({ fontSize: clampNumber(e.target.value, 8, 24, 11) })}
       />
 
-      <div className="text-[11px] text-text-muted mb-1.5 font-medium">Events</div>
+      <div className="text-[11px] text-text-muted mb-1.5 font-medium">
+        {t('properties.timeline.events')}
+      </div>
       {items.map((item, idx) => (
         <div
           key={`${element.id || 'timeline'}-${item.id || 'event'}-${idx}`}
@@ -206,17 +220,17 @@ export default function TimelineProperties({ element, onUpdate }) {
             <span className="text-[10px] text-text-muted font-semibold">#{idx + 1}</span>
             <div className="flex gap-1 items-center">
               <Select
-                aria-label={`Timeline event ${idx + 1} side`}
+                aria-label={t('properties.timeline.eventSideAria', { num: idx + 1 })}
                 className="text-[10px] px-1 py-0.5 bg-card border border-border rounded text-text-secondary"
                 value={item.side || 'top'}
                 onChange={(e) => updateItem(idx, { side: e.target.value })}
               >
-                <option value="top">Top</option>
-                <option value="bottom">Bottom</option>
+                <option value="top">{t('common.top')}</option>
+                <option value="bottom">{t('common.bottom')}</option>
               </Select>
               <button
                 type="button"
-                aria-label={`Remove timeline event ${idx + 1}`}
+                aria-label={t('properties.timeline.removeEventAria', { num: idx + 1 })}
                 className="text-danger text-sm leading-none px-1 cursor-pointer"
                 onClick={() => removeItem(idx)}
               >
@@ -226,16 +240,16 @@ export default function TimelineProperties({ element, onUpdate }) {
           </div>
           {yearMode ? (
             <Input
-              aria-label={`Timeline event ${idx + 1} year`}
+              aria-label={t('properties.timeline.eventYearAria', { num: idx + 1 })}
               type="number"
               className="w-full bg-card border border-border text-text-primary px-2 py-1 rounded-sm text-[11px] mb-1"
               value={parseInt(item.date) || 0}
               onChange={(e) => updateItem(idx, { date: String(parseInt(e.target.value) || 0) })}
-              placeholder="Year"
+              placeholder={t('properties.timeline.yearPlaceholder')}
             />
           ) : (
             <Input
-              aria-label={`Timeline event ${idx + 1} date`}
+              aria-label={t('properties.timeline.eventDateAria', { num: idx + 1 })}
               type="date"
               className="w-full bg-card border border-border text-text-primary px-2 py-1 rounded-sm text-[11px] mb-1"
               value={item.date || ''}
@@ -243,34 +257,36 @@ export default function TimelineProperties({ element, onUpdate }) {
             />
           )}
           <Input
-            aria-label={`Timeline event ${idx + 1} title`}
+            aria-label={t('properties.timeline.eventTitleAria', { num: idx + 1 })}
             type="text"
             className="w-full bg-card border border-border text-text-primary px-2 py-1 rounded-sm text-[11px] mb-1"
             value={item.title || ''}
-            placeholder="Label"
+            placeholder={t('properties.timeline.labelPlaceholder')}
             onChange={(e) => updateItem(idx, { title: e.target.value })}
           />
           <Input
-            aria-label={`Timeline event ${idx + 1} description`}
+            aria-label={t('properties.timeline.eventDescAria', { num: idx + 1 })}
             type="text"
             className="w-full bg-card border border-border text-text-primary px-2 py-1 rounded-sm text-[11px] mb-1"
             value={item.description || ''}
-            placeholder="Description (optional)"
+            placeholder={t('properties.timeline.descPlaceholder')}
             onChange={(e) => updateItem(idx, { description: e.target.value })}
           />
           <Input
-            aria-label={`Timeline event ${idx + 1} image URL`}
+            aria-label={t('properties.timeline.eventImageAria', { num: idx + 1 })}
             type="text"
             className="w-full bg-card border border-border text-text-primary px-2 py-1 rounded-sm text-[11px] mb-1"
             value={item.imageUrl || ''}
-            placeholder="Image URL (optional)"
+            placeholder={t('properties.timeline.imagePlaceholder')}
             onChange={(e) => updateItem(idx, { imageUrl: e.target.value })}
           />
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] text-text-muted">Connector length</span>
+            <span className="text-[10px] text-text-muted">
+              {t('properties.timeline.connectorLength')}
+            </span>
             <Input
               data-testid={`prop-timeline-connector-${idx}`}
-              aria-label={`Timeline event ${idx + 1} connector length`}
+              aria-label={t('properties.timeline.connectorLengthAria', { num: idx + 1 })}
               type="number"
               className="w-16 bg-card border border-border text-text-primary px-2 py-1 rounded-sm text-[11px]"
               value={item.connectorOffset ?? 0}
@@ -286,7 +302,7 @@ export default function TimelineProperties({ element, onUpdate }) {
         className="w-full justify-center py-1.5 text-xs"
         onClick={addItem}
       >
-        + Add Event
+        {t('properties.timeline.addEvent')}
       </Button>
     </div>
   )

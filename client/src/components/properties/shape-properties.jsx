@@ -10,6 +10,8 @@ import GeometryProperties from './geometry-properties'
 import geometryRecords from 'revealjs-shared/src/pptx-geometry-style-records.js'
 import { resolveSemanticText } from '../../utils/pptx-semantic-text-bridge'
 import { semanticInstance } from 'revealjs-shared/src/pptx-semantic-records.js'
+import { useUiTranslation } from '../../i18n/ui-locale'
+import { getLocalizedConnectionAnchorLabel } from '../../i18n/catalog-labels'
 /**
  * Shape and Line specific properties.
  */
@@ -41,6 +43,7 @@ export default function ShapeProperties({
   slideLocked = false,
   pptxSemantic,
 }) {
+  const { t } = useUiTranslation()
   const isLine = element.type === 'line'
   const canonicalLabel = resolveSemanticText({ pptxSemantic }, element)
   const mixedId = useId()
@@ -95,24 +98,26 @@ export default function ShapeProperties({
       <div className={`grid ${isLine ? 'grid-cols-1' : 'grid-cols-2'} gap-2 mb-2.5`}>
         {!isLine && (
           <div className="flex flex-col gap-1">
-            <div className="text-[11px] text-text-muted">Fill</div>
+            <div className="text-[11px] text-text-muted">{t('properties.shape.fill')}</div>
             <ColorPicker
               data-testid="prop-shape-fill"
-              aria-label="Shape fill color"
+              aria-label={t('properties.shape.shapeFillColor')}
               aria-describedby={mixedDescription('fill')}
               data-mixed={mixed.fill?.isMixed ? 'true' : undefined}
               className="w-full h-8 border border-border rounded cursor-pointer shrink-0"
               value={element.fill || '#6366f1'}
               onChange={(e) => onUpdate({ fill: e.target.value })}
             />
-            {mixedNotice('fill', 'shape fill color', element.fill || '#6366f1')}
+            {mixedNotice('fill', t('properties.shape.shapeFillNotice'), element.fill || '#6366f1')}
           </div>
         )}
         <div className="flex flex-col gap-1">
-          <div className="text-[11px] text-text-muted">Stroke Color</div>
+          <div className="text-[11px] text-text-muted">{t('properties.shape.strokeColor')}</div>
           <ColorPicker
             data-testid="prop-shape-stroke"
-            aria-label={isLine ? 'Line color' : 'Shape stroke color'}
+            aria-label={
+              isLine ? t('properties.shape.lineColor') : t('properties.shape.shapeStrokeColor')
+            }
             aria-describedby={mixedDescription('stroke')}
             data-mixed={mixed.stroke?.isMixed ? 'true' : undefined}
             className="w-full h-8 border border-border rounded cursor-pointer shrink-0"
@@ -121,7 +126,9 @@ export default function ShapeProperties({
           />
           {mixedNotice(
             'stroke',
-            isLine ? 'line color' : 'shape stroke color',
+            isLine
+              ? t('properties.shape.lineColorNotice')
+              : t('properties.shape.shapeStrokeNotice'),
             element.stroke || 'none'
           )}
         </div>
@@ -129,11 +136,15 @@ export default function ShapeProperties({
 
       <div className="mb-2.5">
         <div className="text-[11px] text-text-muted mb-1">
-          Stroke Width: {element.strokeWidth || (isLine ? 2 : 0)}px
+          {t('properties.shape.strokeWidth', { width: element.strokeWidth || (isLine ? 2 : 0) })}
         </div>
         <input
           data-testid="prop-shape-stroke-width"
-          aria-label={isLine ? 'Line width' : 'Shape stroke width'}
+          aria-label={
+            isLine
+              ? t('properties.shape.lineWidthAria')
+              : t('properties.shape.shapeStrokeWidthAria')
+          }
           type="range"
           className="w-full accent-accent"
           min={isLine ? '1' : '0'}
@@ -150,48 +161,48 @@ export default function ShapeProperties({
       {isLine && (
         <>
           <div className="flex flex-col gap-1 mb-2.5">
-            <div className="text-[11px] text-text-muted">Line Style</div>
+            <div className="text-[11px] text-text-muted">{t('properties.shape.lineStyle')}</div>
             <Select
-              aria-label="Line style"
+              aria-label={t('properties.shape.lineStyleAria')}
               className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted"
               value={element.dashArray || ''}
               onChange={(e) => onUpdate({ dashArray: e.target.value })}
             >
-              <option value="">Solid</option>
-              <option value="5,5">Dashed</option>
-              <option value="10,5">Long Dashed</option>
-              <option value="2,4">Dotted</option>
+              <option value="">{t('common.solid')}</option>
+              <option value="5,5">{t('common.dashed')}</option>
+              <option value="10,5">{t('common.longDashed')}</option>
+              <option value="2,4">{t('common.dotted')}</option>
             </Select>
           </div>
           <div className="grid grid-cols-2 gap-2 mb-2.5">
             <div className="flex flex-col gap-1">
-              <div className="text-[11px] text-text-muted">Start Marker</div>
+              <div className="text-[11px] text-text-muted">{t('properties.shape.startMarker')}</div>
               <Select
-                aria-label="Line start marker"
+                aria-label={t('properties.shape.startMarkerAria')}
                 className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted"
                 value={element.arrowStart || 'none'}
                 onChange={(e) => onUpdate({ arrowStart: e.target.value })}
               >
-                <option value="none">None</option>
-                <option value="arrow">Arrow</option>
-                <option value="circle">Circle</option>
-                <option value="square">Square</option>
-                <option value="diamond">Diamond</option>
+                <option value="none">{t('properties.shape.markers.none')}</option>
+                <option value="arrow">{t('properties.shape.markers.arrow')}</option>
+                <option value="circle">{t('properties.shape.markers.circle')}</option>
+                <option value="square">{t('properties.shape.markers.square')}</option>
+                <option value="diamond">{t('properties.shape.markers.diamond')}</option>
               </Select>
             </div>
             <div className="flex flex-col gap-1">
-              <div className="text-[11px] text-text-muted">End Marker</div>
+              <div className="text-[11px] text-text-muted">{t('properties.shape.endMarker')}</div>
               <Select
-                aria-label="Line end marker"
+                aria-label={t('properties.shape.endMarkerAria')}
                 className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted"
                 value={element.arrowEnd || 'none'}
                 onChange={(e) => onUpdate({ arrowEnd: e.target.value })}
               >
-                <option value="none">None</option>
-                <option value="arrow">Arrow</option>
-                <option value="circle">Circle</option>
-                <option value="square">Square</option>
-                <option value="diamond">Diamond</option>
+                <option value="none">{t('properties.shape.markers.none')}</option>
+                <option value="arrow">{t('properties.shape.markers.arrow')}</option>
+                <option value="circle">{t('properties.shape.markers.circle')}</option>
+                <option value="square">{t('properties.shape.markers.square')}</option>
+                <option value="diamond">{t('properties.shape.markers.diamond')}</option>
               </Select>
             </div>
           </div>
@@ -201,24 +212,26 @@ export default function ShapeProperties({
             )
             const targetIds = new Set(targets.map((candidate) => candidate.id))
             const controls = [
-              ['start', 'Start'],
-              ['end', 'End'],
+              ['start', t('properties.shape.start')],
+              ['end', t('properties.shape.end')],
             ]
             return (
               <fieldset
                 className="mb-2.5 rounded border border-border p-2"
                 disabled={element.locked}
               >
-                <legend className="px-1 text-[11px] text-text-muted">Connector attachments</legend>
+                <legend className="px-1 text-[11px] text-text-muted">
+                  {t('properties.shape.connectorAttachments')}
+                </legend>
                 {controls.map(([endpointName, label]) => {
                   const connection = element.connections?.[endpointName]
                   const unavailable = connection && !targetIds.has(connection.targetId)
                   return (
                     <div key={endpointName} className="grid grid-cols-2 gap-2 mb-2 last:mb-0">
                       <label className="flex flex-col gap-1 text-[11px] text-text-muted">
-                        {label} target
+                        {t('properties.shape.targetLabel', { side: label })}
                         <Select
-                          aria-label={`${label} connector target`}
+                          aria-label={t('properties.shape.targetAria', { side: label })}
                           value={connection?.targetId || ''}
                           onChange={(event) => {
                             const targetId = event.target.value
@@ -233,9 +246,11 @@ export default function ShapeProperties({
                             })
                           }}
                         >
-                          <option value="">Free endpoint</option>
+                          <option value="">{t('properties.shape.freeEndpoint')}</option>
                           {unavailable && (
-                            <option value={connection.targetId}>Target unavailable</option>
+                            <option value={connection.targetId}>
+                              {t('properties.shape.targetUnavailable')}
+                            </option>
                           )}
                           {targets.map((target) => (
                             <option key={target.id} value={target.id}>
@@ -245,9 +260,9 @@ export default function ShapeProperties({
                         </Select>
                       </label>
                       <label className="flex flex-col gap-1 text-[11px] text-text-muted">
-                        {label} anchor
+                        {t('properties.shape.anchorLabel', { side: label })}
                         <Select
-                          aria-label={`${label} connector anchor`}
+                          aria-label={t('properties.shape.anchorAria', { side: label })}
                           disabled={!connection}
                           value={connection?.anchor || 'center'}
                           onChange={(event) =>
@@ -261,7 +276,7 @@ export default function ShapeProperties({
                         >
                           {CONNECTION_ANCHORS.map(([value, anchorLabel]) => (
                             <option key={value} value={value}>
-                              {anchorLabel}
+                              {getLocalizedConnectionAnchorLabel(value, anchorLabel, t)}
                             </option>
                           ))}
                         </Select>
@@ -277,12 +292,16 @@ export default function ShapeProperties({
 
       <div className="mb-2.5">
         <div className="text-[11px] text-text-muted mb-1">
-          Opacity: {mixed.opacity?.isMixed ? '—' : `${Math.round((element.opacity ?? 1) * 100)}%`}
+          {t('common.opacityValue', {
+            value: mixed.opacity?.isMixed ? '—' : `${Math.round((element.opacity ?? 1) * 100)}%`,
+          })}
         </div>
         <input
           data-testid="prop-shape-opacity"
           data-mixed={mixed.opacity?.isMixed ? 'true' : undefined}
-          aria-label={isLine ? 'Line opacity' : 'Shape opacity'}
+          aria-label={
+            isLine ? t('properties.shape.lineOpacityAria') : t('properties.shape.shapeOpacityAria')
+          }
           type="range"
           className="w-full accent-accent"
           min="0"
@@ -301,11 +320,11 @@ export default function ShapeProperties({
         (element.shape === 'rect' || element.shape === 'rounded-rect') && (
           <div className="mb-2.5">
             <div className="text-[11px] text-text-muted mb-1">
-              Corner Radius: {element.borderRadius || 0}px
+              {t('properties.shape.cornerRadius', { radius: element.borderRadius || 0 })}
             </div>
             <input
               data-testid="prop-shape-border-radius"
-              aria-label="Shape corner radius"
+              aria-label={t('properties.shape.cornerRadiusAria')}
               type="range"
               className="w-full accent-accent"
               min="0"
@@ -331,19 +350,17 @@ export default function ShapeProperties({
       )}
       {!isLine && !element.textHtml && !canonicalLabel && (
         <div className="flex flex-col gap-1 mb-2.5">
-          <div className="text-[11px] text-text-muted">Label Text</div>
+          <div className="text-[11px] text-text-muted">{t('properties.shape.labelText')}</div>
           <Input
             data-testid="prop-shape-label"
-            aria-label="Shape label text"
+            aria-label={t('properties.shape.shapeLabelAria')}
             className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted"
             type="text"
             value={element.text || ''}
             disabled={slideLocked || Boolean(element.locked) || richLabelSelected}
-            title={
-              richLabelSelected ? 'Select one unlocked shape to edit its rich label.' : undefined
-            }
+            title={richLabelSelected ? t('properties.shape.richLabelDisabledTitle') : undefined}
             onChange={(e) => onUpdate({ text: e.target.value })}
-            placeholder="Text inside shape"
+            placeholder={t('properties.shape.textInsidePlaceholder')}
           />
         </div>
       )}
@@ -351,11 +368,11 @@ export default function ShapeProperties({
       {!isLine && element.text && !canonicalLabel && (
         <div className="grid grid-cols-2 gap-2 mb-2.5">
           <div className="flex flex-col gap-1">
-            <div className="text-[11px] text-text-muted">Text Size</div>
+            <div className="text-[11px] text-text-muted">{t('properties.shape.textSize')}</div>
             <FocusedAuthoringTextInput
               key={`${element.id}-shape-font`}
               data-testid="prop-shape-text-size"
-              aria-label="Shape label text size"
+              aria-label={t('properties.shape.shapeTextSizeAria')}
               className="w-full bg-card border border-border text-text-primary px-2.5 py-1.5 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted"
               type="number"
               min="8"
@@ -369,17 +386,21 @@ export default function ShapeProperties({
             />
           </div>
           <div className="flex flex-col gap-1">
-            <div className="text-[11px] text-text-muted">Text Color</div>
+            <div className="text-[11px] text-text-muted">{t('properties.shape.textColor')}</div>
             <ColorPicker
               data-testid="prop-shape-text-color"
-              aria-label="Shape label text color"
+              aria-label={t('properties.shape.shapeTextColorAria')}
               aria-describedby={mixedDescription('textColor')}
               data-mixed={mixed.textColor?.isMixed ? 'true' : undefined}
               className="w-full h-8 border border-border rounded cursor-pointer shrink-0"
               value={element.textColor || '#ffffff'}
               onChange={(e) => onUpdate({ textColor: e.target.value })}
             />
-            {mixedNotice('textColor', 'shape text color', element.textColor || '#ffffff')}
+            {mixedNotice(
+              'textColor',
+              t('properties.shape.shapeTextColorNotice'),
+              element.textColor || '#ffffff'
+            )}
           </div>
         </div>
       )}

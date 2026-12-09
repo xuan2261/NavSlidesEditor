@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { createCanonicalQuestion, validateCanonicalQuestion } from 'revealjs-shared'
 import { useModalFocusTrap } from '../ui/ModalShell'
 import QuestionFields from './game-question-fields'
+import { useUiTranslation } from '../../i18n/ui-locale'
 
 export function GamePropertiesQuestionEditor(props) {
   if (!props.isOpen) return null
@@ -10,6 +11,7 @@ export function GamePropertiesQuestionEditor(props) {
 }
 
 function OpenQuestionEditor({ question, onSave, onCancel }) {
+  const { t } = useUiTranslation()
   const [form, setForm] = useState(() =>
     question ? structuredClone(question) : createCanonicalQuestion({ prompt: '' })
   )
@@ -48,12 +50,14 @@ function OpenQuestionEditor({ question, onSave, onCancel }) {
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           <h2 id={titleId} className="text-sm font-semibold text-text-primary">
-            {question ? 'Edit Question' : 'Add Question'}
+            {question
+              ? t('properties.game.editQuestionTitle')
+              : t('properties.game.addQuestionTitle')}
           </h2>
           <button
             type="button"
             onClick={onCancel}
-            aria-label="Close question editor"
+            aria-label={t('properties.game.closeQuestionEditor')}
             className="text-text-muted hover:text-text-primary p-1 rounded"
           >
             <X size={16} aria-hidden="true" />
@@ -76,14 +80,14 @@ function OpenQuestionEditor({ question, onSave, onCancel }) {
             onClick={onCancel}
             className="px-3 py-1.5 rounded border border-border text-sm"
           >
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             type="button"
             onClick={save}
             className="px-3 py-1.5 rounded bg-accent text-white text-sm"
           >
-            Save
+            {t('common.save')}
           </button>
         </div>
       </div>

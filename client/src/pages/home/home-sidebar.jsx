@@ -243,7 +243,7 @@ export function HomeSidebar({
                   onClick={onCancelPptxImport}
                   className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[10px] font-medium text-text-primary hover:bg-hover cursor-pointer"
                 >
-                  Cancel
+                  {t('home.sidebar.cancelImport')}
                 </button>
               )}
             </div>

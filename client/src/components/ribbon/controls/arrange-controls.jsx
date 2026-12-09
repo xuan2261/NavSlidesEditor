@@ -15,16 +15,18 @@ import {
   AlignEndHorizontal,
 } from 'lucide-react'
 import { Button } from '../../ui'
+import { useUiTranslation } from '../../../i18n/ui-locale'
+import { getLocalizedAvailabilityReason } from '../../../i18n/catalog-labels'
 
 const ALIGN_ACTIONS = [
-  ['left', AlignStartVertical, 'Align left'],
-  ['center-h', AlignHorizontalJustifyCenter, 'Center H'],
-  ['right', AlignEndVertical, 'Align right'],
-  ['top', AlignStartHorizontal, 'Align top'],
-  ['center-v', AlignVerticalJustifyCenter, 'Center V'],
-  ['bottom', AlignEndHorizontal, 'Align bottom'],
-  ['distribute-h', AlignHorizontalDistributeCenter, 'Distribute H'],
-  ['distribute-v', AlignVerticalDistributeCenter, 'Distribute V'],
+  ['left', AlignStartVertical, 'ribbon.home.arrange.alignLeft'],
+  ['center-h', AlignHorizontalJustifyCenter, 'ribbon.home.arrange.centerH'],
+  ['right', AlignEndVertical, 'ribbon.home.arrange.alignRight'],
+  ['top', AlignStartHorizontal, 'ribbon.home.arrange.alignTop'],
+  ['center-v', AlignVerticalJustifyCenter, 'ribbon.home.arrange.centerV'],
+  ['bottom', AlignEndHorizontal, 'ribbon.home.arrange.alignBottom'],
+  ['distribute-h', AlignHorizontalDistributeCenter, 'ribbon.home.arrange.distributeH'],
+  ['distribute-v', AlignVerticalDistributeCenter, 'ribbon.home.arrange.distributeV'],
 ]
 
 export default function ArrangeControls({
@@ -38,41 +40,56 @@ export default function ArrangeControls({
   onSendToBack,
   availability,
 }) {
+  const { t } = useUiTranslation()
+  const arrangeReason = getLocalizedAvailabilityReason(availability?.arrange, t)
+  const groupReason = getLocalizedAvailabilityReason(availability?.group, t)
+  const ungroupReason = getLocalizedAvailabilityReason(availability?.ungroup, t)
+
   return (
     <div className="flex items-center gap-0.5">
       {(selectedCount >= 2 || availability) && (
         <>
-          {selectedCount >= 2 && ALIGN_ACTIONS.map(([type, Icon, title]) => (
-            <Button
-              key={type}
-              variant="icon"
-              className="h-7 w-7"
-              onClick={() => { if (!availability?.arrange) onAlignElements?.(type) }}
-              disabled={Boolean(availability?.arrange)}
-              title={availability?.arrange || title}
-              aria-label={title}
-            >
-              <Icon size={14} />
-            </Button>
-          ))}
+          {selectedCount >= 2 &&
+            ALIGN_ACTIONS.map(([type, Icon, labelKey]) => {
+              const label = t(labelKey)
+              return (
+                <Button
+                  key={type}
+                  variant="icon"
+                  className="h-7 w-7"
+                  onClick={() => {
+                    if (!availability?.arrange) onAlignElements?.(type)
+                  }}
+                  disabled={Boolean(availability?.arrange)}
+                  title={arrangeReason || label}
+                  aria-label={label}
+                >
+                  <Icon size={14} />
+                </Button>
+              )
+            })}
           <span className="mx-1 h-5 w-[1px] shrink-0 bg-border" />
           <Button
             variant="icon"
             className="h-7 w-7"
-            onClick={(event) => { if (!availability?.group) onGroup?.(event) }}
+            onClick={(event) => {
+              if (!availability?.group) onGroup?.(event)
+            }}
             disabled={Boolean(availability?.group)}
-            title={availability?.group || 'Group elements'}
-            aria-label="Group elements"
+            title={groupReason || t('ribbon.home.arrange.groupElements')}
+            aria-label={t('ribbon.home.arrange.groupElements')}
           >
             <Group size={14} />
           </Button>
           <Button
             variant="icon"
             className="h-7 w-7"
-            onClick={(event) => { if (!availability?.ungroup) onUngroup?.(event) }}
+            onClick={(event) => {
+              if (!availability?.ungroup) onUngroup?.(event)
+            }}
             disabled={Boolean(availability?.ungroup)}
-            title={availability?.ungroup || 'Ungroup elements'}
-            aria-label="Ungroup elements"
+            title={ungroupReason || t('ribbon.home.arrange.ungroupElements')}
+            aria-label={t('ribbon.home.arrange.ungroupElements')}
           >
             <Ungroup size={14} />
           </Button>
@@ -82,40 +99,48 @@ export default function ArrangeControls({
       <Button
         variant="icon"
         className="h-7 w-7"
-        onClick={(event) => { if (!availability?.arrange) onBringForward?.(event) }}
+        onClick={(event) => {
+          if (!availability?.arrange) onBringForward?.(event)
+        }}
         disabled={Boolean(availability?.arrange)}
-        title={availability?.arrange || 'Bring forward'}
-        aria-label="Bring forward"
+        title={arrangeReason || t('ribbon.home.arrange.bringForward')}
+        aria-label={t('ribbon.home.arrange.bringForward')}
       >
         <ArrowUpToLine size={14} />
       </Button>
       <Button
         variant="icon"
         className="h-7 w-7"
-        onClick={(event) => { if (!availability?.arrange) onSendBackward?.(event) }}
+        onClick={(event) => {
+          if (!availability?.arrange) onSendBackward?.(event)
+        }}
         disabled={Boolean(availability?.arrange)}
-        title={availability?.arrange || 'Send backward'}
-        aria-label="Send backward"
+        title={arrangeReason || t('ribbon.home.arrange.sendBackward')}
+        aria-label={t('ribbon.home.arrange.sendBackward')}
       >
         <ArrowDownToLine size={14} />
       </Button>
       <Button
         variant="icon"
         className="h-7 w-7"
-        onClick={(event) => { if (!availability?.arrange) onBringToFront?.(event) }}
+        onClick={(event) => {
+          if (!availability?.arrange) onBringToFront?.(event)
+        }}
         disabled={Boolean(availability?.arrange)}
-        title={availability?.arrange || 'Bring to front'}
-        aria-label="Bring to front"
+        title={arrangeReason || t('ribbon.home.arrange.bringToFront')}
+        aria-label={t('ribbon.home.arrange.bringToFront')}
       >
         <ChevronsUp size={14} />
       </Button>
       <Button
         variant="icon"
         className="h-7 w-7"
-        onClick={(event) => { if (!availability?.arrange) onSendToBack?.(event) }}
+        onClick={(event) => {
+          if (!availability?.arrange) onSendToBack?.(event)
+        }}
         disabled={Boolean(availability?.arrange)}
-        title={availability?.arrange || 'Send to back'}
-        aria-label="Send to back"
+        title={arrangeReason || t('ribbon.home.arrange.sendToBack')}
+        aria-label={t('ribbon.home.arrange.sendToBack')}
       >
         <ChevronsDown size={14} />
       </Button>

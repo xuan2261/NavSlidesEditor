@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useModalFocusTrap } from './ui/ModalShell'
 import { cn, useEscapeClose } from '../lib/utils'
 import { Button, Input } from './ui'
-
+import { useUiTranslation } from '../i18n/ui-locale'
 
 /** Accessible modal replacement for browser-native text entry. */
 export default function PromptPopover({
@@ -11,13 +11,15 @@ export default function PromptPopover({
   description,
   defaultValue = '',
   placeholder = '',
-  submitLabel = 'OK',
+  submitLabel,
   validate,
   onSubmit,
   onCancel,
   className = '',
   style,
 }) {
+  const { t } = useUiTranslation()
+  const resolvedSubmitLabel = submitLabel ?? t('common.ok')
   const [value, setValue] = useState(defaultValue)
   const [error, setError] = useState('')
   const inputRef = useRef(null)
@@ -52,9 +54,9 @@ export default function PromptPopover({
     handleFocusTrapKeyDown(event)
   }
 
-  const describedBy = [description ? descriptionId : null, error ? errorId : null]
-    .filter(Boolean)
-    .join(' ') || undefined
+  const describedBy =
+    [description ? descriptionId : null, error ? errorId : null].filter(Boolean).join(' ') ||
+    undefined
 
   return (
     <div className="fixed inset-0 z-[9998]">
@@ -104,10 +106,15 @@ export default function PromptPopover({
         )}
         <div className="flex items-center justify-end gap-2 mt-3">
           <Button variant="ghost" onClick={onCancel} className="text-xs">
-            Cancel
+            {t('common.cancel')}
           </Button>
-          <Button variant="primary" onClick={handleSubmit} className="text-xs" disabled={!value.trim()}>
-            {submitLabel}
+          <Button
+            variant="primary"
+            onClick={handleSubmit}
+            className="text-xs"
+            disabled={!value.trim()}
+          >
+            {resolvedSubmitLabel}
           </Button>
         </div>
       </div>

@@ -4,14 +4,19 @@ import { useId, useState } from 'react'
 import { parseDelimitedChartTable } from 'revealjs-shared'
 import projectionCapabilities from 'revealjs-shared/src/pptx-projection-capabilities.js'
 import NativeChartProperties from '../native-chart-properties'
+import { useUiTranslation } from '../../i18n/ui-locale'
+import { getLocalizedChartTypeTitleLabel } from '../../i18n/catalog-labels'
 
 function ProjectionSeriesValues({ instanceId, series, index, disabled, onUpdate }) {
+  const { t } = useUiTranslation()
   const [draft, setDraft] = useState(null)
   const [invalid, setInvalid] = useState(false)
   return (
     <Input
       data-testid={`prop-chart-values-${index}`}
-      aria-label={`${series.label || 'Series'} values`}
+      aria-label={t('properties.chart.seriesValuesAria', {
+        label: series.label || t('properties.chart.seriesDefault'),
+      })}
       aria-invalid={invalid}
       disabled={disabled}
       value={draft ?? series.data.join(', ')}
@@ -43,6 +48,7 @@ function ProjectionSeriesValues({ instanceId, series, index, disabled, onUpdate 
 }
 
 function ProjectionChartProperties({ element, pptxSemantic, onUpdate }) {
+  const { t } = useUiTranslation()
   const operations = projectionCapabilities.getProjectionCapabilities(
     pptxSemantic,
     element.pptxInstanceId
@@ -60,16 +66,16 @@ function ProjectionChartProperties({ element, pptxSemantic, onUpdate }) {
     <div className="mb-2.5">
       <div className="mb-2 text-[11px] text-text-secondary">
         {editable
-          ? 'Numeric series values can be edited in NavSlides.'
-          : 'Source-bound chart data is read-only.'}{' '}
-        Native PPTX export requires separate qualification.
+          ? t('properties.chart.projectionEditable')
+          : t('properties.chart.projectionReadOnly')}{' '}
+        {t('properties.chart.projectionExportNote')}
       </div>
       {(element.chartData?.datasets || []).map((series, index) => (
         <label
           key={`${element.pptxInstanceId}:${series.componentId || index}`}
           className="mb-2 block text-xs text-text-secondary"
         >
-          {series.label || `Series ${index + 1}`}
+          {series.label || t('properties.chart.seriesNumber', { num: index + 1 })}
           <ProjectionSeriesValues
             instanceId={element.pptxInstanceId}
             series={series}
@@ -84,9 +90,10 @@ function ProjectionChartProperties({ element, pptxSemantic, onUpdate }) {
 }
 
 function ChartTableImporter({ disabled, onImport }) {
+  const { t } = useUiTranslation()
   const [open, setOpen] = useState(false)
   const [rawText, setRawText] = useState('')
-  const [error, setError] = useState('')
+  const [errorKey, setErrorKey] = useState('')
   const inputId = useId()
 
   return (
@@ -99,15 +106,15 @@ function ChartTableImporter({ disabled, onImport }) {
         disabled={disabled}
         onClick={() => {
           setOpen((v) => !v)
-          setError('')
+          setErrorKey('')
         }}
       >
-        {open ? 'Hide Table Paste' : 'Paste CSV / TSV / Markdown'}
+        {open ? t('properties.chart.hideTablePaste') : t('properties.chart.pasteTable')}
       </Button>
       {open && !disabled && (
         <div className="mt-1.5 rounded border border-border bg-card p-2">
           <label htmlFor={inputId} className="block text-[11px] text-text-muted mb-1">
-            Paste CSV, TSV, or Markdown table
+            {t('properties.chart.pasteInstruction')}
           </label>
           <textarea
             id={inputId}
@@ -116,14 +123,14 @@ function ChartTableImporter({ disabled, onImport }) {
             value={rawText}
             onChange={(e) => {
               setRawText(e.target.value)
-              if (error) setError('')
+              if (errorKey) setErrorKey('')
             }}
-            placeholder={'Category, Series 1\nQ1, 120\nQ2, 180'}
+            placeholder={t('properties.chart.pastePlaceholder')}
             className="w-full rounded border border-border bg-secondary px-2 py-1 font-mono text-[11px] text-text-primary focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/25"
           />
-          {error && (
+          {errorKey && (
             <p role="alert" className="mt-1 text-[11px] text-danger">
-              {error}
+              {t(errorKey)}
             </p>
           )}
           <div className="mt-1.5 flex justify-end gap-1.5">
@@ -133,10 +140,10 @@ function ChartTableImporter({ disabled, onImport }) {
               className="text-[11px] px-2 py-0.5"
               onClick={() => {
                 setOpen(false)
-                setError('')
+                setErrorKey('')
               }}
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               data-testid="prop-chart-paste-apply"
@@ -145,16 +152,16 @@ function ChartTableImporter({ disabled, onImport }) {
               onClick={() => {
                 const parsed = parseDelimitedChartTable(rawText)
                 if (!parsed.labels.length || !parsed.datasets.length) {
-                  setError('Paste at least a header row and one data row.')
+                  setErrorKey('properties.chart.pasteError')
                   return
                 }
                 onImport(parsed)
                 setRawText('')
-                setError('')
+                setErrorKey('')
                 setOpen(false)
               }}
             >
-              Import Data
+              {t('properties.chart.importData')}
             </Button>
           </div>
         </div>
@@ -173,6 +180,7 @@ export default function ChartProperties({
   chartDocument,
   onSemanticOperation,
 }) {
+  const { t } = useUiTranslation()
   const canonicalChart = chartDocument ?? element.chartDocument
   if (canonicalChart)
     return (
@@ -208,13 +216,13 @@ export default function ChartProperties({
   const isBarMode = (element.chartType || 'bar') === 'bar' || element.chartType === 'waterfall'
   const datasets = chartData.datasets?.length
     ? chartData.datasets
-    : [{ label: 'Series 1', data: [], color: '#6366f1' }]
+    : [{ label: t('properties.chart.seriesNumber', { num: 1 }), data: [], color: '#6366f1' }]
   const updateDataset = (index, patch) => {
     const next = datasets.map((dataset, i) => (i === index ? { ...dataset, ...patch } : dataset))
     onUpdate({ chartData: { ...chartData, datasets: next } })
   }
   const addSeries = () => {
-    const label = `Series ${datasets.length + 1}`
+    const label = t('properties.chart.seriesNumber', { num: datasets.length + 1 })
     onUpdate({
       chartData: {
         ...chartData,
@@ -234,21 +242,25 @@ export default function ChartProperties({
           data-testid="prop-chart-preserve-only-notice"
           className="mb-2 rounded-sm border border-border bg-hover px-2 py-1.5 text-[11px] text-text-secondary"
         >
-          {originalTypeLabel} is preserved from the original PPTX and cannot be edited.
+          {t('properties.chart.preservedNotice', { type: originalTypeLabel })}
         </div>
       )}
-      <div className="text-[11px] text-text-muted mb-1">Chart Type</div>
+      <div className="text-[11px] text-text-muted mb-1">{t('properties.chart.chartType')}</div>
       <Select
         data-testid="prop-chart-type"
-        aria-label="Chart type"
+        aria-label={t('properties.chart.chartTypeAria')}
         className="w-full bg-card border border-border text-text-primary px-1.5 py-1 rounded-sm text-xs transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted mb-2"
         value={element.chartType === 'waterfall' ? 'bar' : element.chartType || 'bar'}
         disabled={preserveOnly}
         onChange={(e) => onUpdate({ chartType: e.target.value })}
       >
-        {['bar', 'line', 'pie', 'doughnut', 'radar', 'polarArea'].map((t) => (
-          <option key={t} value={t}>
-            {t.charAt(0).toUpperCase() + t.slice(1)}
+        {['bar', 'line', 'pie', 'doughnut', 'radar', 'polarArea'].map((chartType) => (
+          <option key={chartType} value={chartType}>
+            {getLocalizedChartTypeTitleLabel(
+              chartType,
+              chartType.charAt(0).toUpperCase() + chartType.slice(1),
+              t
+            )}
           </option>
         ))}
       </Select>
@@ -263,7 +275,7 @@ export default function ChartProperties({
               onChange={(e) => onUpdate({ areaFill: e.target.checked })}
               className="accent-accent"
             />
-            <span>Fill area under line</span>
+            <span>{t('properties.chart.areaFill')}</span>
           </label>
         )}
         <label className="flex items-center gap-1.5 cursor-pointer text-xs text-text-secondary">
@@ -275,7 +287,7 @@ export default function ChartProperties({
             onChange={(e) => onUpdate({ stacked: e.target.checked })}
             className="accent-accent"
           />
-          <span>Stacked</span>
+          <span>{t('properties.chart.stacked')}</span>
         </label>
         {isBarMode && (
           <>
@@ -288,7 +300,7 @@ export default function ChartProperties({
                 onChange={(e) => onUpdate({ horizontal: e.target.checked })}
                 className="accent-accent"
               />
-              <span>Horizontal bars</span>
+              <span>{t('properties.chart.horizontal')}</span>
             </label>
             <label className="flex items-center gap-1.5 cursor-pointer text-xs text-text-secondary">
               <input
@@ -299,7 +311,7 @@ export default function ChartProperties({
                 onChange={(e) => onUpdate({ stacked100: e.target.checked })}
                 className="accent-accent"
               />
-              <span>100% stacked</span>
+              <span>{t('properties.chart.stacked100')}</span>
             </label>
             <label className="flex items-center gap-1.5 cursor-pointer text-xs text-text-secondary">
               <input
@@ -310,7 +322,7 @@ export default function ChartProperties({
                 onChange={(e) => onUpdate({ waterfall: e.target.checked })}
                 className="accent-accent"
               />
-              <span>Waterfall</span>
+              <span>{t('properties.chart.waterfall')}</span>
             </label>
           </>
         )}
@@ -318,12 +330,14 @@ export default function ChartProperties({
           data-testid="prop-chart-legend-position"
           value={element.legendPosition || 'right'}
           disabled={preserveOnly}
-          aria-label="Legend position"
+          aria-label={t('properties.chart.legendPositionAria')}
           onChange={(e) => onUpdate({ legendPosition: e.target.value })}
         >
           {['right', 'left', 'top', 'bottom', 'topRight'].map((position) => (
             <option key={position} value={position}>
-              Legend: {position}
+              {t('properties.chart.legendOption', {
+                pos: t(`catalogs.legendPositions.${position}`),
+              })}
             </option>
           ))}
         </Select>
@@ -331,11 +345,19 @@ export default function ChartProperties({
           <Input
             key={axis}
             data-testid={`prop-chart-${axis}-axis-title`}
-            aria-label={`${axis} axis title`}
+            aria-label={
+              axis === 'category'
+                ? t('properties.chart.categoryAxisAria')
+                : t('properties.chart.valueAxisAria')
+            }
             type="text"
             value={axisTitles[axis] || ''}
             disabled={preserveOnly}
-            placeholder={`${axis[0].toUpperCase()}${axis.slice(1)} axis title`}
+            placeholder={
+              axis === 'category'
+                ? t('properties.chart.categoryAxisPlaceholder')
+                : t('properties.chart.valueAxisPlaceholder')
+            }
             onChange={(e) => onUpdate({ axisTitles: { ...axisTitles, [axis]: e.target.value } })}
           />
         ))}
@@ -348,11 +370,11 @@ export default function ChartProperties({
           })
         }
       />
-      <div className="text-[11px] text-text-muted mb-1">Labels (comma-separated)</div>
+      <div className="text-[11px] text-text-muted mb-1">{t('properties.chart.labelsComma')}</div>
       <FocusedAuthoringTextInput
         key={`${element.id}-labels`}
         data-testid="prop-chart-labels"
-        aria-label="Chart category labels"
+        aria-label={t('properties.chart.labelsAria')}
         className="w-full bg-card border border-border text-text-primary px-1.5 py-1 rounded-sm text-[11px] transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted mb-1.5"
         type="text"
         value={(element.chartData?.labels || []).join(', ')}
@@ -372,33 +394,39 @@ export default function ChartProperties({
           className="mb-2 border-t border-border pt-2"
         >
           <div className="flex items-center justify-between gap-2 mb-1">
-            <div className="text-[11px] text-text-muted">Series {index + 1}</div>
+            <div className="text-[11px] text-text-muted">
+              {t('properties.chart.seriesNumber', { num: index + 1 })}
+            </div>
             <Button
               data-testid={`prop-chart-remove-series-${index}`}
-              aria-label={`Remove chart series ${index + 1}`}
+              aria-label={t('properties.chart.removeSeriesAria', { num: index + 1 })}
               variant="secondary"
               className="text-[11px] px-1.5 py-0.5"
               disabled={preserveOnly || datasets.length <= 1}
               onClick={() => removeSeries(index)}
             >
-              Remove
+              {t('common.remove')}
             </Button>
           </div>
-          <div className="text-[11px] text-text-muted mb-1">Series Label</div>
+          <div className="text-[11px] text-text-muted mb-1">
+            {t('properties.chart.seriesLabel')}
+          </div>
           <Input
             data-testid={`prop-chart-series-label-${index}`}
-            aria-label={`Chart series ${index + 1} label`}
+            aria-label={t('properties.chart.seriesLabelAria', { num: index + 1 })}
             className="w-full bg-card border border-border text-text-primary px-1.5 py-1 rounded-sm text-[11px] transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted mb-1.5"
             type="text"
             value={dataset.label || ''}
             disabled={preserveOnly}
             onChange={(e) => updateDataset(index, { label: e.target.value })}
           />
-          <div className="text-[11px] text-text-muted mb-1">Values (comma-separated)</div>
+          <div className="text-[11px] text-text-muted mb-1">
+            {t('properties.chart.valuesComma')}
+          </div>
           <FocusedAuthoringTextInput
             key={`${element.id}-${dataset.id || index}-values`}
             data-testid={`prop-chart-values-${index}`}
-            aria-label={`Chart series ${index + 1} values`}
+            aria-label={t('properties.chart.seriesValuesNumAria', { num: index + 1 })}
             className="w-full bg-card border border-border text-text-primary px-1.5 py-1 rounded-sm text-[11px] transition-colors focus:outline-none focus:border-accent placeholder:text-text-muted mb-1.5"
             type="text"
             value={(dataset.data || []).join(', ')}
@@ -413,10 +441,10 @@ export default function ChartProperties({
             }
           />
           <div className="flex items-center gap-1.5">
-            <div className="text-[11px] text-text-muted">Color</div>
+            <div className="text-[11px] text-text-muted">{t('common.color')}</div>
             <ColorPicker
               data-testid={`prop-chart-color-${index}`}
-              aria-label={`Chart series ${index + 1} color`}
+              aria-label={t('properties.chart.seriesColorAria', { num: index + 1 })}
               className="w-7 h-7 p-0.5 bg-card border border-border rounded cursor-pointer"
               value={dataset.color || '#6366f1'}
               disabled={preserveOnly}
@@ -432,7 +460,7 @@ export default function ChartProperties({
         disabled={preserveOnly}
         onClick={addSeries}
       >
-        Add Series
+        {t('properties.chart.addSeries')}
       </Button>
     </div>
   )
