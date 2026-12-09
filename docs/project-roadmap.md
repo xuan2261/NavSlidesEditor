@@ -1,20 +1,22 @@
 # Project Roadmap - NavSlides Editor
 
-## Current Status: v1.19.0
+## Current Status: v1.20.0
 
-The current release is **v1.19.0** (`2026-12-08`, tag `v1.19.0` on `main`),
-with **v1.16.0**–**v1.18.0** retained as immutable prior published history.
+The current release is **v1.20.0** (`2026-12-08`, tag `v1.20.0` on `main`),
+with **v1.16.0**–**v1.19.0** retained as immutable prior published history.
 Package manifests and checked-in lock metadata own the product version;
 `runtime-versions.json` separately owns runtime and toolchain pins. Shipped in
-`v1.19.0`: Parallax `v1.1.0..v1.2.0` multilingual/chart/visual-preset sync,
-Word Cloud moderation & CSV export, 34 MCP/CLI tools, offscreen Electron raster
-
-- Rust launcher + derived single-lockfile packaging + PPTX import optimization,
-  and SVG/CSS/i18n hardening (see
-  [v1.19.0 release notes](project-changelog.md#v1190-2026-12-08)); previously
-  shipped in `v1.18.0`: Duel Quiz (`duel-quiz`), Batch D template
-  `digi-logic-gates-duel-quiz` (89 built-in templates), and dependency updates
-  (see [v1.18.0 release notes](project-changelog.md#v1180-2026-12-06)).
+`v1.20.0`: Parallax `v1.3` sync (PR #94 — offline `neural-net` diagram engine,
+`NeuralNetEditorModal`, stepped HTML embed relay `htmlEmbedStepMarkers`, `datum`
+& `latent` zero-CDN presets expanding `THEME_PRESETS` to 41, and MCP
+whole-source reads / `neural-net` edits) plus static SVG SlidePanel previews for
+Neural Network Diagrams (see
+[v1.20.0 release notes](project-changelog.md#v1200-2026-12-08)); previously
+shipped in `v1.19.0`: Parallax `v1.1.0..v1.2.0` multilingual/chart/visual-preset
+sync, Word Cloud moderation & CSV export, 34 MCP/CLI tools, offscreen Electron
+raster + Rust launcher + derived single-lockfile packaging + PPTX import
+optimization, and SVG/CSS/i18n hardening (see
+[v1.19.0 release notes](project-changelog.md#v1190-2026-12-08)).
 
 Historical upstream parity material is retained for provenance only and is
 non-blocking; current source, local executable contracts, and named release

@@ -21,6 +21,7 @@ import { SvgElementRenderer } from '../canvas/element-renderers/svg-element-rend
 import { TableRenderer } from '../canvas/element-renderers/table-element-renderer'
 import { TimelineRenderer } from '../canvas/element-renderers/timeline-element-renderer'
 import { sanitizeThumbnailHtml, sanitizeThumbnailSvg } from './thumbnail-markup-safety'
+import { NeuralNetThumbnailPreview } from './neural-net-thumbnail-preview'
 import semanticTree from 'revealjs-shared/src/pptx-semantic-render-tree.js'
 import projectionCache from 'revealjs-shared/src/pptx-slide-projection-cache.js'
 import { semanticElement } from '../../utils/pptx-semantic-geometry-bridge'
@@ -266,7 +267,7 @@ function SafeElement({ element, tokens, outputPixelScale }) {
         <code>{element.content || ''}</code>
       </pre>
     )
-  return (
+  const placeholder = (
     <span
       className="flex h-full items-center justify-center bg-black/20 text-white/70"
       style={{ fontSize: 24 }}
@@ -274,6 +275,22 @@ function SafeElement({ element, tokens, outputPixelScale }) {
       {PLACEHOLDERS[element.type] || 'Content'}
     </span>
   )
+  if (
+    element.type === 'html' &&
+    element.embedKind === 'neural-net' &&
+    element.neuralNetConfig &&
+    typeof element.neuralNetConfig === 'object' &&
+    !Array.isArray(element.neuralNetConfig)
+  ) {
+    return (
+      <NeuralNetThumbnailPreview
+        element={element}
+        idPrefix={`thumb-${thumbScopeId}-${element.id || 'nn'}`}
+        fallback={placeholder}
+      />
+    )
+  }
+  return placeholder
 }
 
 // Raw nodes are owned/frozen and their identity certifies the entire render

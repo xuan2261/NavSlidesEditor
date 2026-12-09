@@ -3,13 +3,13 @@
 This runbook defines a controlled local PowerPoint visual-oracle procedure for
 future separately selected fidelity claims. Under `release-target-policy-v5`,
 both physical Windows OfficeCLI (`officecli-physical`) and Microsoft PowerPoint
-visual-oracle G5 (`fidelity-powerpoint`) are **not selected** for v1.19.0
+visual-oracle G5 (`fidelity-powerpoint`) are **not selected** for v1.20.0
 (`officecliClaim: false`, `powerpointFidelityClaim: false`). PPTX import/export
-in v1.19.0 is qualified by the automated Linux importer corpus and browser suite
+in v1.20.0 is qualified by the automated Linux importer corpus and browser suite
 only; running this procedure, collecting local diagnostic COM screenshots,
 passing importer-corpus checks, or observing editor/browser snapshots does not
 qualify this release for G5 or pixel-perfect PowerPoint compatibility. Public
-v1.19.0 deliverables (prebuilt Docker image with `user-risk-accepted` advisory
+v1.20.0 deliverables (prebuilt Docker image with `user-risk-accepted` advisory
 and GitHub-hosted Windows NSIS/portable EXEs with optional Authenticode or
 disclosed `authenticode-unsigned` + SHA-256 + GitHub Actions SLSA provenance)
 are governed by the [release contract](deployment-guide.md#release). This is
@@ -123,7 +123,7 @@ npm run test:pptx:oracle:qualify -- \
 Integrity may pass with trusted finite below-policy scores; qualification then
 returns non-zero and the report preserves both verdicts. Missing physical
 PowerPoint evidence cannot become an oracle pass. Even a successful future
-oracle run cannot silently select G5 for v1.19.0. Never seed, regenerate, or
+oracle run cannot silently select G5 for v1.20.0. Never seed, regenerate, or
 relabel a repository placeholder as a golden.
 
 ## Additional typed-feature qualification

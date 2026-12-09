@@ -86,10 +86,10 @@ Image Docker dùng nền `node:22.23.3-trixie-slim`. Theo `release-target-policy
 
 Truy cập [trang Releases](https://github.com/xuan2261/NavSlidesEditor/releases) và tải về bản dựng cho nền tảng của bạn:
 
-| Nền tảng                     | Tệp (`v1.19.0`)                     | Ghi chú                                               |
+| Nền tảng                     | Tệp (`v1.20.0`)                     | Ghi chú                                               |
 | ---------------------------- | ----------------------------------- | ----------------------------------------------------- |
-| Windows (trình cài đặt NSIS) | `NavSlides Editor Setup 1.19.0.exe` | Cài vào Program Files và tạo lối tắt trong Start menu |
-| Windows (portable)           | `NavSlides Editor 1.19.0.exe`       | Chạy trực tiếp, không cần cài đặt                     |
+| Windows (trình cài đặt NSIS) | `NavSlides Editor Setup 1.20.0.exe` | Cài vào Program Files và tạo lối tắt trong Start menu |
+| Windows (portable)           | `NavSlides Editor 1.20.0.exe`       | Chạy trực tiếp, không cần cài đặt                     |
 
 ::: warning Ký số Windows (Authenticode tùy chọn)
 Ký số Authenticode trên Windows là tùy chọn: khi chưa cấu hình thông tin ký, các bản dựng Windows được phát hành ở chế độ `authenticode-unsigned`. Windows SmartScreen hoặc Defender có thể hiện cảnh báo nhà phát hành không xác định — hãy kiểm tra mã băm SHA-256 và xác minh nguồn gốc SLSA từ GitHub Actions bằng `gh attestation verify` trước khi chạy.
