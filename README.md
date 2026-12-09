@@ -8,7 +8,7 @@
 
 A self-hostable WYSIWYG presentation editor powered by [reveal.js](https://revealjs.com/). Build, present, and broadcast slides in the browser — no account, no cloud, no tracking. Also available as a standalone desktop app via Electron.
 
-The source package version is **1.20.0**, owned by [package.json](package.json).
+The source package version is **1.21.0**, owned by [package.json](package.json).
 [runtime-versions.json](runtime-versions.json) separately owns runtime and
 toolchain pins. A package version does not establish a qualified or published
 release; see [Releases](https://github.com/xuan2261/NavSlidesEditor/releases) for
@@ -74,10 +74,10 @@ only after `GET /health/ready` confirms storage, package ownership, and recovery
 ### Desktop app
 
 Under `release-target-policy-v5` ([`config/release-target-policy.json`](config/release-target-policy.json)),
-the public deliverables for `v1.20.0` are the exact prebuilt Docker image (with
+the public deliverables for `v1.21.0` are the exact prebuilt Docker image (with
 user-risk-accepted container vulnerability advisory) and GitHub-hosted Windows
-NSIS installer and portable `.exe` packages (`NavSlides Editor Setup 1.20.0.exe`
-and `NavSlides Editor 1.20.0.exe`) published on
+NSIS installer and portable `.exe` packages (`NavSlides Editor Setup 1.21.0.exe`
+and `NavSlides Editor 1.21.0.exe`) published on
 [Releases](https://github.com/xuan2261/NavSlidesEditor/releases). Windows
 Authenticode signing is optional: when `WINDOWS_SIGNING_*` credentials are not
 configured, unsigned Windows builds publish in `authenticode-unsigned` mode with
@@ -86,7 +86,7 @@ provenance (`gh attestation verify`).
 
 Physical Windows OfficeCLI (`officecli-physical`) and Microsoft PowerPoint
 visual-oracle G5 (`fidelity-powerpoint`) gates are **not selected** for
-`v1.20.0`: PPTX import/export is qualified by the automated Linux importer
+`v1.21.0`: PPTX import/export is qualified by the automated Linux importer
 corpus and browser suite only, with no pixel-perfect PowerPoint compatibility
 claim. See the [release contract](docs/deployment-guide.md#release) for full
 qualification gates, unsigned disclosure, and accepted container vulnerability
@@ -436,7 +436,7 @@ fourth workspace.
 
 | Fact         | Value                        |
 | ------------ | ---------------------------- |
-| version      | 1.20.0                       |
+| version      | 1.21.0                       |
 | workspaces   | server,client,shared,website |
 | node.minimum | 22.22.2                      |
 | reveal       | 6.0.2                        |
@@ -496,7 +496,7 @@ Verification typically runs in this order:
    npm run test:pptx:browser-audit:full   # strict full 5-deck release gate
    npm run test:pptx:browser-audit:headed # headed full audit for manual inspection
    ```
-7. Microsoft PowerPoint visual oracle (optional / **not selected** for `v1.20.0` under `release-target-policy-v5`):
+7. Microsoft PowerPoint visual oracle (optional / **not selected** for `v1.21.0` under `release-target-policy-v5`):
 
    ```bash
    npm run test:pptx:oracle:capture -- --base-url http://127.0.0.1:3202 --corpus-manifest server/data/test-corpus/importer-qualification-manifest.json --actuals-dir <actuals-dir>
@@ -507,7 +507,7 @@ Verification typically runs in this order:
    Only Microsoft PowerPoint goldens can satisfy this gate when explicitly
    selected by a future policy. Integrity success does not imply fidelity
    success; qualification enforces the fixed `phase08_full` mean/minimum SSIM
-   policy and fails closed. For `v1.20.0`, PPTX import/export is qualified by
+   policy and fails closed. For `v1.21.0`, PPTX import/export is qualified by
    the automated Linux importer corpus and browser suite only.
 
 8. Load tests with `k6`:

@@ -1,21 +1,28 @@
 # Project Roadmap - NavSlides Editor
 
-## Current Status: v1.20.0
+## Current Status: v1.21.0
 
-The current release is **v1.20.0** (`2026-12-08`, tag `v1.20.0` on `main`),
-with **v1.16.0**–**v1.19.0** retained as immutable prior published history.
+The current release is **v1.21.0** (`2026-12-09`, tag `v1.21.0` on `main`),
+with **v1.16.0**–**v1.20.0** retained as immutable prior published history.
 Package manifests and checked-in lock metadata own the product version;
 `runtime-versions.json` separately owns runtime and toolchain pins. Shipped in
-`v1.20.0`: Parallax `v1.3` sync (PR #94 — offline `neural-net` diagram engine,
-`NeuralNetEditorModal`, stepped HTML embed relay `htmlEmbedStepMarkers`, `datum`
-& `latent` zero-CDN presets expanding `THEME_PRESETS` to 41, and MCP
-whole-source reads / `neural-net` edits) plus static SVG SlidePanel previews for
-Neural Network Diagrams (see
-[v1.20.0 release notes](project-changelog.md#v1200-2026-12-08)); previously
-shipped in `v1.19.0`: Parallax `v1.1.0..v1.2.0` multilingual/chart/visual-preset
-sync, Word Cloud moderation & CSV export, 34 MCP/CLI tools, offscreen Electron
-raster + Rust launcher + derived single-lockfile packaging + PPTX import
-optimization, and SVG/CSS/i18n hardening (see
+`v1.21.0`: static JSX SVG SlidePanel previews for interactive HTML embeds
+(`InteractiveEmbedThumbnailPreview`) and compact 2-file EN/VI localization
+(`1,273` matched leaf keys across editor chrome, Ribbon tabs/controls,
+`Inspector`, `SlidePanel`, `PropertiesPanel`, `SelectionPane`, core
+`properties/*` subpanels, `CreatePresentationModal`, and Home dashboard views,
+with `catalog-labels.js` prototype guards and `popupId` DOM slug decoupling —
+see [v1.21.0 release notes](project-changelog.md#v1210-2026-12-09)); previously
+shipped in `v1.20.0`: Parallax `v1.3` sync (PR #94 — offline `neural-net`
+diagram engine, `NeuralNetEditorModal`, stepped HTML embed relay
+`htmlEmbedStepMarkers`, `datum` & `latent` zero-CDN presets expanding
+`THEME_PRESETS` to 41, and MCP whole-source reads / `neural-net` edits) plus
+static SVG SlidePanel previews for Neural Network Diagrams (see
+[v1.20.0 release notes](project-changelog.md#v1200-2026-12-08)), and in
+`v1.19.0`: Parallax `v1.1.0..v1.2.0` multilingual/chart/visual-preset sync, Word
+Cloud moderation & CSV export, 34 MCP/CLI tools, offscreen Electron raster +
+Rust launcher + derived single-lockfile packaging + PPTX import optimization,
+and SVG/CSS/i18n hardening (see
 [v1.19.0 release notes](project-changelog.md#v1190-2026-12-08)).
 
 Historical upstream parity material is retained for provenance only and is
