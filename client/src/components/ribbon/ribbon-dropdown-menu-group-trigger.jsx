@@ -15,6 +15,8 @@ export default function RibbonDropdownMenuGroup({
   triggerClassName = '',
   triggerTestId,
   triggerDescribedBy,
+  dataRibbonPopup,
+  popupId,
 }) {
   const [open, setOpen] = useState(false)
   const localTriggerRef = useRef(null)
@@ -47,11 +49,12 @@ export default function RibbonDropdownMenuGroup({
       runItem(items[index])
       return
     }
-    const direction = event.key === 'ArrowDown' || event.key === 'ArrowRight'
-      ? 1
-      : event.key === 'ArrowUp' || event.key === 'ArrowLeft'
-        ? -1
-        : 0
+    const direction =
+      event.key === 'ArrowDown' || event.key === 'ArrowRight'
+        ? 1
+        : event.key === 'ArrowUp' || event.key === 'ArrowLeft'
+          ? -1
+          : 0
     if (direction) {
       event.preventDefault()
       const nextIndex = (index + direction + items.length) % items.length
@@ -88,9 +91,7 @@ export default function RibbonDropdownMenuGroup({
         aria-label={label}
       >
         <Icon size={14} />
-        {triggerVariant !== 'icon' && (
-          <span className="hidden 2xl:inline">{label}</span>
-        )}
+        {triggerVariant !== 'icon' && <span className="hidden 2xl:inline">{label}</span>}
         <ChevronDown size={10} className="ml-0.5 opacity-60" />
       </Button>
 
@@ -100,7 +101,7 @@ export default function RibbonDropdownMenuGroup({
           anchorRef={triggerRef}
           onClose={closeMenu}
           role="menu"
-          dataRibbonPopup={label}
+          dataRibbonPopup={dataRibbonPopup ?? popupId ?? label}
           className={`bg-card border border-border rounded-lg p-1.5 shadow-xl min-w-[140px] ${menuClassName}`}
         >
           <div ref={menuRef} className={itemsClassName}>

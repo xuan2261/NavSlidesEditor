@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import RibbonFloatingOverlay from './ribbon-floating-overlay'
 
-export default function RibbonOverflowGroupMenu({ label, children }) {
+export default function RibbonOverflowGroupMenu({ label, popupId, children }) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef(null)
   const menuRef = useRef(null)
@@ -37,7 +37,7 @@ export default function RibbonOverflowGroupMenu({ label, children }) {
         onClose={() => setOpen(false)}
         role="group"
         ariaLabel={label}
-        dataRibbonPopup={`overflow-${label.toLowerCase().replaceAll(' ', '-')}`}
+        dataRibbonPopup={popupId || `overflow-${label.toLowerCase().replaceAll(' ', '-')}`}
         className="rounded-lg border border-border bg-card p-1 shadow-xl"
       >
         <div
