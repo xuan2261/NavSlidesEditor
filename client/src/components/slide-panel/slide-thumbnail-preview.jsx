@@ -22,6 +22,10 @@ import { TableRenderer } from '../canvas/element-renderers/table-element-rendere
 import { TimelineRenderer } from '../canvas/element-renderers/timeline-element-renderer'
 import { sanitizeThumbnailHtml, sanitizeThumbnailSvg } from './thumbnail-markup-safety'
 import { NeuralNetThumbnailPreview } from './neural-net-thumbnail-preview'
+import {
+  InteractiveEmbedThumbnailPreview,
+  isInteractiveEmbedThumbnail,
+} from './interactive-embed-thumbnail-preview'
 import semanticTree from 'revealjs-shared/src/pptx-semantic-render-tree.js'
 import projectionCache from 'revealjs-shared/src/pptx-slide-projection-cache.js'
 import { semanticElement } from '../../utils/pptx-semantic-geometry-bridge'
@@ -289,6 +293,9 @@ function SafeElement({ element, tokens, outputPixelScale }) {
         fallback={placeholder}
       />
     )
+  }
+  if (isInteractiveEmbedThumbnail(element)) {
+    return <InteractiveEmbedThumbnailPreview element={element} />
   }
   return placeholder
 }
