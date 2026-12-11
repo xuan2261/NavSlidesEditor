@@ -54,4 +54,4 @@ jobs:
         with:
           name: ${{ steps.report.outputs.value }}
           path: playwright-report/
-          retention-days: 14
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || 14 }}

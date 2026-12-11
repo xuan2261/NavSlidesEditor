@@ -47,7 +47,7 @@ jobs:
             navslides-editor-image.tar
             docker-attestation-verification.txt
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || 30 }}
       - if: always()
         shell: bash
         run: docker logs navslides-editor-ci || true; docker rm --force navslides-editor-ci || true
