@@ -34,7 +34,7 @@
     "katex": "^0.16.40",
     "lucide-react": "^1.47.0",
     "marked": "^18.0.4",
-    "pdfjs-dist": "6.3.289",
+    "pdfjs-dist": "6.5.438",
     "postcss": "^8.5.28",
     "postcss-value-parser": "^4.2.0",
     "pptxgenjs": "^4.0.1",
